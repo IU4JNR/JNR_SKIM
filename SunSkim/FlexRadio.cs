@@ -50,6 +50,8 @@ public sealed class FlexRadio : IRadioSource
     private StreamWriter? _log;
     private int _logLines;
 
+    public IqLevelMeter IqLevel { get; } = new();
+
     public string Diagnostics =>
         $"UDP: {_udpPackets} pacchetti, {_udpIq} DAX IQ" +
         (_udpOtherStream > 0 ? $", {_udpOtherStream} di altri stream" : "") +
@@ -379,6 +381,17 @@ public sealed class FlexRadio : IRadioSource
                         _guiClientId = cid;
                     break;
                 }
+                case "stream" when tok.Length >= 3:
+                {
+                    var kv = KeyValues(tok.Skip(2));
+                    if (kv.TryGetValue("type", out var ty) && ty == "dax_iq" && kv.TryGetValue("payload_endian", out var pe) &&
+                        (_streamId == 0 || (TryHex(tok[1], out uint sid) && sid == _streamId)))
+                    {
+                        int e = pe.Equals("little", StringComparison.OrdinalIgnoreCase) ? 2 : pe.Equals("big", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+                        if (e != 0 && e != _endian) { _endian = e; Log("--", $"payload_endian={pe} dichiarato dalla radio"); }
+                    }
+                    break;
+                }
                 case "radio":
                 {
                     var kv = KeyValues(tok.Skip(1));
@@ -479,7 +492,7 @@ public sealed class FlexRadio : IRadioSource
         {
             float a = be ? BEf(b, off + 4 * i) : BitConverter.ToSingle(b, off + 4 * i);
             float q = be ? BEf(b, off + 4 * i + 4) : BitConverter.ToSingle(b, off + 4 * i + 4);
-            if (!float.IsFinite(a) || !float.IsFinite(q) || Math.Abs(a) > 1e4f || Math.Abs(q) > 1e4f) { a = 0; q = 0; }
+            if (!float.IsFinite(a) || !float.IsFinite(q) || Math.Abs(a) > 1e9f || Math.Abs(q) > 1e9f) { a = 0; q = 0; }
             if (_batchRate != rate) { _batchN = 0; _batchRate = rate; }
             _batch[2 * _batchN] = swap ? q : a;
             _batch[2 * _batchN + 1] = swap ? a : q;
@@ -487,6 +500,7 @@ public sealed class FlexRadio : IRadioSource
             {
                 var copy = new float[_batch.Length];
                 Array.Copy(_batch, copy, copy.Length);
+                IqLevel.Update(copy, rate);
                 _batchN = 0;
                 _iq = true; _lastIq = DateTime.UtcNow;
                 IqReceived?.Invoke(copy, copy.Length / 2, rate);
@@ -502,7 +516,7 @@ public sealed class FlexRadio : IRadioSource
         {
             float v = bigEndian ? BEf(b, off + 4 * i) : BitConverter.ToSingle(b, off + 4 * i);
             float av = Math.Abs(v);
-            if (float.IsFinite(v) && (av == 0 || (av > 1e-12f && av < 1e4f))) ok++;
+            if (float.IsFinite(v) && (av == 0 || (av > 1e-15f && av < 1e9f))) ok++;
         }
         return ok;
     }

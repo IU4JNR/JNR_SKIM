@@ -470,7 +470,7 @@ public sealed class MainForm : Form
             foreach (var c in snap) if (c.Visible) visible++;
             string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
             string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
-            _lblAlert.Text = $"{visible} stazioni · {tel} · {mst}";
+            _lblAlert.Text = $"{visible} stazioni · {radio.IqLevel} · {tel} · {mst}";
         }
 
         if ((DateTime.UtcNow - _lastExpire).TotalSeconds > 10)

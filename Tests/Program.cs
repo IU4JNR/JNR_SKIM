@@ -438,7 +438,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         {
             uint w0 = (1u << 28) | (1u << 27) | (1u << 22) | (1u << 20) | ((uint)(count++ & 15) << 16) | (uint)(pkt.Length / 4);
             Put(0, w0); Put(4, 0x20000000); Put(8, 0x00001C2D); Put(12, 0x534C02E4); Put(16, 0); Put(20, 0); Put(24, 0);
-            for (int i = 0; i < 2 * per; i++) BitConverter.GetBytes(iq[2 * s0 + i]).CopyTo(pkt, 28 + 4 * i);   // little-endian payload
+            for (int i = 0; i < 2 * per; i++) BitConverter.GetBytes(iq[2 * s0 + i] * 1e5f).CopyTo(pkt, 28 + 4 * i);   // little-endian, large scale
             udp.Send(pkt, pkt.Length, dst);
             if (count % 3 == 0) await System.Threading.Tasks.Task.Delay(1);
         }
@@ -486,6 +486,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.025500 callsign=[")) && cmds.Any(c => c.StartsWith("spot add rx_freq=14.028500 callsign=]")), "SmartSDR: split window markers sent");
     Check(cmds.Count(c => c.StartsWith("spot remove")) >= 2, "SmartSDR: markers removed when split off");
     Check(cmds.Any(c => c == "slice tune 0 14.026350"), "SmartSDR: click tunes RX slice");
+    Console.WriteLine("    livello: " + flex.IqLevel);
     Check(flex.Diagnostics.Contains(", LE"), "SmartSDR: little-endian payload detected (" + flex.Diagnostics.Replace("\n", " ") + ")");
 
     // big-endian payload parsed directly

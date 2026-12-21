@@ -4,6 +4,28 @@ using System.Threading;
 
 namespace SunSkim;
 
+/// <summary>Running RMS level of the IQ stream (dBFS) and its sample rate.</summary>
+public sealed class IqLevelMeter
+{
+    public volatile int Rate;
+    private double _ms = -1;
+    public double LevelDb => _ms <= 0 ? double.NegativeInfinity : 10 * Math.Log10(_ms);
+    public double Peak { get; private set; }
+
+    public void Update(float[] iq, int rate)
+    {
+        Rate = rate;
+        double sum = 0, pk = 0;
+        for (int i = 0; i < iq.Length; i++) { double v = iq[i]; sum += v * v; if (Math.Abs(v) > pk) pk = Math.Abs(v); }
+        double ms = sum / Math.Max(1, iq.Length / 2);
+        _ms = _ms < 0 ? ms : 0.8 * _ms + 0.2 * ms;
+        Peak = pk;
+    }
+
+    public override string ToString() =>
+        Rate == 0 ? "IQ --" : $"IQ {Rate / 1000} kHz {(double.IsFinite(LevelDb) ? LevelDb.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "-inf")} dB";
+}
+
 /// <summary>A radio that supplies an IQ stream and accepts spots / tuning (TCI or SmartSDR).</summary>
 public interface IRadioSource : IDisposable
 {
@@ -14,6 +36,7 @@ public interface IRadioSource : IDisposable
     string DeviceName { get; }
     string Endpoint { get; }
     string Diagnostics { get; }
+    IqLevelMeter IqLevel { get; }
     double DdsHz { get; }                // centre of the IQ stream
     double VfoAHz { get; }
     double VfoBHz { get; }
@@ -56,6 +79,7 @@ public sealed class TciRadio : IRadioSource
         {
             if (rx != _rx) return;
             _iq = true;
+            IqLevel.Update(iq, fs);
             IqReceived?.Invoke(iq, n, fs);
         };
     }
@@ -67,6 +91,7 @@ public sealed class TciRadio : IRadioSource
     public string DeviceName => _device;
     public string Endpoint { get; private set; } = "";
     public string Diagnostics => "";
+    public IqLevelMeter IqLevel { get; } = new();
     public double DdsHz { get; private set; }
     public double VfoAHz { get; private set; }
     public double VfoBHz { get; private set; }
