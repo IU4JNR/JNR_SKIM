@@ -21,7 +21,7 @@ Scarica `SunSkim.exe` dalla pagina **[Releases](../../releases/latest)**.
 - **Decodifica CW** adattiva (circa 12–50 WPM) e **RTTY** 45,45 baud / 170 Hz, con modo selezionabile: CW, RTTY o CW+RTTY.
 - **Funzione split**: quando sulla radio è attivo lo split, la finestra di decodifica parte da **VFO A + 500 Hz** e si estende per la
   larghezza scelta (500 Hz … 20 kHz, menu a tendina o rotella del mouse). **Viene decodificato solo ciò che cade nella finestra.**
-- **Evidenziazione 5NN**: quando una stazione trasmette `5NN` (o `599`) l'etichetta lampeggia in rosso/giallo, compare l'avviso in basso
+- **Evidenziazione 5NN** (solo con split attivo e solo all'interno della finestra di decodifica): quando una stazione trasmette `5NN` (o `599`) l'etichetta lampeggia in rosso/giallo, compare l'avviso in basso
   con la frequenza e viene inviato al SunSDR2 uno spot rosso. In un pile-up in split indica subito dove il DX sta ascoltando.
   Avviso sonoro opzionale.
 - **Spot verso il SunSDR2** (comando TCI `spot:`) con colore per modo; gli spot vengono rimossi alla scadenza e alla chiusura

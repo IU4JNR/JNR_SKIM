@@ -212,6 +212,11 @@ var s1c = Run("SPLIT 3000 Hz, CW, solo nominativi MASTER", e =>
 }, out _, out var c1c, out _);
 Check(c1c.Contains("IK2ABC") && !c1c.Contains("JA1ZZZ"), "only MASTER calls confirmed; known call confirmed at first copy");
 
+// ---- Test 1d: split on, but IK2ABC (5NN) outside the window -> no highlight ----
+var s1d = Run("SPLIT 500 Hz (IK2ABC fuori finestra)", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
+    out var f1d, out _, out _);
+Check(f1d.Count == 0, "no 5NN highlight outside the split window");
+
 // ---- Test 2: split, narrow 500 Hz window -> only 14.025.5..14.026.0 ----
 var s2 = Run("SPLIT 500 Hz, CW", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
     out _, out var c2, out _);
@@ -220,7 +225,8 @@ Check(c2.Contains("IU4JNR"), "IU4JNR at window edge decoded");
 
 // ---- Test 3: no split, whole band ----
 var s3 = Run("NO SPLIT, full IQ band, CW", e => { e.Split = false; e.Mode = DecodeMode.Cw; },
-    out _, out var c3, out var rt3);
+    out var f3, out var c3, out var rt3);
+Check(f3.Count == 0 && s3.All(c => double.IsPositiveInfinity(c.FiveNnAgo)), "no 5NN highlight without split");
 Check(c3.Contains("W1AW"), "W1AW decoded without split");
 
 // ---- Test 4: TCI integration with a mock ExpertSDR3 server ----

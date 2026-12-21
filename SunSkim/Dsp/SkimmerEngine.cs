@@ -126,8 +126,9 @@ public sealed class SkimmerEngine
             {
                 bool visible = c.Mode == SigMode.Cw ? ((c.Wpm < 60 || c.Callsign != null) && c.Text.Length > 0 && !c.FskSuspect) : (Mode == DecodeMode.Rtty || c.RttyConfirmed) && c.Text.Length > 0;
                 if (GhostFilter >= 2 && c.Callsign == null) visible = false;
+                double fiveAgo = FiveNnAllowed(c.FreqHz) ? _time - c.FiveNnAt : double.PositiveInfinity;
                 list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
-                    _time - c.FiveNnAt, c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar, visible));
+                    fiveAgo, c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar, visible));
             }
             return list;
         }
@@ -164,6 +165,8 @@ public sealed class SkimmerEngine
             }
             _time += (double)nComplex / fs;
             if (DdsHz <= 0) return;
+            if (!Split)   // split off: no 5NN highlight survives
+                foreach (var c in _channels) c.FiveNnAt = double.NegativeInfinity;
 
             // ---- detection FFT ----
             for (int i = 0; i < nComplex; i++)
@@ -454,6 +457,14 @@ public sealed class SkimmerEngine
         return ch;
     }
 
+    /// <summary>5NN is highlighted only with split on and only inside the split decoding window.</summary>
+    private bool FiveNnAllowed(double f)
+    {
+        if (!Split) return false;
+        var (lo, hi) = GetDecodeRange();
+        return f >= lo && f <= hi;
+    }
+
     private void SetupAnalyzer(SkimChannel ch)
     {
         ch.Ta.RepeatsRequired = CallRepeats;
@@ -504,7 +515,7 @@ public sealed class SkimmerEngine
         ch.Ta.Feed(c, out bool five, out bool call);
         bool reportable = ch.Mode == SigMode.Cw ? !ch.FskSuspect : (ch.RttyConfirmed || Mode == DecodeMode.Rtty);
         if (!reportable) return;
-        if (five)
+        if (five && FiveNnAllowed(ch.FreqHz))
         {
             ch.FiveNnAt = _time;
             FiveNnFound?.Invoke(ch);
