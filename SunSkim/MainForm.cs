@@ -260,6 +260,11 @@ public sealed class MainForm : Form
         menu.Items.Add("Ripristina dimensioni (1/4 schermo, altezza piena)", null, (_, _) => ResetWindowSize());
         menu.Items.Add("Cancella stazioni e spot", null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
         menu.Items.Add("Scarica / aggiorna MASTER.DTA", null, async (_, _) => await DownloadMaster(true));
+        menu.Items.Add("Apri log SmartSDR", null, (_, _) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FlexRadio.LogPath) { UseShellExecute = true }); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "SunSkim"); }
+        });
         _map.ContextMenuStrip = menu;
 
         _map.ChannelClicked += v =>
@@ -436,7 +441,9 @@ public sealed class MainForm : Form
             : "Avviare ExpertSDR3 e abilitare TCI.";
         _map.Message = !up
             ? $"Non connesso a {radio.Kind} {(radio.Endpoint.Length > 0 ? radio.Endpoint : "")}\n{radio.LastError}\n{hint}"
-            : !iqOn ? $"Connesso, in attesa del flusso IQ…\n{radio.LastError}\n{hint}" : "In ascolto…";
+            : !iqOn ? $"Connesso, in attesa del flusso IQ…\n{radio.LastError}\n{radio.Diagnostics}\n{hint}" +
+                      (radio.Kind == "Flex" ? $"\nLog: {FlexRadio.LogPath}" : "")
+            : "In ascolto…";
 
         string F(double f) => f > 0 ? (f / 1000.0).ToString("F2", CultureInfo.InvariantCulture) : "---";
         string win = hi > lo ? $"{F(lo)}–{F(hi)}" : "---";

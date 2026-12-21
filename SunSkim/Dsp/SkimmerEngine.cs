@@ -165,6 +165,12 @@ public sealed class SkimmerEngine
             }
             _time += (double)nComplex / fs;
             if (DdsHz <= 0) return;
+            // never let NaN / infinite / absurd samples poison the detector
+            for (int i = 0; i < 2 * nComplex; i++)
+            {
+                float v = iq[i];
+                if (!float.IsFinite(v) || v > 1e4f || v < -1e4f) iq[i] = 0;
+            }
             if (!Split)   // split off: no 5NN highlight survives
                 foreach (var c in _channels) c.FiveNnAt = double.NegativeInfinity;
 

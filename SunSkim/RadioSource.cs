@@ -13,6 +13,7 @@ public interface IRadioSource : IDisposable
     string LastError { get; }
     string DeviceName { get; }
     string Endpoint { get; }
+    string Diagnostics { get; }
     double DdsHz { get; }                // centre of the IQ stream
     double VfoAHz { get; }
     double VfoBHz { get; }
@@ -65,6 +66,7 @@ public sealed class TciRadio : IRadioSource
     public string LastError => _c.LastError;
     public string DeviceName => _device;
     public string Endpoint { get; private set; } = "";
+    public string Diagnostics => "";
     public double DdsHz { get; private set; }
     public double VfoAHz { get; private set; }
     public double VfoBHz { get; private set; }

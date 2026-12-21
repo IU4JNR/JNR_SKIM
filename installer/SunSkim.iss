@@ -52,4 +52,10 @@ Name: "{autodesktop}\SunSkim v{#MyAppVersion}"; Filename: "{app}\SunSkim.exe"; T
 Type: files; Name: "{autodesktop}\SunSkim v*.lnk"
 
 [Run]
+; allow inbound UDP (FlexRadio DAX IQ) and the telnet spot server through Windows Firewall
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SunSkim"""; Flags: runhidden; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""SunSkim"" dir=in action=allow program=""{app}\SunSkim.exe"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{app}\SunSkim.exe"; Description: "{cm:LaunchProgram,SunSkim}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SunSkim"""; Flags: runhidden; RunOnceId: "DelFirewallRule"; Check: IsAdminInstallMode

@@ -92,6 +92,7 @@ public sealed class BandMapPanel : Control
                     for (int b = b0; b <= b1; b++) v = Math.Max(v, fr.Db[b]);
                 }
                 double rel = v <= -998 ? 0 : (v - fr.NoiseDb + 3) / 33.0;
+                if (!double.IsFinite(rel)) rel = 0;
                 int idx = (int)Math.Clamp(rel * 255, 0, 255);
                 row[w - 1] = _palette[idx];
                 Marshal.Copy(row, 0, p, w);
@@ -249,7 +250,7 @@ public sealed class BandMapPanel : Control
 
         if (items.Count == 0 && Message.Length > 0)
         {
-            var r = new Rectangle(LabelsX, h / 2 - 40, Math.Max(10, Width - LabelsX - 6), 80);
+            var r = new Rectangle(LabelsX, h / 2 - 120, Math.Max(10, Width - LabelsX - 6), 240);
             TextRenderer.DrawText(g, Message, font, r, Color.FromArgb(130, 140, 160),
                 TextFormatFlags.WordBreak | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }

@@ -41,6 +41,41 @@ public sealed class FlexRadio : IRadioSource
     private readonly Dictionary<int, Slice> _slices = new();
     private readonly Dictionary<string, int> _spotIdx = new();
 
+    // diagnostics
+    private long _udpPackets, _udpIq, _udpOtherStream;
+    private int _lastClass;
+    private int _endian;            // 0 = unknown, 1 = big-endian, 2 = little-endian
+    private int _endianVotesBE, _endianVotesLE;
+    private string _streamError = "";
+    private StreamWriter? _log;
+    private int _logLines;
+
+    public string Diagnostics =>
+        $"UDP: {_udpPackets} pacchetti, {_udpIq} DAX IQ" +
+        (_udpOtherStream > 0 ? $", {_udpOtherStream} di altri stream" : "") +
+        (_lastClass != 0 ? $", classe 0x{_lastClass:X4}" : "") +
+        (_endian == 1 ? ", BE" : _endian == 2 ? ", LE" : "") +
+        (_streamId != 0 ? $", stream 0x{_streamId:X8}" : ", stream non creato") +
+        (_streamError.Length > 0 ? "\n" + _streamError : "");
+
+    public static string LogPath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SunSkim", "smartsdr.log");
+
+    private void Log(string dir, string line)
+    {
+        try
+        {
+            if (_log == null)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(LogPath)!);
+                _log = new StreamWriter(LogPath, false, Encoding.ASCII) { AutoFlush = true };
+            }
+            if (_logLines++ > 5000) return;
+            _log.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {dir} {line}");
+        }
+        catch { }
+    }
+
     // IQ batching
     private readonly float[] _batch = new float[2 * 2048];
     private int _batchN, _batchRate;
@@ -83,6 +118,8 @@ public sealed class FlexRadio : IRadioSource
         try { _udp?.Close(); } catch { }
         try { _task?.Wait(1500); } catch { }
         _cts.Dispose(); _cts = null; _task = null;
+        try { _log?.Dispose(); } catch { }
+        _log = null;
     }
 
     public void Flush() => Thread.Sleep(150);
@@ -142,6 +179,8 @@ public sealed class FlexRadio : IRadioSource
         lock (_stateLock)
         {
             _handle = ""; _version = ""; _guiClientId = ""; _streamId = 0;
+            _udpPackets = _udpIq = _udpOtherStream = 0; _lastClass = 0; _endian = 0; _endianVotesBE = _endianVotesLE = 0;
+            _streamError = "";
             _pans.Clear(); _slices.Clear(); _spotIdx.Clear(); _pending.Clear();
             DdsHz = 0; VfoAHz = 0; VfoBHz = 0; Split = false;
         }
@@ -151,42 +190,77 @@ public sealed class FlexRadio : IRadioSource
     {
         var s = _s();
         for (int i = 0; i < 50 && _handle.Length == 0 && !ct.IsCancellationRequested; i++) await Task.Delay(100, ct);
+        Log("--", $"versione {_version} handle {_handle} radio {_radioIp}");
         Command("client program SunSkim");
         Command("sub client all");
         Command("sub slice all");
         Command("sub pan all");
         Command("sub tx all");
         Command("sub daxiq all");
+        Command("sub radio all");
         int localPort = ((IPEndPoint)_udp!.Client.LocalEndPoint!).Port;
-        Command($"client udpport {localPort}");                 // SmartSDR v1/v2
-        for (int i = 0; i < 3; i++)                              // SmartSDR v3+: register over UDP
+        Log("--", $"porta UDP locale {localPort}");
+        Command($"client udpport {localPort}");                 // SmartSDR v1/v2/v3.x
+        for (int i = 0; i < 5; i++)                              // SmartSDR v3+: register over UDP
         {
             SendUdpRegister();
-            await Task.Delay(300, ct);
+            await Task.Delay(200, ct);
         }
         // bind to the SmartSDR GUI client (multiFLEX) so we see its slices/panadapters
         for (int i = 0; i < 20 && _guiClientId.Length == 0 && !ct.IsCancellationRequested; i++) await Task.Delay(100, ct);
         if (_guiClientId.Length > 0) Command($"client bind client_id={_guiClientId}");
-        await Task.Delay(300, ct);
+        await Task.Delay(500, ct);
 
         int ch = Math.Clamp(s.FlexDaxIqChannel, 1, 4);
+        // make sure a panadapter carries the DAX IQ channel (the stream is silent otherwise)
+        string pan;
+        lock (_stateLock)
+        {
+            pan = _pans.FirstOrDefault(p => p.Value.DaxIq == ch).Key ?? "";
+            if (pan.Length == 0)
+            {
+                var sl = _slices.Values.FirstOrDefault(x => x.Active) ?? _slices.Values.FirstOrDefault();
+                pan = sl?.Pan.Length > 0 ? sl.Pan : _pans.Keys.FirstOrDefault() ?? "";
+            }
+        }
+        if (pan.Length > 0 && !_pans.Any(p => p.Value.DaxIq == ch))
+        {
+            Log("--", $"assegno DAX IQ {ch} al panadapter {pan}");
+            Command($"display pan set {pan} daxiq_channel={ch}");
+            await Task.Delay(300, ct);
+        }
+
         Command($"stream create type=dax_iq daxiq_channel={ch}", (code, msg) =>
         {
-            if (code == 0 && TryHex(msg, out uint id)) StreamCreated(id);
-            else Command($"stream create daxiq={ch}", (c2, m2) =>         // older firmware
+            if (code == 0 && TryHex(msg, out uint id) && id != 0) StreamCreated(id);
+            else
             {
-                if (c2 == 0 && TryHex(m2, out uint id2)) StreamCreated(id2);
-                else LastError = $"Impossibile creare lo stream DAX IQ {ch} (errore 0x{c2:X8}). Assegnare DAX IQ {ch} a un panadapter in SmartSDR.";
-            });
+                _streamError = $"stream create type=dax_iq: errore 0x{code:X8} {msg}";
+                Command($"stream create daxiq={ch} port={localPort}", (c2, m2) =>         // SmartSDR v2 syntax
+                {
+                    if (c2 == 0 && TryHex(m2, out uint id2) && id2 != 0) { _streamError = ""; StreamCreated(id2); }
+                    else _streamError += $"\nstream create daxiq={ch}: errore 0x{c2:X8} {m2}. Assegnare DAX IQ {ch} a un panadapter in SmartSDR.";
+                });
+            }
         });
+
+        // keep registering the UDP port until IQ flows (v3 radios ignore 'client udpport')
+        for (int i = 0; i < 20 && !ct.IsCancellationRequested && _udpIq == 0; i++)
+        {
+            await Task.Delay(1000, ct);
+            if (_udpIq == 0) SendUdpRegister();
+        }
+        if (_udpPackets == 0)
+            _streamError += (_streamError.Length > 0 ? "\n" : "") +
+                "Nessun pacchetto UDP ricevuto: consentire SunSkim nel firewall di Windows (reti private).";
     }
 
     private void StreamCreated(uint id)
     {
         _streamId = id;
         var rate = _s().IqSampleRate;
+        Log("--", $"stream DAX IQ 0x{id:X8}");
         Command($"stream set 0x{id:X8} daxiq_rate={rate}");
-        Command($"dax iq set {Math.Clamp(_s().FlexDaxIqChannel, 1, 4)} rate={rate}");   // older syntax, harmless if refused
     }
 
     private void SendUdpRegister()
@@ -212,6 +286,7 @@ public sealed class FlexRadio : IRadioSource
         {
             int seq = ++_seq;
             if (reply != null) lock (_pending) _pending[seq] = reply;
+            Log(">>", $"C{seq}|{cmd}");
             var b = Encoding.ASCII.GetBytes($"C{seq}|{cmd}\n");
             try { tcp.GetStream().Write(b, 0, b.Length); } catch (Exception ex) { LastError = ex.Message; }
         }
@@ -222,6 +297,9 @@ public sealed class FlexRadio : IRadioSource
     private void HandleLine(string line)
     {
         if (line.Length < 2) return;
+        if (line[0] != 'S' || line.Contains("|slice") || line.Contains("|display pan") || line.Contains("|stream") ||
+            line.Contains("|client") || line.Contains("daxiq"))
+            Log("<<", line);
         switch (line[0])
         {
             case 'V': _version = line[1..]; break;
@@ -349,9 +427,13 @@ public sealed class FlexRadio : IRadioSource
         }
     }
 
-    /// <summary>Parses a VITA-49 IF data packet carrying DAX IQ (class 0x02E3..0x02E6, big-endian float32 I/Q).</summary>
+    /// <summary>
+    /// Parses a VITA-49 IF data packet carrying DAX IQ (class 0x02E3..0x02E6, float32 I/Q).
+    /// The header is big-endian; the payload byte order is detected automatically.
+    /// </summary>
     internal void HandleVita(byte[] b)
     {
+        _udpPackets++;
         if (b.Length < 28) return;
         uint w0 = BE32(b, 0);
         int type = (int)(w0 >> 28);
@@ -366,15 +448,38 @@ public sealed class FlexRadio : IRadioSource
         if (hasClass) { classCode = (int)(BE32(b, off + 4) & 0xFFFF); off += 8; }
         if (tsi != 0) off += 4;
         if (tsf != 0) off += 8;
-        int end = Math.Min(b.Length, words * 4) - (trailer ? 4 : 0);
+        int end = Math.Min(b.Length, words > 0 ? words * 4 : b.Length) - (trailer ? 4 : 0);
         int rate = classCode switch { 0x02E3 => 24000, 0x02E4 => 48000, 0x02E5 => 96000, 0x02E6 => 192000, _ => 0 };
         if (rate == 0) return;
-        if (_streamId != 0 && stream != _streamId) return;
+        _lastClass = classCode;
+        if (_streamId != 0 && stream != _streamId)
+        {
+            // another DAX IQ stream: accept it only if ours never shows up
+            _udpOtherStream++;
+            if (_udpIq > 0 || _udpOtherStream < 50) return;
+        }
+        _udpIq++;
         int nFloats = (end - off) / 4;
+        if (nFloats < 2) return;
+
+        if (_endian == 0)
+        {
+            int score = PlausibleFloats(b, off, nFloats, true) - PlausibleFloats(b, off, nFloats, false);
+            if (score > 0) _endianVotesBE++; else if (score < 0) _endianVotesLE++;
+            if (_endianVotesBE >= 5 || _endianVotesLE >= 5)
+            {
+                _endian = _endianVotesBE >= _endianVotesLE ? 1 : 2;
+                Log("--", $"payload {(_endian == 1 ? "big" : "little")}-endian, classe 0x{classCode:X4}, {nFloats / 2} campioni/pacchetto");
+            }
+        }
+        if (_endian == 0) return;           // wait until the byte order is known
+        bool be = _endian == 1;
         bool swap = _s().SwapIq;
         for (int i = 0; i + 1 < nFloats; i += 2)
         {
-            float a = BEf(b, off + 4 * i), q = BEf(b, off + 4 * i + 4);
+            float a = be ? BEf(b, off + 4 * i) : BitConverter.ToSingle(b, off + 4 * i);
+            float q = be ? BEf(b, off + 4 * i + 4) : BitConverter.ToSingle(b, off + 4 * i + 4);
+            if (!float.IsFinite(a) || !float.IsFinite(q) || Math.Abs(a) > 1e4f || Math.Abs(q) > 1e4f) { a = 0; q = 0; }
             if (_batchRate != rate) { _batchN = 0; _batchRate = rate; }
             _batch[2 * _batchN] = swap ? q : a;
             _batch[2 * _batchN + 1] = swap ? a : q;
@@ -387,6 +492,19 @@ public sealed class FlexRadio : IRadioSource
                 IqReceived?.Invoke(copy, copy.Length / 2, rate);
             }
         }
+    }
+
+    /// <summary>Counts samples that look like sane IQ values (finite, |v| below 1e4, not denormal garbage).</summary>
+    private static int PlausibleFloats(byte[] b, int off, int n, bool bigEndian)
+    {
+        int ok = 0, m = Math.Min(n, 64);
+        for (int i = 0; i < m; i++)
+        {
+            float v = bigEndian ? BEf(b, off + 4 * i) : BitConverter.ToSingle(b, off + 4 * i);
+            float av = Math.Abs(v);
+            if (float.IsFinite(v) && (av == 0 || (av > 1e-12f && av < 1e4f))) ok++;
+        }
+        return ok;
     }
 
     private static uint BE32(byte[] b, int o) => (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]);

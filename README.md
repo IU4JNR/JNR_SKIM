@@ -56,6 +56,12 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
   - Indirizzo IP vuoto = ricerca automatica della radio in rete.
   - In SmartSDR assegnare il canale **DAX IQ** (predefinito 1) al panadapter da decodificare.
   - Split: rilevato quando la slice TX è diversa dalla slice in ascolto (VFO A = slice RX, VFO B = slice TX).
+  - Se il canale DAX IQ non è assegnato a nessun panadapter, SunSkim lo assegna al panadapter della slice attiva.
+  - L'ordine dei byte dei campioni IQ (big/little-endian) viene riconosciuto automaticamente.
+  - I dati arrivano via UDP: l'installer aggiunge la regola nel firewall di Windows; con la versione portatile
+    consentire SunSkim quando Windows lo chiede.
+  - Diagnostica: finché l'IQ non arriva la mappa mostra pacchetti UDP ricevuti, stream e risposte della radio;
+    il traffico con la radio è registrato in `%APPDATA%\SunSkim\smartsdr.log` (tasto destro → *Apri log SmartSDR*).
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
     sintonizza la slice RX (o la slice TX in split).
 

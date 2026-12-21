@@ -250,6 +250,19 @@ Check(f1d.Count == 0, "no 5NN highlight outside the split window");
     http.Stop();
 }
 
+// ---- Test 1f: garbage samples (NaN / inf) must not break the engine ----
+{
+    var eg = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, Split = true, SplitBwHz = 3000 };
+    SpectrumFrame? last = null;
+    eg.Spectrum += f => last = f;
+    var junk = new float[2 * 4096];
+    for (int i = 0; i < junk.Length; i++) junk[i] = i % 3 == 0 ? float.NaN : i % 3 == 1 ? float.PositiveInfinity : 1e30f;
+    bool ok = true;
+    try { for (int k = 0; k < 20; k++) eg.ProcessIq((float[])junk.Clone(), 4096, Fs); }
+    catch { ok = false; }
+    Check(ok && last != null && last.Db.All(float.IsFinite) && float.IsFinite(last.NoiseDb), "NaN/inf IQ samples are neutralised");
+}
+
 // ---- Test 2: split, narrow 500 Hz window -> only 14.025.5..14.026.0 ----
 var s2 = Run("SPLIT 500 Hz, CW", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
     out _, out var c2, out _);
@@ -425,7 +438,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         {
             uint w0 = (1u << 28) | (1u << 27) | (1u << 22) | (1u << 20) | ((uint)(count++ & 15) << 16) | (uint)(pkt.Length / 4);
             Put(0, w0); Put(4, 0x20000000); Put(8, 0x00001C2D); Put(12, 0x534C02E4); Put(16, 0); Put(20, 0); Put(24, 0);
-            for (int i = 0; i < 2 * per; i++) Put(28 + 4 * i, (uint)BitConverter.SingleToInt32Bits(iq[2 * s0 + i]));
+            for (int i = 0; i < 2 * per; i++) BitConverter.GetBytes(iq[2 * s0 + i]).CopyTo(pkt, 28 + 4 * i);   // little-endian payload
             udp.Send(pkt, pkt.Length, dst);
             if (count % 3 == 0) await System.Threading.Tasks.Task.Delay(1);
         }
@@ -473,7 +486,23 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.025500 callsign=[")) && cmds.Any(c => c.StartsWith("spot add rx_freq=14.028500 callsign=]")), "SmartSDR: split window markers sent");
     Check(cmds.Count(c => c.StartsWith("spot remove")) >= 2, "SmartSDR: markers removed when split off");
     Check(cmds.Any(c => c == "slice tune 0 14.026350"), "SmartSDR: click tunes RX slice");
+    Check(flex.Diagnostics.Contains(", LE"), "SmartSDR: little-endian payload detected (" + flex.Diagnostics.Replace("\n", " ") + ")");
+
+    // big-endian payload parsed directly
+    var fb = new SunSkim.FlexRadio(() => new SunSkim.AppSettings());
+    var got = new List<float>();
+    fb.IqReceived += (d, n, r) => got.AddRange(d);
+    var p2 = new byte[28 + 1024 * 4];
+    void P2(int o, uint v) { p2[o] = (byte)(v >> 24); p2[o + 1] = (byte)(v >> 16); p2[o + 2] = (byte)(v >> 8); p2[o + 3] = (byte)v; }
+    for (int k = 0; k < 16; k++)
+    {
+        P2(0, 0x1C500000u | (uint)(p2.Length / 4)); P2(4, 0x20000000); P2(8, 0x00001C2D); P2(12, 0x534C02E4);
+        for (int i = 0; i < 1024; i++) P2(28 + 4 * i, (uint)BitConverter.SingleToInt32Bits((float)(0.01 * Math.Sin(0.1 * (k * 1024 + i)))));
+        fb.HandleVita(p2);
+    }
+    Check(got.Count >= 2048 && got.All(v => Math.Abs(v) <= 0.01001) && got.Any(v => Math.Abs(v) > 0.009), "SmartSDR: big-endian payload parsed (" + fb.Diagnostics.Replace("\n", " ") + ")");
 }
+
 
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
 return failures == 0 ? 0 : 1;
