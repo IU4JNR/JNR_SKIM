@@ -1,0 +1,422 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace SunSkim.Dsp;
+
+public enum DecodeMode { Cw, Rtty, Both }
+public enum SigMode { Cw, Rtty }
+
+public sealed class SkimChannel
+{
+    public int Id;
+    public SigMode Mode;
+    public double FreqHz;      // CW: carrier, RTTY: mark
+    public double SpaceHz;     // RTTY only
+    public double SnrDb;
+    public double Created, LastPeak, LastChar = -1, FiveNnAt = double.NegativeInfinity;
+    public bool RttyConfirmed;
+    internal readonly StringBuilder Text = new();
+    internal Channelizer A = null!;
+    internal Channelizer? B;
+    internal CwDecoder? Cw;
+    internal RttyDecoder? Rtty;
+    internal readonly TextAnalyzer Ta = new();
+    internal float[] BufA = Array.Empty<float>(), BufB = Array.Empty<float>();
+    public string? Callsign => Ta.Callsign;
+    public double Wpm => Cw?.Wpm ?? 45.45;
+}
+
+public readonly record struct ChannelView(
+    int Id, SigMode Mode, double FreqHz, double SnrDb, double Wpm, string Text, string? Callsign,
+    double FiveNnAgo, double LastCharAgo, bool Visible);
+
+public sealed class SpectrumFrame
+{
+    public float[] Db = Array.Empty<float>();  // index 0 = -fs/2
+    public double CenterHz;
+    public double BinHz;
+    public float NoiseDb;
+}
+
+/// <summary>Multi-channel CW/RTTY skimmer working on a complex IQ stream.</summary>
+public sealed class SkimmerEngine
+{
+    private readonly object _lock = new();
+
+    // ---- configuration (written by UI/TCI threads) ----
+    public double DdsHz { get; set; }
+    public double VfoAHz { get; set; }
+    public double VfoBHz { get; set; }
+    public bool Split { get; set; }
+    public int SplitOffsetHz { get; set; } = 500;
+    public int SplitBwHz { get; set; } = 2000;
+    public int SpanHz { get; set; }              // non-split span around VFO A, 0 = whole IQ band
+    public DecodeMode Mode { get; set; } = DecodeMode.Cw;
+    public double ThresholdDb { get; set; } = 10;
+    public int MaxChannels { get; set; } = 40;
+    public double LingerSec { get; set; } = 20;
+    public bool RttyReverse { get; set; }
+    public int CallRepeats { get; set; } = 2;
+
+    public event Action<SkimChannel>? CallsignFound;   // raised on DSP thread, inside lock
+    public event Action<SkimChannel>? FiveNnFound;
+    public event Action<SpectrumFrame>? Spectrum;       // raised on DSP thread, outside lock
+
+    public int SampleRate => _fs;
+    public double Now => _time;
+
+    private int _fs;
+    private double _time;
+    private Fft? _fft;
+    private int _n, _hop, _fifoPos, _sinceFft;
+    private float[] _fifo = Array.Empty<float>();
+    private float[] _win = Array.Empty<float>(), _re = Array.Empty<float>(), _im = Array.Empty<float>();
+    private float[] _p = Array.Empty<float>(), _avg = Array.Empty<float>(), _hold = Array.Empty<float>(), _sm = Array.Empty<float>();
+    private double _binHz;
+    private bool _avgInit;
+    private readonly List<SkimChannel> _channels = new();
+    private readonly List<(double f, double until)> _blacklist = new();
+    private int _nextId = 1;
+    private float _noiseDb;
+    private readonly List<SpectrumFrame> _pendingFrames = new();
+
+    public (double lo, double hi) GetDecodeRange()
+    {
+        double fs = _fs > 0 ? _fs : 48000;
+        double dds = DdsHz;
+        double vfo = VfoAHz > 0 ? VfoAHz : dds;
+        double bandLo = dds - fs * 0.45, bandHi = dds + fs * 0.45;
+        double lo, hi;
+        if (Split) { lo = vfo + SplitOffsetHz; hi = lo + SplitBwHz; }
+        else if (SpanHz > 0) { lo = vfo - SpanHz / 2.0; hi = vfo + SpanHz / 2.0; }
+        else { lo = bandLo; hi = bandHi; }
+        lo = Math.Max(lo, bandLo); hi = Math.Min(hi, bandHi);
+        if (hi < lo) hi = lo;
+        return (lo, hi);
+    }
+
+    public void Clear()
+    {
+        lock (_lock) { _channels.Clear(); _blacklist.Clear(); }
+    }
+
+    public List<ChannelView> Snapshot()
+    {
+        lock (_lock)
+        {
+            var list = new List<ChannelView>(_channels.Count);
+            foreach (var c in _channels)
+            {
+                bool visible = c.Mode == SigMode.Cw ? (c.Wpm < 60 && c.Text.Length > 0) : (Mode == DecodeMode.Rtty || c.RttyConfirmed);
+                list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
+                    _time - c.FiveNnAt, c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar, visible));
+            }
+            return list;
+        }
+    }
+
+    private void Reset(int fs)
+    {
+        _fs = fs;
+        int n = 1024;
+        while (n < fs / 6) n <<= 1;
+        _n = n; _hop = n / 2;
+        _fft = new Fft(n);
+        _fifo = new float[2 * n * 2];
+        _fifoPos = 0; _sinceFft = 0;
+        _win = new float[n];
+        for (int i = 0; i < n; i++) _win[i] = (float)(0.5 - 0.5 * Math.Cos(2 * Math.PI * i / (n - 1)));
+        _re = new float[n]; _im = new float[n];
+        _p = new float[n]; _avg = new float[n]; _hold = new float[n]; _sm = new float[n];
+        _binHz = (double)fs / n;
+        _avgInit = false;
+        _channels.Clear();
+    }
+
+    /// <summary>Feed interleaved IQ (I,Q,I,Q...) samples.</summary>
+    public void ProcessIq(float[] iq, int nComplex, int fs)
+    {
+        lock (_lock)
+        {
+            if (fs != _fs) Reset(fs);
+            _time += (double)nComplex / fs;
+            if (DdsHz <= 0) return;
+
+            // ---- detection FFT ----
+            for (int i = 0; i < nComplex; i++)
+            {
+                // fifo holds two copies so that a contiguous window is always available
+                int p = _fifoPos;
+                _fifo[2 * p] = iq[2 * i]; _fifo[2 * p + 1] = iq[2 * i + 1];
+                _fifo[2 * (p + _n)] = iq[2 * i]; _fifo[2 * (p + _n) + 1] = iq[2 * i + 1];
+                _fifoPos = (p + 1) % _n;
+                if (++_sinceFft >= _hop)
+                {
+                    _sinceFft = 0;
+                    RunDetection();
+                }
+            }
+
+            // ---- channel decoding ----
+            foreach (var ch in _channels)
+            {
+                int need = nComplex / ch.A.TotalDecimation + 4;
+                if (ch.BufA.Length < need) ch.BufA = new float[need];
+                ch.A.SetOffset(ch.FreqHz - DdsHz);
+                int na = ch.A.Process(iq, nComplex, ch.BufA);
+                if (ch.Mode == SigMode.Cw)
+                {
+                    for (int k = 0; k < na; k++) ch.Cw!.Process(ch.BufA[k]);
+                }
+                else
+                {
+                    if (ch.BufB.Length < need) ch.BufB = new float[need];
+                    ch.B!.SetOffset(ch.SpaceHz - DdsHz);
+                    int nb = ch.B.Process(iq, nComplex, ch.BufB);
+                    int nn = Math.Min(na, nb);
+                    for (int k = 0; k < nn; k++) ch.Rtty!.Process(ch.BufA[k], ch.BufB[k]);
+                    if (!ch.RttyConfirmed && ch.Rtty!.SecondsOfData > 1.0 && ch.Rtty.Correlation < -0.3)
+                        ch.RttyConfirmed = true;
+                }
+            }
+        }
+        if (_pendingFrames.Count > 0)
+        {
+            SpectrumFrame[] frames;
+            lock (_lock) { frames = _pendingFrames.ToArray(); _pendingFrames.Clear(); }
+            foreach (var f in frames) Spectrum?.Invoke(f);
+        }
+    }
+
+    private void RunDetection()
+    {
+        int n = _n;
+        int start = _fifoPos; // oldest sample
+        for (int i = 0; i < n; i++)
+        {
+            int j = start + i;
+            _re[i] = _fifo[2 * j] * _win[i];
+            _im[i] = _fifo[2 * j + 1] * _win[i];
+        }
+        _fft!.Forward(_re, _im);
+        double hopSec = (double)_hop / _fs;
+        float decay = (float)Math.Pow(10, -6.0 * hopSec / 10.0); // 6 dB/s peak hold decay
+        for (int k = 0; k < n; k++)
+        {
+            int src = (k + n / 2) % n; // shift so index 0 = -fs/2
+            float pw = _re[src] * _re[src] + _im[src] * _im[src] + 1e-30f;
+            _p[k] = pw;
+            _avg[k] = _avgInit ? 0.9f * _avg[k] + 0.1f * pw : pw;
+            _sm[k] = _avgInit ? 0.5f * _sm[k] + 0.5f * pw : pw;   // short smoothing kills noise spikes
+            _hold[k] = Math.Max(_sm[k], _hold[k] * decay);
+        }
+        _avgInit = true;
+
+        var (lo, hi) = GetDecodeRange();
+        double dds = DdsHz;
+        int BinOf(double f) => (int)Math.Round((f - dds) / _binHz) + n / 2;
+        int bLo = Math.Clamp(BinOf(lo), 1, n - 2), bHi = Math.Clamp(BinOf(hi), 1, n - 2);
+
+        // local noise estimate: median of averaged spectrum around the window
+        int nLo = Math.Clamp(BinOf(lo - 2000), (int)(n * 0.05), n - 2);
+        int nHi = Math.Clamp(BinOf(hi + 2000), 1, (int)(n * 0.95));
+        if (nHi - nLo < 64) { nLo = (int)(n * 0.05); nHi = (int)(n * 0.95); }
+        var tmp = new float[nHi - nLo + 1];
+        Array.Copy(_avg, nLo, tmp, 0, tmp.Length);
+        Array.Sort(tmp);
+        float noise = Math.Max(tmp[tmp.Length / 2], 1e-30f);
+        _noiseDb = 10f * MathF.Log10(noise);
+
+        // ---- peaks ----
+        double thr = ThresholdDb, thrKeep = ThresholdDb - 4;
+        int m = Math.Max(1, (int)Math.Ceiling(20.0 / _binHz));
+        var peaks = new List<(double f, double snr)>();
+        int dcGuard = (int)Math.Ceiling(40.0 / _binHz);
+        for (int k = bLo; k <= bHi; k++)
+        {
+            if (Math.Abs(k - n / 2) <= dcGuard) continue;
+            float h = _hold[k];
+            double snr = 10 * Math.Log10(h / noise);
+            if (snr < thrKeep) continue;
+            bool isMax = true;
+            for (int j = Math.Max(0, k - m); j <= Math.Min(n - 1, k + m); j++)
+                if (j != k && (_hold[j] > h || (_hold[j] == h && j < k))) { isMax = false; break; }
+            if (!isMax) continue;
+            double a = 10 * Math.Log10(_hold[k - 1]), b = 10 * Math.Log10(h), c = 10 * Math.Log10(_hold[k + 1]);
+            double den = a - 2 * b + c;
+            double delta = den != 0 ? Math.Clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0;
+            peaks.Add((dds + (k + delta - n / 2) * _binHz, snr));
+        }
+        UpdateChannels(peaks, thr, thrKeep, lo, hi);
+
+        // spectrum for UI
+        if (Spectrum != null && _pendingFrames.Count < 8)
+        {
+            var db = new float[n];
+            for (int k = 0; k < n; k++) db[k] = 10f * MathF.Log10(_p[k]);
+            _pendingFrames.Add(new SpectrumFrame { Db = db, CenterHz = dds, BinHz = _binHz, NoiseDb = _noiseDb });
+        }
+    }
+
+    private void UpdateChannels(List<(double f, double snr)> peaks, double thr, double thrKeep, double lo, double hi)
+    {
+        double t = _time;
+        var mode = Mode;
+        const double tol = 20;
+        var used = new bool[peaks.Count];
+
+        int Closest(double f, double tolerance)
+        {
+            int best = -1; double bd = tolerance;
+            for (int i = 0; i < peaks.Count; i++)
+            {
+                double d = Math.Abs(peaks[i].f - f);
+                if (d <= bd) { bd = d; best = i; }
+            }
+            return best;
+        }
+
+        // update existing
+        foreach (var ch in _channels.OrderByDescending(c => c.Created < t - 1 ? 1 : 0).ThenBy(c => c.Created))
+        {
+            int i = Closest(ch.FreqHz, tol);
+            if (i >= 0 && used[i]) i = -1;
+            if (i >= 0)
+            {
+                used[i] = true;
+                ch.LastPeak = t;
+                ch.SnrDb = peaks[i].snr;
+                ch.FreqHz += 0.1 * (peaks[i].f - ch.FreqHz);
+                if (ch.Mode == SigMode.Rtty)
+                {
+                    int j = Closest(ch.SpaceHz, tol);
+                    if (j >= 0) { used[j] = true; ch.SpaceHz += 0.1 * (peaks[j].f - ch.SpaceHz); }
+                }
+            }
+        }
+
+        _blacklist.RemoveAll(b => b.until < t);
+
+        // merge duplicates (two channels drifting onto the same signal): keep the older one
+        var sorted = _channels.OrderBy(c => c.Created).ToList();
+        for (int a = 0; a < sorted.Count; a++)
+            for (int b = a + 1; b < sorted.Count; b++)
+                if (sorted[a].Mode == sorted[b].Mode && Math.Abs(sorted[a].FreqHz - sorted[b].FreqHz) < 12)
+                    _channels.Remove(sorted[b]);
+
+        // remove stale / out of window / wrong mode
+        _channels.RemoveAll(ch =>
+        {
+            if (t - ch.LastPeak > LingerSec) return true;
+            if (ch.FreqHz < lo - 5 || ch.FreqHz > hi + 5) return true;
+            if (mode == DecodeMode.Cw && ch.Mode == SigMode.Rtty) return true;
+            if (mode == DecodeMode.Rtty && ch.Mode == SigMode.Cw) return true;
+            if (mode == DecodeMode.Both && ch.Mode == SigMode.Rtty && !ch.RttyConfirmed && t - ch.Created > 8)
+            {
+                _blacklist.Add(((ch.FreqHz + ch.SpaceHz) / 2, t + 60));
+                return true;
+            }
+            return false;
+        });
+
+        // confirmed RTTY in Both mode wins over CW channels on its tones
+        if (mode == DecodeMode.Both)
+        {
+            foreach (var r in _channels.Where(c => c.Mode == SigMode.Rtty && c.RttyConfirmed).ToList())
+                _channels.RemoveAll(c => c.Mode == SigMode.Cw &&
+                    (Math.Abs(c.FreqHz - r.FreqHz) < 25 || Math.Abs(c.FreqHz - r.SpaceHz) < 25));
+        }
+
+        // keying sidebands / filter skirts of strong signals are not separate stations
+        var sideband = new bool[peaks.Count];
+        for (int i = 0; i < peaks.Count; i++)
+            for (int j = 0; j < peaks.Count; j++)
+                if (i != j && Math.Abs(peaks[i].f - peaks[j].f) < 90 && peaks[j].snr - peaks[i].snr > 12)
+                { sideband[i] = true; break; }
+        _channels.RemoveAll(c => c.Mode == SigMode.Cw && t - c.Created < 3 &&
+            peaks.Any(p => Math.Abs(p.f - c.FreqHz) > 20 && Math.Abs(p.f - c.FreqHz) < 90 && p.snr - c.SnrDb > 12));
+
+        // RTTY: pairs of tones 170 Hz apart (looked for among all peaks)
+        if (mode != DecodeMode.Cw)
+        {
+            for (int i = 0; i < peaks.Count; i++)
+            {
+                if (peaks[i].snr < thr || sideband[i]) continue;
+                for (int j = 0; j < peaks.Count; j++)
+                {
+                    if (j == i || sideband[j] || peaks[j].f >= peaks[i].f) continue;
+                    double d = peaks[i].f - peaks[j].f;
+                    if (d < 155 || d > 185 || peaks[j].snr < thrKeep || Math.Abs(peaks[j].snr - peaks[i].snr) > 12) continue;
+                    double upper = peaks[i].f, lower = peaks[j].f;
+                    double mark = RttyReverse ? lower : upper, space = RttyReverse ? upper : lower;
+                    bool black = _blacklist.Any(b => Math.Abs(b.f - (mark + space) / 2) < 30);
+                    bool exists = _channels.Any(c => c.Mode == SigMode.Rtty &&
+                        (Math.Abs(c.FreqHz - mark) < 30 || Math.Abs(c.SpaceHz - space) < 30));
+                    if (!black && !exists && _channels.Count < MaxChannels)
+                        _channels.Add(NewRtty(mark, space, Math.Max(peaks[i].snr, peaks[j].snr), t));
+                    if (mode == DecodeMode.Rtty) { used[i] = used[j] = true; }
+                }
+            }
+        }
+
+        // CW: remaining peaks, strongest first
+        if (mode != DecodeMode.Rtty)
+        {
+            var order = Enumerable.Range(0, peaks.Count).Where(i => !used[i] && !sideband[i] && peaks[i].snr >= thr)
+                .OrderByDescending(i => peaks[i].snr).ToList();
+            foreach (int i in order)
+            {
+                if (_channels.Count >= MaxChannels) break;
+                double f = peaks[i].f;
+                bool nearRtty = _channels.Any(c => c.Mode == SigMode.Rtty && c.RttyConfirmed &&
+                    (Math.Abs(c.FreqHz - f) < 25 || Math.Abs(c.SpaceHz - f) < 25));
+                bool nearCw = _channels.Any(c => c.Mode == SigMode.Cw && Math.Abs(c.FreqHz - f) < tol);
+                if (!nearRtty && !nearCw)
+                {
+                    _channels.Add(NewCw(f, peaks[i].snr, t));
+                    used[i] = true;
+                }
+            }
+        }
+    }
+
+    private SkimChannel NewCw(double f, double snr, double t)
+    {
+        var ch = new SkimChannel { Id = _nextId++, Mode = SigMode.Cw, FreqHz = f, SnrDb = snr, Created = t, LastPeak = t };
+        ch.A = new Channelizer(_fs, 60);
+        ch.Cw = new CwDecoder(ch.A.OutRate);
+        ch.Ta.RepeatsRequired = CallRepeats;
+        ch.Cw.CharDecoded += c => OnChar(ch, c);
+        return ch;
+    }
+
+    private SkimChannel NewRtty(double mark, double space, double snr, double t)
+    {
+        var ch = new SkimChannel { Id = _nextId++, Mode = SigMode.Rtty, FreqHz = mark, SpaceHz = space, SnrDb = snr, Created = t, LastPeak = t };
+        ch.A = new Channelizer(_fs, 50);
+        ch.B = new Channelizer(_fs, 50);
+        ch.Rtty = new RttyDecoder(ch.A.OutRate);
+        ch.Ta.RepeatsRequired = CallRepeats;
+        ch.Rtty.CharDecoded += c => OnChar(ch, c);
+        return ch;
+    }
+
+    private void OnChar(SkimChannel ch, char c)
+    {
+        if (c == ' ' && (ch.Text.Length == 0 || ch.Text[^1] == ' ')) return;
+        ch.Text.Append(c);
+        if (ch.Text.Length > 400) ch.Text.Remove(0, ch.Text.Length - 300);
+        ch.LastChar = _time;
+        ch.Ta.Feed(c, out bool five, out bool call);
+        bool reportable = ch.Mode == SigMode.Cw || ch.RttyConfirmed || Mode == DecodeMode.Rtty;
+        if (!reportable) return;
+        if (five)
+        {
+            ch.FiveNnAt = _time;
+            FiveNnFound?.Invoke(ch);
+        }
+        if (call) CallsignFound?.Invoke(ch);
+    }
+}
