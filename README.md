@@ -7,8 +7,13 @@ decodifica tutte le stazioni presenti nella finestra di decodifica e **rimanda g
 
 ## Download
 
-Scarica `SunSkim.exe` dalla pagina **[Releases](../../releases/latest)**.
-È un singolo eseguibile autonomo (Windows 10/11 x64): non serve installare .NET né altro.
+Dalla pagina **[Releases](../../releases/latest)** (Windows 10/11 x64, non serve installare .NET):
+
+- `SunSkim_vX.Y.Z_Setup.exe` — **installer**: installa in `C:\Programmi\SunSkim` (oppure, a scelta, solo per l'utente corrente),
+  crea il gruppo nel menu Start, l'icona sul desktop (facoltativa) e il disinstallatore in *App installate*.
+- `SunSkim_vX.Y.Z.exe` — **portatile**: un singolo eseguibile, basta avviarlo.
+
+Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche dopo un aggiornamento o la disinstallazione.
 
 ## Caratteristiche
 

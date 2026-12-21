@@ -26,11 +26,6 @@ jobs:
       - name: Publish single-file exe
         run: dotnet publish SunSkim/SunSkim.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SunSkim-win-x64
-          path: out/SunSkim.exe
-
       - name: Read version
         id: ver
         shell: pwsh
@@ -39,6 +34,21 @@ jobs:
           $v = ($p.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer\SunSkim.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item out\SunSkim.exe "out\SunSkim_v${{ steps.ver.outputs.version }}.exe"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SunSkim-v${{ steps.ver.outputs.version }}
+          path: |
+            out/SunSkim_v*.exe
+
       - name: Release
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
@@ -46,10 +56,14 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           name: SunSkim ${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
-          files: out/SunSkim.exe
+          files: |
+            out/SunSkim_v${{ steps.ver.outputs.version }}_Setup.exe
+            out/SunSkim_v${{ steps.ver.outputs.version }}.exe
           overwrite_files: true
           body: |
             SunSkim ${{ steps.ver.outputs.version }} — skimmer CW/RTTY per SunSDR2 via TCI.
 
-            Scaricare **SunSkim.exe** (Windows 10/11 x64, eseguibile unico, non richiede installazione).
-            Abilitare TCI in ExpertSDR3 (porta 40001) e avviare il programma.
+            - **SunSkim_v${{ steps.ver.outputs.version }}_Setup.exe** — installer: crea la cartella in Programmi, il menu Start, l'icona sul desktop (facoltativa) e il disinstallatore.
+            - **SunSkim_v${{ steps.ver.outputs.version }}.exe** — versione portatile, eseguibile unico senza installazione.
+
+            Windows 10/11 x64. Abilitare TCI in ExpertSDR3 (porta 40001) e avviare il programma.

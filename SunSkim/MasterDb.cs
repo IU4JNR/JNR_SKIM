@@ -90,18 +90,57 @@ public sealed class MasterDb
         catch { return null; }
     }
 
-    /// <summary>Download the database to <paramref name="path"/> and load it.</summary>
+    /// <summary>Download the database to <paramref name="path"/> and load it.
+    /// Uses browser-like headers (some servers refuse unknown clients) and falls back to MASTER.SCP.</summary>
     public static async Task<MasterDb> DownloadAsync(string url, string path, CancellationToken ct = default)
     {
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("SunSkim");
-        var bytes = await http.GetByteArrayAsync(url, ct).ConfigureAwait(false);
-        var db = Parse(bytes, url, DateTime.Now);
-        if (db.Count < 1000) throw new InvalidDataException($"File non valido ({db.Count} nominativi)");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        string tmp = path + ".tmp";
-        await File.WriteAllBytesAsync(tmp, bytes, ct).ConfigureAwait(false);
-        File.Move(tmp, path, true);
-        return Parse(bytes, path, DateTime.Now);
+        using var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = System.Net.DecompressionMethods.All
+        };
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(90) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36");
+        http.DefaultRequestHeaders.Accept.ParseAdd("*/*");
+
+        var urls = new List<string> { url };
+        if (url.EndsWith(".DTA", StringComparison.OrdinalIgnoreCase))
+            urls.Add(url[..^4] + (char.IsUpper(url[^1]) ? ".SCP" : ".scp"));
+
+        string lastError = "";
+        foreach (var u in urls)
+        {
+            try
+            {
+                using var resp = await http.GetAsync(u, ct).ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode) { lastError = $"{u}: HTTP {(int)resp.StatusCode}"; continue; }
+                var bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+                if (LooksLikeHtml(bytes)) { lastError = $"{u}: il server ha restituito una pagina web invece del file"; continue; }
+                var db = Parse(bytes, u, DateTime.Now);
+                if (db.Count < 1000) { lastError = $"{u}: {bytes.Length:N0} byte, solo {db.Count} nominativi riconosciuti"; continue; }
+                string target = u.EndsWith(".SCP", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path, ".SCP") : path;
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                string tmp = target + ".tmp";
+                await File.WriteAllBytesAsync(tmp, bytes, ct).ConfigureAwait(false);
+                File.Move(tmp, target, true);
+                return Parse(bytes, target, DateTime.Now);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lastError = $"{u}: {ex.Message}";
+            }
+        }
+        throw new InvalidDataException(lastError);
     }
+
+    private static bool LooksLikeHtml(byte[] b)
+    {
+        int n = Math.Min(b.Length, 512);
+        var head = System.Text.Encoding.ASCII.GetString(b, 0, n).TrimStart().ToLowerInvariant();
+        return head.StartsWith("<!doctype") || head.StartsWith("<html") || head.Contains("<head");
+    }
+
+    /// <summary>Loads the configured file, or the .SCP saved by the fallback download.</summary>
+    public static MasterDb? LoadDefault(string path) =>
+        LoadFile(path) ?? LoadFile(Path.ChangeExtension(path, ".SCP"));
 }

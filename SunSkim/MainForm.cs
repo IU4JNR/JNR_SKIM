@@ -52,8 +52,9 @@ public sealed class MainForm : Form
     public MainForm()
     {
         _s = AppSettings.Load();
+        try { Directory.CreateDirectory(Path.GetDirectoryName(MasterDb.DefaultPath)!); } catch { }
         _spots = new SpotManager(_tci, () => _s, _telnet);
-        _master = MasterDb.LoadFile(_s.MasterFile);
+        _master = MasterDb.LoadDefault(_s.MasterFile);
         var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
         Text = $"SunSkim v{ver.Major}.{ver.Minor}.{ver.Build}  by IU4JNR  -  CW/RTTY Skimmer TCI";
         BackColor = Color.FromArgb(16, 18, 24);

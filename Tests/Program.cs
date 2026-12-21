@@ -217,6 +217,39 @@ var s1d = Run("SPLIT 500 Hz (IK2ABC fuori finestra)", e => { e.Split = true; e.S
     out var f1d, out _, out _);
 Check(f1d.Count == 0, "no 5NN highlight outside the split window");
 
+// ---- Test 1e: MASTER.DTA download (server that refuses non-browser clients, then HTML on .DTA -> .SCP fallback) ----
+{
+    var http = new System.Net.HttpListener();
+    http.Prefixes.Add("http://127.0.0.1:40125/");
+    http.Start();
+    var bigDta = new List<byte>();
+    for (int i = 0; i < 3000; i++) { bigDta.AddRange(System.Text.Encoding.ASCII.GetBytes($"K{i / 676}A{(char)('A' + i % 26)}{(char)('A' + i / 26 % 26)}")); bigDta.Add(0); bigDta.Add((byte)(i % 20)); }
+    bool htmlMode = false;
+    var srv = System.Threading.Tasks.Task.Run(async () =>
+    {
+        while (http.IsListening)
+        {
+            System.Net.HttpListenerContext ctx;
+            try { ctx = await http.GetContextAsync(); } catch { break; }
+            byte[] body; int code = 200;
+            string ua = ctx.Request.UserAgent ?? "";
+            if (!ua.Contains("Mozilla")) { code = 403; body = System.Text.Encoding.ASCII.GetBytes("forbidden"); }
+            else if (ctx.Request.Url!.AbsolutePath.EndsWith(".DTA")) body = htmlMode ? System.Text.Encoding.ASCII.GetBytes("<!DOCTYPE html><html><head></head><body>hi</body></html>") : bigDta.ToArray();
+            else body = System.Text.Encoding.ASCII.GetBytes("# SCP\n" + string.Join("\n", Enumerable.Range(0, 2000).Select(i => $"IK{i / 676}X{(char)('A' + i % 26)}{(char)('A' + i / 26 % 26)}")));
+            ctx.Response.StatusCode = code;
+            await ctx.Response.OutputStream.WriteAsync(body);
+            ctx.Response.Close();
+        }
+    });
+    string tmpDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sunskimtest" + Environment.ProcessId);
+    var dta = SunSkim.MasterDb.DownloadAsync("http://127.0.0.1:40125/MASTER.DTA", System.IO.Path.Combine(tmpDir, "MASTER.DTA")).Result;
+    Check(dta.Count >= 3000 && dta.Source.EndsWith(".DTA") && System.IO.File.Exists(System.IO.Path.Combine(tmpDir, "MASTER.DTA")), $"MASTER.DTA downloaded ({dta.Count} calls)");
+    htmlMode = true;
+    var scp = SunSkim.MasterDb.DownloadAsync("http://127.0.0.1:40125/MASTER.DTA", System.IO.Path.Combine(tmpDir, "MASTER.DTA")).Result;
+    Check(scp.Source.EndsWith(".SCP") && scp.Count >= 1000, $"HTML response -> fallback MASTER.SCP ({scp.Count} calls)");
+    http.Stop();
+}
+
 // ---- Test 2: split, narrow 500 Hz window -> only 14.025.5..14.026.0 ----
 var s2 = Run("SPLIT 500 Hz, CW", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
     out _, out var c2, out _);
