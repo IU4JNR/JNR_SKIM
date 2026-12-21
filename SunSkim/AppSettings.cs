@@ -98,13 +98,19 @@ public sealed class AppSettings
         }
         catch { }
     }
-    private static string FilePath => Path.Combine(Dir, "settings.json");
+    /// <summary>Session number of this running copy (1 = first). Each session has its own settings file.</summary>
+    public static int Session { get; set; } = 1;
+    public static string SessionSuffix => Session <= 1 ? "" : "_" + Session;
+    private static string FilePathFor(int session) => Path.Combine(Dir, session <= 1 ? "settings.json" : $"settings_{session}.json");
+    private static string FilePath => FilePathFor(Session);
 
     public static AppSettings Load()
     {
         Migrate();
         try
         {
+            if (!File.Exists(FilePath) && Session > 1)
+                return NewSession();
             if (File.Exists(FilePath))
             {
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
@@ -115,6 +121,25 @@ public sealed class AppSettings
         }
         catch { /* corrupted file: defaults */ }
         return new AppSettings();
+    }
+
+    /// <summary>Settings for a new session: copy of session 1, with its own telnet port, DAX IQ channel, markers and window.</summary>
+    private static AppSettings NewSession()
+    {
+        AppSettings s;
+        try
+        {
+            var first = FilePathFor(1);
+            s = File.Exists(first) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(first)) ?? new AppSettings() : new AppSettings();
+        }
+        catch { s = new AppSettings(); }
+        int k = Session - 1;
+        s.TelnetPort += k;
+        s.FlexDaxIqChannel = Math.Clamp(s.FlexDaxIqChannel + k, 1, 4);
+        s.MarkerStart = (s.MarkerStart.Length > 0 ? s.MarkerStart : "[") + Session;
+        s.MarkerEnd = (s.MarkerEnd.Length > 0 ? s.MarkerEnd : "]") + Session;
+        s.WinX = int.MinValue; s.WinY = int.MinValue; s.WinW = 0; s.WinH = 0;
+        return s;
     }
 
     public void Save()

@@ -62,7 +62,7 @@ public sealed class FlexRadio : IRadioSource
         (_streamError.Length > 0 ? "\n" + _streamError : "");
 
     public static string LogPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM", "smartsdr.log");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM", $"smartsdr{AppSettings.SessionSuffix}.log");
 
     private void Log(string dir, string line)
     {

@@ -37,6 +37,7 @@ public sealed class MainForm : Form
     private readonly CheckBox _chkTop = new() { Text = "In primo piano", AutoSize = true, Margin = new Padding(3, 5, 3, 3) };
     private readonly Button _btnClear = new() { Text = "Pulisci", AutoSize = true };
     private readonly Button _btnSettings = new() { Text = "⚙", Width = 30 };
+    private readonly Button _btnNew = new() { Text = "+", Width = 30 };
     private readonly Button _btnConnect = new() { Text = "Connetti", AutoSize = true };
     private readonly Label _lblInfo = new() { Dock = DockStyle.Top, Height = 20, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
     private readonly Label _lblAlert = new() { Dock = DockStyle.Bottom, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Text = "" };
@@ -55,7 +56,8 @@ public sealed class MainForm : Form
         _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
         var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
-        Text = $"JNR_SKM V{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)";
+        Text = $"JNR_SKM V{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
+               (AppSettings.Session > 1 ? $"  [sessione {AppSettings.Session}]" : "");
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
@@ -119,7 +121,7 @@ public sealed class MainForm : Form
         {
             c.BackColor = Color.FromArgb(34, 38, 48); c.ForeColor = Color.Gainsboro;
         }
-        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect })
+        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew })
         {
             b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(40, 46, 60); b.ForeColor = Color.Gainsboro;
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 100);
@@ -131,6 +133,7 @@ public sealed class MainForm : Form
         tip.SetToolTip(_numThr, "Soglia di rilevamento (dB sopra il rumore)");
         tip.SetToolTip(_lblSplit, "Stato split letto dalla radio");
         tip.SetToolTip(_btnSettings, "Impostazioni");
+        tip.SetToolTip(_btnNew, "Apri una nuova sessione (impostazioni separate)");
         tip.SetToolTip(_btnClear, "Cancella le stazioni decodificate");
 
         bar.Controls.Add(_lblConn);
@@ -144,6 +147,7 @@ public sealed class MainForm : Form
         bar.Controls.Add(_btnClear);
         bar.Controls.Add(_chkTop);
         bar.Controls.Add(_btnSettings);
+        bar.Controls.Add(_btnNew);
 
         _lblInfo.BackColor = Color.FromArgb(20, 22, 30);
         _lblInfo.ForeColor = Color.FromArgb(200, 205, 220);
@@ -161,7 +165,7 @@ public sealed class MainForm : Form
     {
         StartPosition = FormStartPosition.Manual;
         var wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1040);
-        var def = new Rectangle(wa.Right - wa.Width / 4, wa.Top, wa.Width / 4, wa.Height);
+        var def = DefaultBounds(wa);
         Rectangle r = def;
         if (_s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue)
         {
@@ -176,7 +180,21 @@ public sealed class MainForm : Form
     {
         var scr = Screen.FromControl(this).WorkingArea;
         WindowState = FormWindowState.Normal;
-        Bounds = new Rectangle(scr.Right - scr.Width / 4, scr.Top, scr.Width / 4, scr.Height);
+        Bounds = DefaultBounds(scr);
+    }
+
+    /// <summary>Full height, 1/4 width; session 1 on the right edge, the next sessions side by side to its left.</summary>
+    private static Rectangle DefaultBounds(Rectangle wa)
+    {
+        int w = wa.Width / 4;
+        int slot = (AppSettings.Session - 1) % 4;
+        return new Rectangle(wa.Right - w * (slot + 1), wa.Top, w, wa.Height);
+    }
+
+    private static void OpenNewSession()
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Application.ExecutablePath) { UseShellExecute = false }); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "JNR_SKM"); }
     }
 
     private void ApplySettings()
@@ -256,9 +274,11 @@ public sealed class MainForm : Form
         _btnClear.Click += (_, _) => { _eng.Clear(); _spots.DeleteAll(); };
         _btnConnect.Click += (_, _) => { if (_radio.IsConnected) Disconnect(); else Connect(); };
         _btnSettings.Click += (_, _) => OpenSettings();
+        _btnNew.Click += (_, _) => OpenNewSession();
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Impostazioni…", null, (_, _) => OpenSettings());
+        menu.Items.Add("Apri nuova sessione", null, (_, _) => OpenNewSession());
         menu.Items.Add("Ripristina dimensioni (1/4 schermo, altezza piena)", null, (_, _) => ResetWindowSize());
         menu.Items.Add("Cancella stazioni e spot", null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
         menu.Items.Add("Scarica / aggiorna MASTER.DTA", null, async (_, _) => await DownloadMaster(true));

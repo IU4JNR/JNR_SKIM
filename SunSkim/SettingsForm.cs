@@ -79,7 +79,7 @@ public sealed class SettingsForm : Form
     {
         Result = current.Clone();
         _currentMaster = currentMaster;
-        Text = "JNR_SKM - Impostazioni";
+        Text = "JNR_SKM - Impostazioni" + (AppSettings.Session > 1 ? $" (sessione {AppSettings.Session})" : "");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;

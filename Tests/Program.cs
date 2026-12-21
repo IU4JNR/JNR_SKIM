@@ -547,6 +547,27 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(fake.Sent.Count == before, "spots to SmartSDR panadapter can be turned off");
 }
 
+// ---- Test 7: multiple sessions have separate settings ----
+{
+    SunSkim.AppSettings.Session = 1;
+    var s1s = SunSkim.AppSettings.Load();
+    s1s.TelnetPort = 7300; s1s.FlexDaxIqChannel = 1; s1s.MarkerStart = "["; s1s.MarkerEnd = "]"; s1s.Host = "10.0.0.5";
+    s1s.Save();
+    SunSkim.AppSettings.Session = 3;
+    var p3 = System.IO.Path.Combine(SunSkim.AppSettings.Dir, "settings_3.json");
+    if (System.IO.File.Exists(p3)) System.IO.File.Delete(p3);
+    var s3s = SunSkim.AppSettings.Load();
+    Check(s3s.Host == "10.0.0.5" && s3s.TelnetPort == 7302 && s3s.FlexDaxIqChannel == 3 && s3s.MarkerStart == "[3" && s3s.MarkerEnd == "]3",
+        $"session 3 starts from session 1 settings with its own port/DAX/markers ({s3s.TelnetPort}, DAX {s3s.FlexDaxIqChannel}, {s3s.MarkerStart}{s3s.MarkerEnd})");
+    s3s.TelnetPort = 7400; s3s.Save();
+    SunSkim.AppSettings.Session = 1;
+    Check(SunSkim.AppSettings.Load().TelnetPort == 7300, "session settings files are independent");
+    SunSkim.AppSettings.Session = 3;
+    Check(SunSkim.AppSettings.Load().TelnetPort == 7400, "session 3 keeps its own settings");
+    System.IO.File.Delete(p3);
+    SunSkim.AppSettings.Session = 1;
+}
+
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
 return failures == 0 ? 0 : 1;
 

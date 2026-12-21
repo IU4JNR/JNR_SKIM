@@ -79,6 +79,18 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
     sintonizza la slice RX (o la slice TX in split).
 
+## Più sessioni contemporanee
+
+Si possono aprire fino a 9 copie di JNR_SKM insieme (pulsante **+** nella barra, tasto destro → *Apri nuova sessione*,
+o semplicemente avviando di nuovo il programma), per esempio una su SunSDR2 via TCI e una sulla FlexRadio, oppure due
+ricevitori/panadapter della stessa radio.
+
+- Ogni sessione ha il proprio numero (mostrato nel titolo) e le proprie impostazioni (`settings.json`, `settings_2.json`, …).
+- Una nuova sessione parte dalle impostazioni della sessione 1 con porta Telnet successiva (7301, 7302…), canale DAX IQ
+  successivo e marcatori della finestra split numerati (`[2` `]2`…), così non va in conflitto con le altre.
+- Le finestre si affiancano: la sessione 1 sul quarto destro dello schermo, le altre via via a sinistra.
+- Per aprire una sessione precisa: `JNR_SKM.exe --sessione 2`.
+
 ## Configurazione
 
 1. In ExpertSDR3 abilitare il server **TCI** (Options → TCI), porta predefinita **40001**.
