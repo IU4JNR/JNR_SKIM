@@ -43,6 +43,7 @@ public sealed class FlexRadio : IRadioSource
 
     // diagnostics
     private long _udpPackets, _udpIq, _udpOtherStream, _lostPackets;
+    public long LostPackets => _lostPackets;
     private int _lastCount = -1, _lastPerPacket;
     private int _lastClass;
     private int _endian;            // 0 = unknown, 1 = big-endian, 2 = little-endian
@@ -54,11 +55,11 @@ public sealed class FlexRadio : IRadioSource
     public IqLevelMeter IqLevel { get; } = new();
 
     public string Diagnostics =>
-        $"UDP: {_udpPackets} pacchetti, {_udpIq} DAX IQ, {_lostPackets} persi" +
-        (_udpOtherStream > 0 ? $", {_udpOtherStream} di altri stream" : "") +
-        (_lastClass != 0 ? $", classe 0x{_lastClass:X4}" : "") +
+        $"UDP: {_udpPackets} {L.T("pacchetti")}, {_udpIq} DAX IQ, {_lostPackets} {L.T("persi")}" +
+        (_udpOtherStream > 0 ? $", {_udpOtherStream} {L.T("di altri stream")}" : "") +
+        (_lastClass != 0 ? $", {L.T("classe")} 0x{_lastClass:X4}" : "") +
         (_endian == 1 ? ", BE" : _endian == 2 ? ", LE" : "") +
-        (_streamId != 0 ? $", stream 0x{_streamId:X8}" : ", stream non creato") +
+        (_streamId != 0 ? $", stream 0x{_streamId:X8}" : ", " + L.T("stream non creato")) +
         (_streamError.Length > 0 ? "\n" + _streamError : "");
 
     public static string LogPath =>
@@ -139,9 +140,9 @@ public sealed class FlexRadio : IRadioSource
                 string host = s.FlexHost.Trim();
                 if (host.Length == 0 || host.Equals("auto", StringComparison.OrdinalIgnoreCase))
                 {
-                    LastError = "Ricerca radio FlexRadio in rete…";
+                    LastError = L.T("Ricerca radio FlexRadio in rete…");
                     host = await DiscoverAsync(s.FlexDiscoveryPort, TimeSpan.FromSeconds(4), ct).ConfigureAwait(false) ?? "";
-                    if (host.Length == 0) { LastError = "Nessuna radio FlexRadio trovata (indicare l'indirizzo IP)"; throw new IOException(LastError); }
+                    if (host.Length == 0) { LastError = L.T("Nessuna radio FlexRadio trovata (indicare l'indirizzo IP)"); throw new IOException(LastError); }
                 }
                 Endpoint = $"{host}:{s.FlexPort}";
                 ResetState();
@@ -165,7 +166,7 @@ public sealed class FlexRadio : IRadioSource
                 }
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { if (LastError.Length == 0 || !LastError.StartsWith("Nessuna")) LastError = ex.Message; }
+            catch (Exception ex) { if (LastError != L.T("Nessuna radio FlexRadio trovata (indicare l'indirizzo IP)")) LastError = ex.Message; }
             finally
             {
                 bool was = IsConnected;
@@ -239,11 +240,11 @@ public sealed class FlexRadio : IRadioSource
             if (code == 0 && TryHex(msg, out uint id) && id != 0) StreamCreated(id);
             else
             {
-                _streamError = $"stream create type=dax_iq: errore 0x{code:X8} {msg}";
+                _streamError = $"stream create type=dax_iq: {L.T("errore")} 0x{code:X8} {msg}";
                 Command($"stream create daxiq={ch} port={localPort}", (c2, m2) =>         // SmartSDR v2 syntax
                 {
                     if (c2 == 0 && TryHex(m2, out uint id2) && id2 != 0) { _streamError = ""; StreamCreated(id2); }
-                    else _streamError += $"\nstream create daxiq={ch}: errore 0x{c2:X8} {m2}. Assegnare DAX IQ {ch} a un panadapter in SmartSDR.";
+                    else _streamError += $"\nstream create daxiq={ch}: {L.T("errore")} 0x{c2:X8} {m2}. " + L.F("Assegnare DAX IQ {0} a un panadapter in SmartSDR.", ch);
                 });
             }
         });
@@ -256,7 +257,7 @@ public sealed class FlexRadio : IRadioSource
         }
         if (_udpPackets == 0)
             _streamError += (_streamError.Length > 0 ? "\n" : "") +
-                "Nessun pacchetto UDP ricevuto: consentire JNR_SKM nel firewall di Windows (reti private).";
+                L.T("Nessun pacchetto UDP ricevuto: consentire JNR_SKM nel firewall di Windows (reti private).");
     }
 
     private void StreamCreated(uint id)

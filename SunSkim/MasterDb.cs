@@ -115,9 +115,9 @@ public sealed class MasterDb
                 using var resp = await http.GetAsync(u, ct).ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode) { lastError = $"{u}: HTTP {(int)resp.StatusCode}"; continue; }
                 var bytes = await resp.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-                if (LooksLikeHtml(bytes)) { lastError = $"{u}: il server ha restituito una pagina web invece del file"; continue; }
+                if (LooksLikeHtml(bytes)) { lastError = $"{u}: " + L.T("il server ha restituito una pagina web invece del file"); continue; }
                 var db = Parse(bytes, u, DateTime.Now);
-                if (db.Count < 1000) { lastError = $"{u}: {bytes.Length:N0} byte, solo {db.Count} nominativi riconosciuti"; continue; }
+                if (db.Count < 1000) { lastError = $"{u}: " + L.F("{0:N0} byte, solo {1} nominativi riconosciuti", bytes.Length, db.Count); continue; }
                 string target = u.EndsWith(".SCP", StringComparison.OrdinalIgnoreCase) ? Path.ChangeExtension(path, ".SCP") : path;
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 string tmp = target + ".tmp";

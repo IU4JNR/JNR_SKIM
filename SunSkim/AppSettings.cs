@@ -70,6 +70,7 @@ public sealed class AppSettings
     public int SpotLifetimeMin { get; set; } = 10;
 
     // display
+    public string Language { get; set; } = "";       // "" = automatic (installer / Windows), "it", "en"
     public bool AlwaysOnTop { get; set; } = true;
     public float FontSize { get; set; } = 9.5f;
     public bool Beep5nn { get; set; } = false;
@@ -140,6 +141,18 @@ public sealed class AppSettings
         s.MarkerEnd = (s.MarkerEnd.Length > 0 ? s.MarkerEnd : "]") + Session;
         s.WinX = int.MinValue; s.WinY = int.MinValue; s.WinW = 0; s.WinH = 0;
         return s;
+    }
+
+    /// <summary>Language saved in the first session's settings (used before a session is chosen).</summary>
+    public static string PeekLanguage()
+    {
+        try
+        {
+            var f = FilePathFor(1);
+            if (File.Exists(f)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(f))?.Language ?? "";
+        }
+        catch { }
+        return "";
     }
 
     public void Save()

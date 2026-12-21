@@ -12,6 +12,8 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        L.Init(AppSettings.PeekLanguage());
+
         // each running copy takes the first free session number (1..9) and keeps its own settings
         int wanted = 0;
         for (int i = 0; i < args.Length - 1; i++)
@@ -29,16 +31,17 @@ internal static class Program
         }
         if (mine == null)
         {
-            MessageBox.Show(wanted > 0 ? $"La sessione {wanted} di JNR_SKM è già aperta." : $"Sono già aperte {MaxSessions} sessioni di JNR_SKM.",
+            MessageBox.Show(wanted > 0 ? L.F("La sessione {0} di JNR_SKM è già aperta.", wanted) : L.F("Sono già aperte {0} sessioni di JNR_SKM.", MaxSessions),
                 "JNR_SKM", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
+        L.Init(AppSettings.Load().Language);
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.ThreadException += (_, e) =>
-            MessageBox.Show(e.Exception.Message, "JNR_SKM - errore", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(e.Exception.Message, L.T("JNR_SKM - errore"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
         Application.Run(new MainForm());
         GC.KeepAlive(mine);
         mine.ReleaseMutex();

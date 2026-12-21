@@ -305,7 +305,7 @@ public sealed class BandMapPanel : Control
             {
                 _tipId = v.Id;
                 string head = $"{v.FreqHz / 1000.0:F2} kHz  {v.Mode}  {v.SnrDb:0} dB" + (v.Mode == SigMode.Cw ? $"  {v.Wpm:0} wpm" : "");
-                _tip.SetToolTip(this, head + "\n" + v.Text + "\n(clic = sintonizza " + (Split ? "VFO B" : "VFO A") + ")");
+                _tip.SetToolTip(this, head + "\n" + v.Text + L.T("\n(clic = sintonizza ") + (Split ? "VFO B" : "VFO A") + ")");
             }
             return;
         }

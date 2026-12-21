@@ -34,22 +34,33 @@ ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 WizardStyle=modern
+ShowLanguageDialog=yes
+LanguageDetectionMethod=uilanguage
 CloseApplications=yes
 
 [Languages]
 Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+italian.ReadmeName=Leggimi
+english.ReadmeName=Read me
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
 Source: "..\out\JNR_SKM.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion; Languages: italian
+Source: "..\README_EN.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion; Languages: english
+
+[INI]
+; the language chosen in this installer is the program's language (it can be changed later in Settings)
+Filename: "{app}\JNR_SKM.ini"; Section: "General"; Key: "Language"; String: "{language}"; Flags: uninsdeletesection
 
 [Icons]
 Name: "{group}\JNR_SKM V{#MyShortVer}"; Filename: "{app}\JNR_SKM.exe"
-Name: "{group}\Leggimi"; Filename: "{app}\README.md"
+Name: "{group}\{cm:ReadmeName}"; Filename: "{app}\README.md"
 Name: "{group}\{cm:UninstallProgram,JNR_SKM}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\JNR_SKM V{#MyShortVer}"; Filename: "{app}\JNR_SKM.exe"; Tasks: desktopicon
 
@@ -57,6 +68,8 @@ Name: "{autodesktop}\JNR_SKM V{#MyShortVer}"; Filename: "{app}\JNR_SKM.exe"; Tas
 ; old versioned shortcuts of JNR_SKM
 Type: files; Name: "{autodesktop}\JNR_SKM V*.lnk"
 Type: files; Name: "{group}\JNR_SKM V*.lnk"
+Type: files; Name: "{group}\Leggimi.lnk"
+Type: files; Name: "{group}\Read me.lnk"
 ; leftovers of the old SunSkim name
 Type: files; Name: "{autodesktop}\SunSkim v*.lnk"
 Type: filesandordirs; Name: "{autoprograms}\SunSkim"
@@ -73,3 +86,6 @@ Filename: "{app}\JNR_SKM.exe"; Description: "{cm:LaunchProgram,JNR_SKM}"; Flags:
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""JNR_SKM"""; Flags: runhidden; RunOnceId: "DelFirewallRule"; Check: IsAdminInstallMode
+
+[UninstallDelete]
+Type: files; Name: "{app}\JNR_SKM.ini"

@@ -34,11 +34,11 @@ public sealed class MainForm : Form
     private readonly ComboBox _cmbMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 82 };
     private readonly ComboBox _cmbBw = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 82 };
     private readonly NumericUpDown _numThr = new() { Minimum = 3, Maximum = 30, DecimalPlaces = 0, Width = 46, Value = 10 };
-    private readonly CheckBox _chkTop = new() { Text = "In primo piano", AutoSize = true, Margin = new Padding(3, 5, 3, 3) };
-    private readonly Button _btnClear = new() { Text = "Pulisci", AutoSize = true };
+    private readonly CheckBox _chkTop = new() { Text = L.T("In primo piano"), AutoSize = true, Margin = new Padding(3, 5, 3, 3) };
+    private readonly Button _btnClear = new() { Text = L.T("Pulisci"), AutoSize = true };
     private readonly Button _btnSettings = new() { Text = "⚙", Width = 30 };
     private readonly Button _btnNew = new() { Text = "+", Width = 30 };
-    private readonly Button _btnConnect = new() { Text = "Connetti", AutoSize = true };
+    private readonly Button _btnConnect = new() { Text = L.T("Connetti"), AutoSize = true };
     private readonly Label _lblInfo = new() { Dock = DockStyle.Top, Height = 20, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
     private readonly Label _lblAlert = new() { Dock = DockStyle.Bottom, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Text = "" };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 60 };
@@ -57,7 +57,7 @@ public sealed class MainForm : Form
         _master = MasterDb.LoadDefault(_s.MasterFile);
         var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
         Text = $"JNR_SKM V{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
-               (AppSettings.Session > 1 ? $"  [sessione {AppSettings.Session}]" : "");
+               (AppSettings.Session > 1 ? L.F("  [sessione {0}]", AppSettings.Session) : "");
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
@@ -92,16 +92,16 @@ public sealed class MainForm : Form
     {
         try
         {
-            _alerts.Enqueue("Download MASTER.DTA in corso…");
+            _alerts.Enqueue(L.T("Download MASTER.DTA in corso…"));
             var db = await MasterDb.DownloadAsync(_s.MasterUrl, _s.MasterFile);
             _master = db;
             PushEngineConfig();
-            _alerts.Enqueue($"MASTER.DTA aggiornato: {db.Count:N0} nominativi");
+            _alerts.Enqueue(L.F("MASTER.DTA aggiornato: {0:N0} nominativi", db.Count));
         }
         catch (Exception ex)
         {
-            _alerts.Enqueue("MASTER.DTA non scaricato: " + ex.Message);
-            if (interactive) MessageBox.Show(this, "Download non riuscito:\n" + ex.Message, "MASTER.DTA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _alerts.Enqueue(L.T("MASTER.DTA non scaricato: ") + ex.Message);
+            if (interactive) MessageBox.Show(this, L.T("Download non riuscito:\n") + ex.Message, "MASTER.DTA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -127,14 +127,14 @@ public sealed class MainForm : Form
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 100);
         }
         var tip = new ToolTip();
-        tip.SetToolTip(_cmbMode, "Modo di decodifica");
-        tip.SetToolTip(_cmbSrc, "Sorgente IQ: TCI (SunSDR2/ExpertSDR3) o SmartSDR (FlexRadio DAX IQ)");
-        tip.SetToolTip(_cmbBw, "Larghezza finestra di decodifica in split (da VFO A + offset)");
-        tip.SetToolTip(_numThr, "Soglia di rilevamento (dB sopra il rumore)");
-        tip.SetToolTip(_lblSplit, "Stato split letto dalla radio");
-        tip.SetToolTip(_btnSettings, "Impostazioni");
-        tip.SetToolTip(_btnNew, "Apri una nuova sessione (impostazioni separate)");
-        tip.SetToolTip(_btnClear, "Cancella le stazioni decodificate");
+        tip.SetToolTip(_cmbMode, L.T("Modo di decodifica"));
+        tip.SetToolTip(_cmbSrc, L.T("Sorgente IQ: TCI (SunSDR2/ExpertSDR3) o SmartSDR (FlexRadio DAX IQ)"));
+        tip.SetToolTip(_cmbBw, L.T("Larghezza finestra di decodifica in split (da VFO A + offset)"));
+        tip.SetToolTip(_numThr, L.T("Soglia di rilevamento (dB sopra il rumore)"));
+        tip.SetToolTip(_lblSplit, L.T("Stato split letto dalla radio"));
+        tip.SetToolTip(_btnSettings, L.T("Impostazioni"));
+        tip.SetToolTip(_btnNew, L.T("Apri una nuova sessione (impostazioni separate)"));
+        tip.SetToolTip(_btnClear, L.T("Cancella le stazioni decodificate"));
 
         bar.Controls.Add(_lblConn);
         bar.Controls.Add(_cmbSrc);
@@ -221,7 +221,7 @@ public sealed class MainForm : Form
             _telnet.Start(_s.TelnetPort, _s.TelnetAllowRemote);
             _telnetPortRunning = _s.TelnetPort;
             _telnetRemoteRunning = _s.TelnetAllowRemote;
-            if (!_telnet.Running) _alerts.Enqueue($"Telnet porta {_s.TelnetPort}: {_telnet.LastError}");
+            if (!_telnet.Running) _alerts.Enqueue(L.F("Telnet porta {0}: {1}", _s.TelnetPort, _telnet.LastError));
         }
     }
 
@@ -277,12 +277,12 @@ public sealed class MainForm : Form
         _btnNew.Click += (_, _) => OpenNewSession();
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add("Impostazioni…", null, (_, _) => OpenSettings());
-        menu.Items.Add("Apri nuova sessione", null, (_, _) => OpenNewSession());
-        menu.Items.Add("Ripristina dimensioni (1/4 schermo, altezza piena)", null, (_, _) => ResetWindowSize());
-        menu.Items.Add("Cancella stazioni e spot", null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
-        menu.Items.Add("Scarica / aggiorna MASTER.DTA", null, async (_, _) => await DownloadMaster(true));
-        menu.Items.Add("Apri log SmartSDR", null, (_, _) =>
+        menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
+        menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
+        menu.Items.Add(L.T("Ripristina dimensioni (1/4 schermo, altezza piena)"), null, (_, _) => ResetWindowSize());
+        menu.Items.Add(L.T("Cancella stazioni e spot"), null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
+        menu.Items.Add(L.T("Scarica / aggiorna MASTER.DTA"), null, async (_, _) => await DownloadMaster(true));
+        menu.Items.Add(L.T("Apri log SmartSDR"), null, (_, _) =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FlexRadio.LogPath) { UseShellExecute = true }); }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "JNR_SKM"); }
@@ -423,7 +423,7 @@ public sealed class MainForm : Form
             }
             catch (Exception ex)
             {
-                _alerts.Enqueue("Errore DSP: " + ex.Message);
+                _alerts.Enqueue(L.T("Errore DSP: ") + ex.Message);
             }
         }
     }
@@ -438,7 +438,7 @@ public sealed class MainForm : Form
         _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split;
         _lblConn.Text = "● " + radio.Kind + (up && iqOn ? " IQ" : "");
         _lblConn.ForeColor = up ? (iqOn ? Color.LimeGreen : Color.Gold) : Color.IndianRed;
-        _btnConnect.Text = up ? "Disconnetti" : "Connetti";
+        _btnConnect.Text = up ? L.T("Disconnetti") : L.T("Connetti");
 
         bool split = _eng.Split;
         _lblSplit.Text = split ? "SPLIT ON" : "SPLIT OFF";
@@ -459,17 +459,17 @@ public sealed class MainForm : Form
         var snap = _eng.Snapshot();
         _map.Channels = snap;
         string hint = radio.Kind == "Flex"
-            ? "Avviare SmartSDR e assegnare DAX IQ " + _s.FlexDaxIqChannel + " al panadapter."
-            : "Avviare ExpertSDR3 e abilitare TCI.";
+            ? L.F("Avviare SmartSDR e assegnare DAX IQ {0} al panadapter.", _s.FlexDaxIqChannel)
+            : L.T("Avviare ExpertSDR3 e abilitare TCI.");
         _map.Message = !up
-            ? $"Non connesso a {radio.Kind} {(radio.Endpoint.Length > 0 ? radio.Endpoint : "")}\n{radio.LastError}\n{hint}"
-            : !iqOn ? $"Connesso, in attesa del flusso IQ…\n{radio.LastError}\n{radio.Diagnostics}\n{hint}" +
+            ? $"{L.T("Non connesso a")} {radio.Kind} {(radio.Endpoint.Length > 0 ? radio.Endpoint : "")}\n{radio.LastError}\n{hint}"
+            : !iqOn ? $"{L.T("Connesso, in attesa del flusso IQ…")}\n{radio.LastError}\n{radio.Diagnostics}\n{hint}" +
                       (radio.Kind == "Flex" ? $"\nLog: {FlexRadio.LogPath}" : "")
-            : "In ascolto…";
+            : L.T("In ascolto…");
 
         string F(double f) => f > 0 ? (f / 1000.0).ToString("F2", CultureInfo.InvariantCulture) : "---";
         string win = hi > lo ? $"{F(lo)}–{F(hi)}" : "---";
-        string mode = split ? $"split +{_s.SplitOffsetHz} Hz" : (_s.SpanHz > 0 ? $"±{_s.SpanHz / 2000.0:0.#} kHz" : "banda IQ");
+        string mode = split ? $"split +{_s.SplitOffsetHz} Hz" : (_s.SpanHz > 0 ? $"±{_s.SpanHz / 2000.0:0.#} kHz" : L.T("banda IQ"));
         _lblInfo.Text = $"A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)}  |  {win} ({mode})  {(radio.DeviceName.Length > 0 ? "| " + radio.DeviceName : "")}";
 
         while (_alerts.TryDequeue(out var msg))
@@ -492,9 +492,9 @@ public sealed class MainForm : Form
             foreach (var c in snap) if (c.Visible) visible++;
             string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
             string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
-            string warn = Interlocked.Read(ref _dspDrops) > 0 ? " · ⚠ PC lento: usare 48 kHz o meno canali" : "";
-            string lost = radio.Kind == "Flex" && radio.Diagnostics.Contains(" persi") ? " · " + radio.Diagnostics.Split(',')[2].Trim() : "";
-            _lblAlert.Text = $"{visible} stazioni · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
+            string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
+            string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
+            _lblAlert.Text = $"{visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
         }
 
         if ((DateTime.UtcNow - _lastExpire).TotalSeconds >= 2)

@@ -152,8 +152,8 @@ public sealed class SpotManager
         if (_markersShown && (DateTime.UtcNow - _mLast).TotalMilliseconds < 250) return;
         if (_markersShown) { Del(_mStart); Del(_mEnd); }
         var r = _radio()!;
-        r.SendSpot(start, lo, "cw", s.ColorMarker, "Inizio finestra JNR_SKM");
-        r.SendSpot(end, hi, "cw", s.ColorMarker, "Fine finestra JNR_SKM");
+        r.SendSpot(start, lo, "cw", s.ColorMarker, L.T("Inizio finestra JNR_SKM"));
+        r.SendSpot(end, hi, "cw", s.ColorMarker, L.T("Fine finestra JNR_SKM"));
         _markersShown = true;
         _mLo = lo; _mHi = hi; _mStart = start; _mEnd = end; _mLast = DateTime.UtcNow;
     }

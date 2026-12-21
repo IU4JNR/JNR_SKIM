@@ -79,6 +79,12 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
     sintonizza la slice RX (o la slice TX in split).
 
+## Lingua / Language
+
+L'installer chiede all'avvio **Italiano** o **English**: il programma, i collegamenti e il Leggimi usano la lingua
+scelta. Si può cambiare in Impostazioni → Visualizzazione → Lingua. La versione portatile usa la lingua di Windows.
+English documentation: [README_EN.md](README_EN.md).
+
 ## Più sessioni contemporanee
 
 Si possono aprire fino a 9 copie di JNR_SKM insieme (pulsante **+** nella barra, tasto destro → *Apri nuova sessione*,

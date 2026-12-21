@@ -568,6 +568,16 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     SunSkim.AppSettings.Session = 1;
 }
 
+// ---- Test 8: English user interface ----
+{
+    SunSkim.L.Set(true);
+    bool ok = SunSkim.L.T("Pulisci") == "Clear" && SunSkim.L.T("Connetti") == "Connect" &&
+              SunSkim.L.F("La sessione {0} di JNR_SKM è già aperta.", 2) == "JNR_SKM session 2 is already open." &&
+              SunSkim.L.T("Inizio finestra JNR_SKM") == "JNR_SKM window start";
+    SunSkim.L.Set(false);
+    Check(ok && SunSkim.L.T("Pulisci") == "Pulisci", "English / Italian user interface texts");
+}
+
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
 return failures == 0 ? 0 : 1;
 

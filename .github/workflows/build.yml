@@ -70,4 +70,4 @@ jobs:
             - **JNR_SKM_V${{ steps.ver.outputs.short }}_Setup.exe** — installer: crea la cartella in Programmi, il menu Start, l'icona sul desktop (facoltativa) e il disinstallatore; sostituisce un'eventuale installazione di SunSkim.
             - **JNR_SKM_V${{ steps.ver.outputs.short }}.exe** — versione portatile, eseguibile unico senza installazione.
 
-            Windows 10/11 x64. Le impostazioni di SunSkim vengono riprese automaticamente.
+            Windows 10/11 x64. L'installer chiede la lingua: Italiano o English / the installer asks for the language: Italian or English.
