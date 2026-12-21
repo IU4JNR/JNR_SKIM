@@ -515,5 +515,65 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
 }
 
 
+// ---- Test 6: SmartSDR split semantics ----
+{
+    Console.WriteLine("=== SmartSDR split / spot rules ===");
+    var st = new SunSkim.AppSettings { Source = "Flex" };
+    var fr = new SunSkim.FlexRadio(() => st);
+    fr.HandleLine("S1|display pan 0x40000000 center=3.535000 daxiq_channel=1");
+    fr.HandleLine("S1|slice 0 in_use=1 index_letter=A RF_frequency=3.530000 tx=1 active=1 pan=0x40000000");
+    Check(!fr.Split && fr.VfoAHz == 3_530_000, "Flex: single slice with TX -> no split");
+    fr.HandleLine("S1|slice 1 in_use=1 index_letter=B RF_frequency=3.550000 tx=0 active=1 pan=0x40000000");
+    fr.HandleLine("S1|slice 0 active=0");
+    Check(!fr.Split && fr.VfoAHz == 3_550_000, "Flex: listening on B with TX on A -> no split, VFO A = active slice");
+    fr.HandleLine("S1|slice 1 tx=1");
+    fr.HandleLine("S1|slice 0 tx=0");
+    Check(fr.Split && fr.VfoAHz == 3_530_000 && fr.VfoBHz == 3_550_000, "Flex: SPLIT (TX on B) -> split, VFO A = slice A, VFO B = slice B");
+    fr.HandleLine("S1|slice 1 in_use=0");
+    fr.HandleLine("S1|slice 0 tx=1 active=1");
+    Check(!fr.Split, "Flex: split removed -> no split");
+
+    // spot deleted after 60 s (here 1 s) of silence, kept while the station transmits; SmartSDR spots can be disabled
+    var fake = new FakeRadio { Kind = "Flex" };
+    var ss = new SunSkim.AppSettings { SpotSilenceSec = 1 };
+    var sm = new SunSkim.SpotManager(() => fake, () => ss);
+    sm.Spot("IK2ABC", 3_545_000, SigMode.Cw, false, 20, 30);
+    sm.Spot("OE1XYZ", 3_546_000, SigMode.Cw, false, 20, 30);
+    for (int k = 0; k < 6; k++) { System.Threading.Thread.Sleep(300); sm.Touch("OE1XYZ", 3_546_000); sm.Expire(); }
+    Check(fake.Deleted.Contains("IK2ABC") && !fake.Deleted.Contains("OE1XYZ"), "spot of a silent call deleted, active call kept");
+    ss.FlexSendSpots = false;
+    int before = fake.Sent.Count;
+    sm.Spot("DL1ABC", 3_547_000, SigMode.Cw, false, 20, 30);
+    Check(fake.Sent.Count == before, "spots to SmartSDR panadapter can be turned off");
+}
+
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
 return failures == 0 ? 0 : 1;
+
+sealed class FakeRadio : SunSkim.IRadioSource
+{
+    public string Kind { get; set; } = "TCI";
+    public List<string> Sent = new(), Deleted = new();
+    public bool IsConnected => true;
+    public bool IqRunning => true;
+    public string LastError => "";
+    public string DeviceName => "";
+    public string Endpoint => "";
+    public string Diagnostics => "";
+    public SunSkim.IqLevelMeter IqLevel { get; } = new();
+    public double DdsHz => 0;
+    public double VfoAHz => 0;
+    public double VfoBHz => 0;
+    public bool Split => false;
+#pragma warning disable CS0067
+    public event Action<bool>? ConnectionChanged;
+    public event Action<float[], int, int>? IqReceived;
+#pragma warning restore CS0067
+    public void Start() { }
+    public void Stop() { }
+    public void SendSpot(string label, double freqHz, string mode, int argb, string text) => Sent.Add(label);
+    public void DeleteSpot(string label) => Deleted.Add(label);
+    public void Tune(int vfo, double freqHz) { }
+    public void Flush() { }
+    public void Dispose() { }
+}

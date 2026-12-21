@@ -45,6 +45,8 @@ public sealed class SettingsForm : Form
     private readonly CheckBox _spots = Chk("Invia spot al SunSDR2 (TCI)");
     private readonly CheckBox _spot5 = Chk("Spot evidenziato quando si decodifica 5NN");
     private readonly NumericUpDown _life = Num(1, 120);
+    private readonly CheckBox _flexSpots = Chk("Invia spot al panadapter SmartSDR (FlexRadio)");
+    private readonly NumericUpDown _silence = Num(0, 3600);
     private readonly CheckBox _markers = Chk("Mostra inizio/fine finestra split sul panadapter (solo con split attivo)");
     private readonly TextBox _mStart = new() { Width = 50 };
     private readonly TextBox _mEnd = new() { Width = 50 };
@@ -113,10 +115,13 @@ public sealed class SettingsForm : Form
         }));
         tabs.TabPages.Add(Page("Spot / Telnet", t =>
         {
-            Header(t, "Spot sul SunSDR2");
+            Header(t, "Spot sulla radio");
+            _spots.Text = "Invia spot alla radio (SunSDR2 via TCI / FlexRadio)";
             Full(t, _spots);
+            Full(t, _flexSpots);
             Full(t, _spot5);
-            Row(t, "Durata spot (minuti)", _life);
+            Row(t, "Durata massima spot (minuti)", _life);
+            Row(t, "Cancella spot se il nominativo tace da (s, 0 = mai)", _silence);
             Header(t, "Finestra split sul panadapter");
             Full(t, _markers);
             var mk = new FlowLayoutPanel { AutoSize = true };
@@ -235,6 +240,7 @@ public sealed class SettingsForm : Form
         _repeats.Value = Clamp(s.CallRepeats, _repeats); _dupHz.Value = Clamp(s.DuplicateCallHz, _dupHz); _rttyRev.Checked = s.RttyReverse;
         _limits.Checked = s.UseBandLimits; _cwSeg.Text = s.CwSegments; _rySeg.Text = s.RttySegments;
         _spots.Checked = s.SendSpots; _spot5.Checked = s.Spot5nn; _life.Value = Clamp(s.SpotLifetimeMin, _life);
+        _flexSpots.Checked = s.FlexSendSpots; _silence.Value = Clamp(s.SpotSilenceSec, _silence);
         _markers.Checked = s.ShowSplitMarkers; _mStart.Text = s.MarkerStart; _mEnd.Text = s.MarkerEnd;
         _telnet.Checked = s.TelnetEnabled; _tPort.Value = Clamp(s.TelnetPort, _tPort); _tSpotter.Text = s.TelnetSpotter;
         _tRemote.Checked = s.TelnetAllowRemote;
@@ -266,6 +272,7 @@ public sealed class SettingsForm : Form
         s.CallRepeats = (int)_repeats.Value; s.DuplicateCallHz = (int)_dupHz.Value; s.RttyReverse = _rttyRev.Checked;
         s.UseBandLimits = _limits.Checked; s.CwSegments = _cwSeg.Text.Trim(); s.RttySegments = _rySeg.Text.Trim();
         s.SendSpots = _spots.Checked; s.Spot5nn = _spot5.Checked; s.SpotLifetimeMin = (int)_life.Value;
+        s.FlexSendSpots = _flexSpots.Checked; s.SpotSilenceSec = (int)_silence.Value;
         s.ShowSplitMarkers = _markers.Checked;
         s.MarkerStart = _mStart.Text.Trim().Length > 0 ? _mStart.Text.Trim() : "[";
         s.MarkerEnd = _mEnd.Text.Trim().Length > 0 ? _mEnd.Text.Trim() : "]";

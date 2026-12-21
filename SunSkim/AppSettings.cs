@@ -65,6 +65,8 @@ public sealed class AppSettings
     // spots
     public bool SendSpots { get; set; } = true;
     public bool Spot5nn { get; set; } = true;
+    public bool FlexSendSpots { get; set; } = true;       // spots on the SmartSDR panadapter
+    public int SpotSilenceSec { get; set; } = 60;         // delete the spot when the call is silent this long (0 = off)
     public int SpotLifetimeMin { get; set; } = 10;
 
     // display

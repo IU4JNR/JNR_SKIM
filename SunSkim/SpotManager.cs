@@ -15,7 +15,7 @@ public sealed class SpotManager
     private readonly Func<IRadioSource?> _radio;
     private readonly Func<AppSettings> _settings;
     private readonly TelnetServer? _telnet;
-    private readonly Dictionary<string, (double freq, DateTime sent, bool five)> _sent = new();
+    private readonly Dictionary<string, (double freq, DateTime sent, bool five, DateTime heard)> _sent = new();
     private readonly object _lock = new();
 
     // split window markers
@@ -47,7 +47,7 @@ public sealed class SpotManager
             if (_sent.TryGetValue(label, out var old) && Math.Abs(old.freq - freqHz) < 40 &&
                 ((old.five == fiveNn && (now - old.sent).TotalSeconds < (fiveNn ? 30 : 90)) || (old.five && !fiveNn && (now - old.sent).TotalSeconds < 60)))
                 return;
-            _sent[label] = (freqHz, now, fiveNn);
+            _sent[label] = (freqHz, now, fiveNn, now);
             // a generic "5NN" marker is replaced by the real callsign once it is known
             if (label != "5NN" && _sent.TryGetValue("5NN", out var anon) && Math.Abs(anon.freq - freqHz) < 50)
             {
@@ -57,7 +57,8 @@ public sealed class SpotManager
         }
 
         var radio = _radio();
-        if (s.SendSpots && radio != null && radio.IsConnected)
+        bool toRadio = s.SendSpots && radio != null && radio.IsConnected && (radio.Kind != "Flex" || s.FlexSendSpots);
+        if (toRadio)
         {
             if (dropAnon) radio.DeleteSpot("5NN");
             int argb = fiveNn ? s.Color5nn : mode == SigMode.Cw ? s.ColorCw : s.ColorRtty;
@@ -80,14 +81,34 @@ public sealed class SpotManager
         }
     }
 
-    /// <summary>Delete spots older than the configured lifetime.</summary>
+    public bool Has(string label)
+    {
+        label = Sanitize(label);
+        lock (_lock) return _sent.ContainsKey(label);
+    }
+
+    /// <summary>The station with this label is still transmitting (called with the decoder's activity).</summary>
+    public void Touch(string label, double freqHz)
+    {
+        label = Sanitize(label);
+        lock (_lock)
+            if (_sent.TryGetValue(label, out var v) && Math.Abs(v.freq - freqHz) < 300)
+                _sent[label] = (v.freq, v.sent, v.five, DateTime.UtcNow);
+    }
+
+    /// <summary>Delete spots older than the configured lifetime, or whose station has been silent too long.</summary>
     public void Expire()
     {
-        var life = TimeSpan.FromMinutes(Math.Max(1, _settings().SpotLifetimeMin));
+        var s = _settings();
+        var life = TimeSpan.FromMinutes(Math.Max(1, s.SpotLifetimeMin));
+        var silence = TimeSpan.FromSeconds(s.SpotSilenceSec);
+        var now = DateTime.UtcNow;
         List<string> old;
         lock (_lock)
         {
-            old = _sent.Where(kv => DateTime.UtcNow - kv.Value.sent > life).Select(kv => kv.Key).ToList();
+            // with the silence rule on, a spot lives as long as its station keeps transmitting
+            old = _sent.Where(kv => s.SpotSilenceSec > 0 ? now - kv.Value.heard > silence : now - kv.Value.sent > life)
+                .Select(kv => kv.Key).ToList();
             foreach (var k in old) _sent.Remove(k);
         }
         foreach (var k in old) Del(k);

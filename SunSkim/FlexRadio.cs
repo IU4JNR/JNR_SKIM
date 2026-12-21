@@ -36,7 +36,7 @@ public sealed class FlexRadio : IRadioSource
     private IPAddress? _radioIp;
 
     private sealed class Pan { public double CenterMHz; public int DaxIq; }
-    private sealed class Slice { public int Id; public double FreqMHz; public bool Tx, Active, InUse = true; public string Pan = ""; }
+    private sealed class Slice { public int Id; public double FreqMHz; public bool Tx, Active, InUse = true; public string Pan = ""; public string Letter = ""; }
     private readonly Dictionary<string, Pan> _pans = new();
     private readonly Dictionary<int, Slice> _slices = new();
     private readonly Dictionary<string, int> _spotIdx = new();
@@ -298,7 +298,7 @@ public sealed class FlexRadio : IRadioSource
 
     // ------------------------------------------------------------------ TCP messages
 
-    private void HandleLine(string line)
+    internal void HandleLine(string line)
     {
         if (line.Length < 2) return;
         if (line[0] != 'S' || line.Contains("|slice") || line.Contains("|display pan") || line.Contains("|stream") ||
@@ -358,6 +358,7 @@ public sealed class FlexRadio : IRadioSource
                     if (!_slices.TryGetValue(id, out var sl)) _slices[id] = sl = new Slice { Id = id };
                     if (kv.TryGetValue("in_use", out var iu)) sl.InUse = iu == "1";
                     if (kv.TryGetValue("RF_frequency", out var f)) sl.FreqMHz = D(f);
+                    if (kv.TryGetValue("index_letter", out var lt)) sl.Letter = lt;
                     if (kv.TryGetValue("tx", out var tx)) sl.Tx = tx == "1";
                     if (kv.TryGetValue("active", out var ac)) sl.Active = ac == "1";
                     if (kv.TryGetValue("pan", out var pan)) sl.Pan = pan;
@@ -413,19 +414,23 @@ public sealed class FlexRadio : IRadioSource
         string panId = panKv.Key ?? "";
         if (panKv.Value != null) DdsHz = panKv.Value.CenterMHz * 1e6;
 
-        var onPan = _slices.Values.Where(sl => panId.Length == 0 || sl.Pan.Length == 0 || sl.Pan == panId).OrderBy(sl => sl.Id).ToList();
-        if (onPan.Count == 0) onPan = _slices.Values.OrderBy(sl => sl.Id).ToList();
+        // slices on the decoded panadapter, in SmartSDR order (A, B, C ...)
+        var onPan = _slices.Values.Where(sl => panId.Length == 0 || sl.Pan.Length == 0 || sl.Pan == panId)
+            .OrderBy(sl => sl.Letter.Length == 0 ? "~" : sl.Letter).ThenBy(sl => sl.Id).ToList();
+        if (onPan.Count == 0) return;
         var tx = _slices.Values.FirstOrDefault(sl => sl.Tx);
-        var active = onPan.FirstOrDefault(sl => sl.Active) ?? onPan.FirstOrDefault();
-        if (active == null) return;
-        // RX = the active slice; if the user is touching the TX slice during split, keep the previous RX slice
-        var rx = active;
-        if (active.Tx && _slices.TryGetValue(_rxSlice, out var prev) && prev.Id != active.Id && !prev.Tx && onPan.Contains(prev))
-            rx = prev;
+        var first = onPan[0];
+        // SmartSDR split = the SPLIT button adds a slice (B...) on the same panadapter and moves TX onto it:
+        // VFO A = first slice (RX, the DX), VFO B = TX slice.
+        bool split = tx != null && tx.Id != first.Id && onPan.Contains(tx) && onPan.Count >= 2;
+        Slice rx = split ? first : (onPan.FirstOrDefault(sl => sl.Active) ?? first);
+        if (split != Split)
+            Log("--", split ? $"SPLIT ON: RX slice {first.Letter}{first.Id} {first.FreqMHz:F6}, TX slice {tx!.Letter}{tx.Id} {tx.FreqMHz:F6}"
+                            : $"SPLIT OFF: RX slice {rx.Letter}{rx.Id} {rx.FreqMHz:F6}");
+        Split = split;
         VfoAHz = rx.FreqMHz * 1e6;
-        Split = tx != null && tx.Id != rx.Id;
-        VfoBHz = Split ? tx!.FreqMHz * 1e6 : VfoAHz;
-        _rxSlice = rx.Id; _txSlice = tx?.Id ?? rx.Id;
+        VfoBHz = split ? tx!.FreqMHz * 1e6 : VfoAHz;
+        _rxSlice = rx.Id; _txSlice = split ? tx!.Id : rx.Id;
     }
     private int _rxSlice = -1, _txSlice = -1;
 

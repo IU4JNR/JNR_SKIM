@@ -477,9 +477,20 @@ public sealed class MainForm : Form
             _lblAlert.Text = $"{visible} stazioni · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
         }
 
-        if ((DateTime.UtcNow - _lastExpire).TotalSeconds > 10)
+        if ((DateTime.UtcNow - _lastExpire).TotalSeconds >= 2)
         {
             _lastExpire = DateTime.UtcNow;
+            // stations still transmitting keep their spot alive
+            foreach (var c in snap)
+            {
+                if (c.LastCharAgo > 5) continue;
+                if (c.Callsign != null)
+                {
+                    if (_spots.Has(c.Callsign)) _spots.Touch(c.Callsign, c.FreqHz);
+                    else if (c.Visible) _spots.Spot(c.Callsign, c.FreqHz, c.Mode, c.FiveNnAgo < _s.FiveNnHoldSec, c.SnrDb, c.Wpm);   // back on the air
+                }
+                _spots.Touch("5NN", c.FreqHz);
+            }
             _spots.Expire();
         }
         _map.Invalidate();

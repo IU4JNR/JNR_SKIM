@@ -29,6 +29,8 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
 - **Evidenziazione 5NN** (solo con split attivo e solo all'interno della finestra di decodifica): quando una stazione trasmette `5NN` (o `599`) l'etichetta lampeggia in rosso/giallo, compare l'avviso in basso
   con la frequenza e viene inviato al SunSDR2 uno spot rosso. In un pile-up in split indica subito dove il DX sta ascoltando.
   Avviso sonoro opzionale.
+- **Spot cancellati quando la stazione tace**: lo spot resta finché il nominativo trasmette e viene cancellato dopo 60 s
+  di silenzio (regolabile, 0 = usa solo la durata massima); se la stazione torna, lo spot viene reinviato.
 - **Spot verso il SunSDR2** (comando TCI `spot:`) con colore per modo; gli spot vengono rimossi alla scadenza e alla chiusura
   (solo quelli creati da SunSkim).
 - **Clic su una stazione** = sintonizza il VFO B su quella frequenza se lo split è attivo, altrimenti il VFO A.
@@ -61,7 +63,9 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
   SmartSDR (multiFLEX), apre uno stream **DAX IQ** e riceve i pacchetti VITA-49 via UDP.
   - Indirizzo IP vuoto = ricerca automatica della radio in rete.
   - In SmartSDR assegnare il canale **DAX IQ** (predefinito 1) al panadapter da decodificare.
-  - Split: rilevato quando la slice TX è diversa dalla slice in ascolto (VFO A = slice RX, VFO B = slice TX).
+  - Split: come in SmartSDR, è attivo quando la trasmissione è su una slice successiva alla A dello stesso panadapter
+    (la slice creata dal tasto SPLIT): VFO A = slice A (ascolto del DX), VFO B = slice TX.
+  - Spot sul panadapter SmartSDR attivabili/disattivabili (Impostazioni → Spot / Telnet).
   - Se il canale DAX IQ non è assegnato a nessun panadapter, SunSkim lo assegna al panadapter della slice attiva.
   - L'ordine dei byte dei campioni IQ (big/little-endian) viene riconosciuto automaticamente.
   - I dati arrivano via UDP: l'installer aggiunge la regola nel firewall di Windows; con la versione portatile
