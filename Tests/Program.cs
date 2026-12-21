@@ -131,9 +131,11 @@ AddCarrier(14_026_350, 0.020, i => e2[i]);
 AddCarrier(14_027_200, 0.006, i => e3[i]);          // weak
 AddCarrier(14_024_000, 0.020, i => e4[i]);          // outside split window
 AddCarrier(14_026_700, 0.015, i => e5[i]);          // 40 wpm
+var eDup = CwEnvelope("CQ TEST IU4JNR IU4JNR ", 28, seconds, 0.5);   // weaker copy of IU4JNR 150 Hz lower
+AddCarrier(14_025_850, 0.005, i => eDup[i]);
 var e6 = CwEnvelope("CQ DL5XYZ DL5XYZ ", 26, seconds, 0.4, 14.0);   // stops after 14 s
 AddCarrier(14_027_600, 0.012, i => e6[i]);
-double[] realFreqs = { 14_026_000, 14_026_350, 14_027_200, 14_024_000, 14_026_700, 14_028_000, 14_027_600 };
+double[] realFreqs = { 14_025_850, 14_026_000, 14_026_350, 14_027_200, 14_024_000, 14_026_700, 14_028_000, 14_027_600 };
 var rb = RttyBits("CQ CQ DE DL1ABC DL1ABC K ", seconds);
 AddCarrier(14_028_000, 0.012, i => 1, i => rb[i] > 0 ? 0 : -170);   // RTTY, mark = upper
 
@@ -181,6 +183,9 @@ var s1 = Run("SPLIT 3000 Hz, CW+RTTY", e => { e.Split = true; e.SplitBwHz = 3000
     out var f1, out var c1, out var rt1);
 Check(!s1.Any(c => Math.Abs(c.FreqHz - 14_024_000) < 100), "station outside window not decoded");
 Check(c1.Contains("IU4JNR"), "IU4JNR found (28 wpm)");
+var iuCh = s1.Where(c => c.Visible && c.Callsign == "IU4JNR").ToList();
+Check(iuCh.Count == 1 && Math.Abs(iuCh[0].FreqHz - 14_026_000) < 30,
+    $"duplicate call within 200 Hz: only the strongest kept ({string.Join(", ", iuCh.Select(c => $"{c.FreqHz:F0}/{c.SnrDb:F0}dB"))})");
 Check(c1.Contains("IK2ABC"), "IK2ABC found (34 wpm)");
 Check(c1.Contains("OE1XYZ"), "OE1XYZ found (18 wpm, weak)");
 Check(c1.Contains("JA1ZZZ"), "JA1ZZZ found (40 wpm)");
@@ -483,6 +488,8 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(cmds.Any(c => c.StartsWith("stream create type=dax_iq daxiq_channel=1")) && cmds.Any(c => c == "client bind client_id=ABCD-1234"), "SmartSDR: bound to GUI client, DAX IQ stream created");
     Check(fblocks > 300, $"SmartSDR: VITA-49 DAX IQ parsed ({fblocks} blocks)");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.026350 callsign=IK2ABC mode=CW")), "SmartSDR: spot IK2ABC sent to panadapter");
+    Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.026350 callsign=IK2ABC mode=CW color=#FFFF3030")), "SmartSDR: 5NN spot (red) for IK2ABC while split on");
+    Check(!cmds.Any(c => c.Contains("color=#FFFF3030") && !c.Contains("rx_freq=14.026350")), "SmartSDR: no 5NN spot outside the split window");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.025500 callsign=[")) && cmds.Any(c => c.StartsWith("spot add rx_freq=14.028500 callsign=]")), "SmartSDR: split window markers sent");
     Check(cmds.Count(c => c.StartsWith("spot remove")) >= 2, "SmartSDR: markers removed when split off");
     Check(cmds.Any(c => c == "slice tune 0 14.026350"), "SmartSDR: click tunes RX slice");

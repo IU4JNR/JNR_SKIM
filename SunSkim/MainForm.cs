@@ -217,6 +217,7 @@ public sealed class MainForm : Form
         _eng.LingerSec = _s.LingerSec;
         _eng.RttyReverse = _s.RttyReverse;
         _eng.CallRepeats = _s.CallRepeats;
+        _eng.DuplicateCallHz = _s.DuplicateCallHz;
         _eng.CwBandwidthHz = _s.CwBandwidthHz;
         _eng.RttyBandwidthHz = _s.RttyBandwidthHz;
         _eng.MinSnrDb = _s.MinSnrDb;

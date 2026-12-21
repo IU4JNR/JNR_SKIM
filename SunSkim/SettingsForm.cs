@@ -36,6 +36,7 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _maxCh = Num(1, 120);
     private readonly NumericUpDown _linger = Num(3, 600);
     private readonly NumericUpDown _repeats = Num(1, 3);
+    private readonly NumericUpDown _dupHz = Num(0, 2000);
     private readonly CheckBox _rttyRev = Chk("RTTY invertito (mark = tono basso)");
     private readonly CheckBox _limits = Chk("Applica limiti di banda (CW e RTTY solo nei rispettivi segmenti)");
     private readonly TextBox _cwSeg = new() { Multiline = true, Width = 420, Height = 48, ScrollBars = ScrollBars.Vertical };
@@ -93,6 +94,7 @@ public sealed class SettingsForm : Form
             _ghost.Items.AddRange(new object[] { "Off", "Normale (scarta parole tipo EEIE, T, E…)", "Forte (mostra solo con nominativo)" });
             Row(t, "Filtro caratteri fantasma", _ghost);
             Row(t, "Ripetizioni per confermare nominativo", _repeats);
+            Row(t, "Nominativo doppio entro (Hz): tieni il più forte, 0 = off", _dupHz);
             Full(t, _rttyRev);
             Header(t, "Finestra di decodifica");
             Row(t, "Inizio finestra split sopra VFO A (Hz)", _offset);
@@ -230,7 +232,7 @@ public sealed class SettingsForm : Form
         _minSnr.Value = Clamp(s.MinSnrDb, _minSnr); _ghost.SelectedIndex = Math.Clamp(s.GhostFilter, 0, 2);
         _offset.Value = Clamp(s.SplitOffsetHz, _offset); _span.Value = Clamp(s.SpanHz, _span);
         _maxCh.Value = Clamp(s.MaxChannels, _maxCh); _linger.Value = Clamp(s.LingerSec, _linger);
-        _repeats.Value = Clamp(s.CallRepeats, _repeats); _rttyRev.Checked = s.RttyReverse;
+        _repeats.Value = Clamp(s.CallRepeats, _repeats); _dupHz.Value = Clamp(s.DuplicateCallHz, _dupHz); _rttyRev.Checked = s.RttyReverse;
         _limits.Checked = s.UseBandLimits; _cwSeg.Text = s.CwSegments; _rySeg.Text = s.RttySegments;
         _spots.Checked = s.SendSpots; _spot5.Checked = s.Spot5nn; _life.Value = Clamp(s.SpotLifetimeMin, _life);
         _markers.Checked = s.ShowSplitMarkers; _mStart.Text = s.MarkerStart; _mEnd.Text = s.MarkerEnd;
@@ -261,7 +263,7 @@ public sealed class SettingsForm : Form
         s.MinSnrDb = (double)_minSnr.Value; s.GhostFilter = _ghost.SelectedIndex;
         s.SplitOffsetHz = (int)_offset.Value; s.SpanHz = (int)_span.Value;
         s.MaxChannels = (int)_maxCh.Value; s.LingerSec = (int)_linger.Value;
-        s.CallRepeats = (int)_repeats.Value; s.RttyReverse = _rttyRev.Checked;
+        s.CallRepeats = (int)_repeats.Value; s.DuplicateCallHz = (int)_dupHz.Value; s.RttyReverse = _rttyRev.Checked;
         s.UseBandLimits = _limits.Checked; s.CwSegments = _cwSeg.Text.Trim(); s.RttySegments = _rySeg.Text.Trim();
         s.SendSpots = _spots.Checked; s.Spot5nn = _spot5.Checked; s.SpotLifetimeMin = (int)_life.Value;
         s.ShowSplitMarkers = _markers.Checked;

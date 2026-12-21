@@ -562,8 +562,10 @@ public sealed class FlexRadio : IRadioSource
         DeleteSpot(label);
         int life = Math.Max(1, _s().SpotLifetimeMin) * 60;
         string cmd = string.Format(CultureInfo.InvariantCulture,
-            "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=SunSkim lifetime_seconds={4} comment={5}",
-            freqHz / 1e6, Enc(label), mode.ToUpperInvariant(), unchecked((uint)argb), life, Enc(text));
+            "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=SunSkim spotter_callsign={6} timestamp={7} lifetime_seconds={4} comment={5}",
+            freqHz / 1e6, Enc(label), mode.ToUpperInvariant(), unchecked((uint)argb), life, Enc(text),
+            Enc(string.IsNullOrWhiteSpace(_s().TelnetSpotter) ? "SUNSKIM" : _s().TelnetSpotter.Trim().ToUpperInvariant()),
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         Command(cmd, (code, msg) =>
         {
             if (code == 0 && int.TryParse(msg.Trim(), out int idx)) lock (_spotIdx) _spotIdx[label] = idx;

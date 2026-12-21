@@ -36,6 +36,11 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
   (E, T, EEIE, ISE…) con livello Off / Normale / Forte, esclusione dei toni RTTY dal decoder CW e
   **limiti di banda**: CW decodificato solo nei segmenti CW e RTTY solo nei segmenti RTTY (liste modificabili, IARU R1 predefinito;
   sulle bande non elencate nessun limite).
+- **Nominativi doppi**: se lo stesso nominativo compare su due segnali entro 200 Hz (regolabile, 0 = off) resta solo quello
+  con il segnale più forte; il più debole viene cancellato dalla mappa, non genera spot e non viene ridecodificato finché
+  il più forte è attivo.
+- **Spot e 5NN anche con SmartSDR**: con la FlexRadio gli spot vanno sul panadapter SmartSDR con le stesse regole
+  (5NN evidenziato in rosso solo con split attivo e solo dentro la finestra; doppioni eliminati).
 - **Marcatori della finestra split sul panadapter del SunSDR2**: con split attivo vengono inviati due spot (predefiniti `[` e `]`)
   all'inizio e alla fine della finestra di decodifica; seguono VFO A e larghezza e vengono cancellati quando lo split si spegne.
 - **Server Telnet** (porta 7300) in formato DX cluster per log esterni: in Log4OM aggiungere un cluster `127.0.0.1:7300`

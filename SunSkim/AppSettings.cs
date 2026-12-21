@@ -32,6 +32,7 @@ public sealed class AppSettings
     public int LingerSec { get; set; } = 20;
     public bool RttyReverse { get; set; } = false;
     public int CallRepeats { get; set; } = 2;
+    public int DuplicateCallHz { get; set; } = 200;
     public int CwBandwidthHz { get; set; } = 100;
     public int RttyBandwidthHz { get; set; } = 80;
     public double MinSnrDb { get; set; } = 11;

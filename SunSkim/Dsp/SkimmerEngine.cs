@@ -17,6 +17,7 @@ public sealed class SkimChannel
     public double SnrDb;
     public double Created, LastPeak, LastChar = -1, FiveNnAt = double.NegativeInfinity;
     public bool RttyConfirmed;
+    public bool Duplicate;        // same call as a stronger nearby channel: to be removed
     public int FskScore;          // CW channel that looks like one tone of an RTTY pair
     public bool FskSuspect => FskScore >= 6;
     internal readonly StringBuilder Text = new();
@@ -72,6 +73,7 @@ public sealed class SkimmerEngine
     public List<(double lo, double hi)> RttySegments { get; set; } = new();
     public Func<string, bool>? IsKnownCall { get; set; }  // MASTER.DTA lookup
     public bool OnlyKnownCalls { get; set; }
+    public double DuplicateCallHz { get; set; } = 200;   // same call within this distance: keep the strongest (0 = off)
 
     private double _usedCwBw = -1, _usedRyBw = -1;
 
@@ -93,6 +95,7 @@ public sealed class SkimmerEngine
     private bool _avgInit;
     private readonly List<SkimChannel> _channels = new();
     private readonly List<(double f, double until)> _blacklist = new();
+    private readonly List<(double f, double until, string call)> _dupBlock = new();
     private int _nextId = 1;
     private float _noiseDb;
     private readonly List<SpectrumFrame> _pendingFrames = new();
@@ -114,7 +117,7 @@ public sealed class SkimmerEngine
 
     public void Clear()
     {
-        lock (_lock) { _channels.Clear(); _blacklist.Clear(); }
+        lock (_lock) { _channels.Clear(); _blacklist.Clear(); _dupBlock.Clear(); }
     }
 
     public List<ChannelView> Snapshot()
@@ -124,6 +127,7 @@ public sealed class SkimmerEngine
             var list = new List<ChannelView>(_channels.Count);
             foreach (var c in _channels)
             {
+                if (c.Duplicate) continue;
                 bool visible = c.Mode == SigMode.Cw ? ((c.Wpm < 60 || c.Callsign != null) && c.Text.Length > 0 && !c.FskSuspect) : (Mode == DecodeMode.Rtty || c.RttyConfirmed) && c.Text.Length > 0;
                 if (GhostFilter >= 2 && c.Callsign == null) visible = false;
                 double fiveAgo = FiveNnAllowed(c.FreqHz) ? _time - c.FiveNnAt : double.PositiveInfinity;
@@ -363,9 +367,17 @@ public sealed class SkimmerEngine
                 if (sorted[a].Mode == sorted[b].Mode && Math.Abs(sorted[a].FreqHz - sorted[b].FreqHz) < 12)
                     _channels.Remove(sorted[b]);
 
+        MarkDuplicateCalls();
+        foreach (var d in _channels.Where(c => c.Duplicate && c.Callsign != null))
+            _dupBlock.Add((d.FreqHz, t + 120, d.Callsign!));
+        // a blocked frequency stays blocked only while its stronger twin is still on the air
+        _dupBlock.RemoveAll(b => b.until < t || !_channels.Any(c => !c.Duplicate && c.Callsign == b.call &&
+            Math.Abs(c.FreqHz - b.f) <= Math.Max(DuplicateCallHz, 30) + 30));
+
         // remove stale / out of window / wrong mode
         _channels.RemoveAll(ch =>
         {
+            if (ch.Duplicate) return true;
             if (t - ch.LastPeak > LingerSec) return true;
             if (ch.FreqHz < lo - 5 || ch.FreqHz > hi + 5) return true;
             if (mode == DecodeMode.Cw && ch.Mode == SigMode.Rtty) return true;
@@ -432,7 +444,8 @@ public sealed class SkimmerEngine
                 bool nearRtty = _channels.Any(c => c.Mode == SigMode.Rtty && c.RttyConfirmed &&
                     (Math.Abs(c.FreqHz - f) < 25 || Math.Abs(c.SpaceHz - f) < 25));
                 bool nearCw = _channels.Any(c => c.Mode == SigMode.Cw && Math.Abs(c.FreqHz - f) < tol);
-                if (!nearRtty && !nearCw && Allowed(SigMode.Cw, f, lo, hi))
+                bool dupBlocked = _dupBlock.Any(b => Math.Abs(b.f - f) < 30);
+                if (!nearRtty && !nearCw && !dupBlocked && Allowed(SigMode.Cw, f, lo, hi))
                 {
                     _channels.Add(NewCw(f, peaks[i].snr, t));
                     used[i] = true;
@@ -469,6 +482,34 @@ public sealed class SkimmerEngine
         if (!Split) return false;
         var (lo, hi) = GetDecodeRange();
         return f >= lo && f <= hi;
+    }
+
+    /// <summary>Same callsign on two channels closer than DuplicateCallHz: the weaker one is marked for removal.</summary>
+    private void MarkDuplicateCalls()
+    {
+        if (DuplicateCallHz <= 0) return;
+        for (int a = 0; a < _channels.Count; a++)
+        {
+            var x = _channels[a];
+            if (x.Duplicate || x.Callsign == null) continue;
+            for (int b = a + 1; b < _channels.Count; b++)
+            {
+                var y = _channels[b];
+                if (y.Duplicate || y.Callsign != x.Callsign || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
+                if (y.SnrDb > x.SnrDb) { x.Duplicate = true; break; }
+                y.Duplicate = true;
+            }
+        }
+    }
+
+    private bool HasStrongerTwin(SkimChannel ch)
+    {
+        if (DuplicateCallHz <= 0 || ch.Callsign == null) return false;
+        foreach (var o in _channels)
+            if (o != ch && !o.Duplicate && o.Callsign == ch.Callsign &&
+                Math.Abs(o.FreqHz - ch.FreqHz) <= DuplicateCallHz && o.SnrDb >= ch.SnrDb)
+                return true;
+        return false;
     }
 
     private void SetupAnalyzer(SkimChannel ch)
@@ -520,7 +561,8 @@ public sealed class SkimmerEngine
         ch.LastChar = _time;
         ch.Ta.Feed(c, out bool five, out bool call);
         bool reportable = ch.Mode == SigMode.Cw ? !ch.FskSuspect : (ch.RttyConfirmed || Mode == DecodeMode.Rtty);
-        if (!reportable) return;
+        if (!reportable || ch.Duplicate) return;
+        if (call && HasStrongerTwin(ch)) { ch.Duplicate = true; return; }   // weaker copy: no spot, removed next cycle
         if (five && FiveNnAllowed(ch.FreqHz))
         {
             ch.FiveNnAt = _time;
