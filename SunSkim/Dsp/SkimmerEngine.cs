@@ -369,7 +369,10 @@ public sealed class SkimmerEngine
 
         MarkDuplicateCalls();
         foreach (var d in _channels.Where(c => c.Duplicate && c.Callsign != null))
-            _dupBlock.Add((d.FreqHz, t + 120, d.Callsign!));
+        {
+            var twin = _channels.FirstOrDefault(c => !c.Duplicate && c.Callsign != null && SimilarCalls(c.Callsign, d.Callsign!));
+            _dupBlock.Add((d.FreqHz, t + 120, twin?.Callsign ?? d.Callsign!));
+        }
         // a blocked frequency stays blocked only while its stronger twin is still on the air
         _dupBlock.RemoveAll(b => b.until < t || !_channels.Any(c => !c.Duplicate && c.Callsign == b.call &&
             Math.Abs(c.FreqHz - b.f) <= Math.Max(DuplicateCallHz, 30) + 30));
@@ -495,18 +498,36 @@ public sealed class SkimmerEngine
             for (int b = a + 1; b < _channels.Count; b++)
             {
                 var y = _channels[b];
-                if (y.Duplicate || y.Callsign != x.Callsign || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
+                if (y.Duplicate || y.Callsign == null || !SimilarCalls(y.Callsign, x.Callsign) || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
                 if (y.SnrDb > x.SnrDb) { x.Duplicate = true; break; }
                 y.Duplicate = true;
             }
         }
     }
 
+    /// <summary>Same call, or a copy differing by one character (busted decode of the same station).</summary>
+    internal static bool SimilarCalls(string a, string b)
+    {
+        if (a == b) return true;
+        if (Math.Abs(a.Length - b.Length) > 1 || Math.Min(a.Length, b.Length) < 4) return false;
+        int i = 0, j = 0, diff = 0;
+        while (i < a.Length && j < b.Length)
+        {
+            if (a[i] == b[j]) { i++; j++; continue; }
+            if (++diff > 1) return false;
+            if (a.Length > b.Length) i++;
+            else if (b.Length > a.Length) j++;
+            else { i++; j++; }
+        }
+        diff += (a.Length - i) + (b.Length - j);
+        return diff <= 1;
+    }
+
     private bool HasStrongerTwin(SkimChannel ch)
     {
         if (DuplicateCallHz <= 0 || ch.Callsign == null) return false;
         foreach (var o in _channels)
-            if (o != ch && !o.Duplicate && o.Callsign == ch.Callsign &&
+            if (o != ch && !o.Duplicate && o.Callsign != null && SimilarCalls(o.Callsign, ch.Callsign) &&
                 Math.Abs(o.FreqHz - ch.FreqHz) <= DuplicateCallHz && o.SnrDb >= ch.SnrDb)
                 return true;
         return false;

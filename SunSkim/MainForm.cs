@@ -19,7 +19,8 @@ public sealed class MainForm : Form
     private volatile MasterDb? _master;
     private int _telnetPortRunning = -1;
     private bool _telnetRemoteRunning;
-    private readonly BlockingCollection<(float[] iq, int n, int fs)> _iqQueue = new(boundedCapacity: 200);
+    private readonly BlockingCollection<(float[] iq, int n, int fs)> _iqQueue = new(boundedCapacity: 1000);
+    private long _dspDrops;
     private readonly ConcurrentQueue<SpectrumFrame> _specQueue = new();
     private readonly ConcurrentQueue<string> _alerts = new();
     private Thread? _dspThread;
@@ -374,7 +375,7 @@ public sealed class MainForm : Form
         var r = _radio;
         _eng.DdsHz = r.DdsHz; _eng.VfoAHz = r.VfoAHz; _eng.VfoBHz = r.VfoBHz; _eng.Split = r.Split;
         Interlocked.Increment(ref _iqBlocks);
-        try { _iqQueue.TryAdd((iq, n, fs)); } catch (InvalidOperationException) { }
+        try { if (!_iqQueue.TryAdd((iq, n, fs))) Interlocked.Increment(ref _dspDrops); } catch (InvalidOperationException) { }
     }
 
     private void Connect() => _radio.Start();
@@ -471,7 +472,9 @@ public sealed class MainForm : Form
             foreach (var c in snap) if (c.Visible) visible++;
             string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
             string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
-            _lblAlert.Text = $"{visible} stazioni · {radio.IqLevel} · {tel} · {mst}";
+            string warn = Interlocked.Read(ref _dspDrops) > 0 ? " · ⚠ PC lento: usare 48 kHz o meno canali" : "";
+            string lost = radio.Kind == "Flex" && radio.Diagnostics.Contains(" persi") ? " · " + radio.Diagnostics.Split(',')[2].Trim() : "";
+            _lblAlert.Text = $"{visible} stazioni · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
         }
 
         if ((DateTime.UtcNow - _lastExpire).TotalSeconds > 10)

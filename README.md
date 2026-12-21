@@ -38,7 +38,8 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
   sulle bande non elencate nessun limite).
 - **Nominativi doppi**: se lo stesso nominativo compare su due segnali entro 200 Hz (regolabile, 0 = off) resta solo quello
   con il segnale più forte; il più debole viene cancellato dalla mappa, non genera spot e non viene ridecodificato finché
-  il più forte è attivo.
+  il più forte è attivo. Vale anche per le copie che differiscono di un solo carattere (es. IU4JNR / IU43NR),
+  tipiche delle decodifiche sporche di un segnale vicino.
 - **Spot e 5NN anche con SmartSDR**: con la FlexRadio gli spot vanno sul panadapter SmartSDR con le stesse regole
   (5NN evidenziato in rosso solo con split attivo e solo dentro la finestra; doppioni eliminati).
 - **Marcatori della finestra split sul panadapter del SunSDR2**: con split attivo vengono inviati due spot (predefiniti `[` e `]`)
@@ -65,6 +66,8 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
   - L'ordine dei byte dei campioni IQ (big/little-endian) viene riconosciuto automaticamente.
   - I dati arrivano via UDP: l'installer aggiunge la regola nel firewall di Windows; con la versione portatile
     consentire SunSkim quando Windows lo chiede.
+  - I pacchetti UDP persi vengono rilevati dal contatore VITA-49 e sostituiti da silenzio della stessa durata, così i tempi
+    del Morse restano corretti; buffer di ricezione UDP da 8 MB. Il numero di pacchetti persi è nella barra di stato.
   - Diagnostica: finché l'IQ non arriva la mappa mostra pacchetti UDP ricevuti, stream e risposte della radio;
     il traffico con la radio è registrato in `%APPDATA%\SunSkim\smartsdr.log` (tasto destro → *Apri log SmartSDR*).
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione

@@ -183,7 +183,8 @@ var s1 = Run("SPLIT 3000 Hz, CW+RTTY", e => { e.Split = true; e.SplitBwHz = 3000
     out var f1, out var c1, out var rt1);
 Check(!s1.Any(c => Math.Abs(c.FreqHz - 14_024_000) < 100), "station outside window not decoded");
 Check(c1.Contains("IU4JNR"), "IU4JNR found (28 wpm)");
-var iuCh = s1.Where(c => c.Visible && c.Callsign == "IU4JNR").ToList();
+Check(SkimmerEngine.SimilarCalls("IU4JNR", "IU43NR") && SkimmerEngine.SimilarCalls("IU4JNR", "IU4JN") && !SkimmerEngine.SimilarCalls("IU4JNR", "IK2ABC"), "similar-call rule (one character)");
+var iuCh = s1.Where(c => c.Visible && c.Callsign != null && SkimmerEngine.SimilarCalls(c.Callsign, "IU4JNR")).ToList();
 Check(iuCh.Count == 1 && Math.Abs(iuCh[0].FreqHz - 14_026_000) < 30,
     $"duplicate call within 200 Hz: only the strongest kept ({string.Join(", ", iuCh.Select(c => $"{c.FreqHz:F0}/{c.SnrDb:F0}dB"))})");
 Check(c1.Contains("IK2ABC"), "IK2ABC found (34 wpm)");
@@ -444,7 +445,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
             uint w0 = (1u << 28) | (1u << 27) | (1u << 22) | (1u << 20) | ((uint)(count++ & 15) << 16) | (uint)(pkt.Length / 4);
             Put(0, w0); Put(4, 0x20000000); Put(8, 0x00001C2D); Put(12, 0x534C02E4); Put(16, 0); Put(20, 0); Put(24, 0);
             for (int i = 0; i < 2 * per; i++) BitConverter.GetBytes(iq[2 * s0 + i] * 1e5f).CopyTo(pkt, 28 + 4 * i);   // little-endian, large scale
-            udp.Send(pkt, pkt.Length, dst);
+            if ((s0 / per) % 40 != 7) udp.Send(pkt, pkt.Length, dst);   // simulate one lost packet every 40
             if (count % 3 == 0) await System.Threading.Tasks.Task.Delay(1);
         }
         await System.Threading.Tasks.Task.Delay(1000);
@@ -488,12 +489,14 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(cmds.Any(c => c.StartsWith("stream create type=dax_iq daxiq_channel=1")) && cmds.Any(c => c == "client bind client_id=ABCD-1234"), "SmartSDR: bound to GUI client, DAX IQ stream created");
     Check(fblocks > 300, $"SmartSDR: VITA-49 DAX IQ parsed ({fblocks} blocks)");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.026350 callsign=IK2ABC mode=CW")), "SmartSDR: spot IK2ABC sent to panadapter");
+    Check(!cmds.Any(c => c.StartsWith("spot add rx_freq=14.0258")), "SmartSDR: weaker busted copy of IU4JNR not spotted");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.026350 callsign=IK2ABC mode=CW color=#FFFF3030")), "SmartSDR: 5NN spot (red) for IK2ABC while split on");
     Check(!cmds.Any(c => c.Contains("color=#FFFF3030") && !c.Contains("rx_freq=14.026350")), "SmartSDR: no 5NN spot outside the split window");
     Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.025500 callsign=[")) && cmds.Any(c => c.StartsWith("spot add rx_freq=14.028500 callsign=]")), "SmartSDR: split window markers sent");
     Check(cmds.Count(c => c.StartsWith("spot remove")) >= 2, "SmartSDR: markers removed when split off");
     Check(cmds.Any(c => c == "slice tune 0 14.026350"), "SmartSDR: click tunes RX slice");
     Console.WriteLine("    livello: " + flex.IqLevel);
+    Check(System.Text.RegularExpressions.Regex.IsMatch(flex.Diagnostics, @" [1-9][0-9]* persi"), "SmartSDR: lost UDP packets detected and filled (" + flex.Diagnostics.Split('\n')[0] + ")");
     Check(flex.Diagnostics.Contains(", LE"), "SmartSDR: little-endian payload detected (" + flex.Diagnostics.Replace("\n", " ") + ")");
 
     // big-endian payload parsed directly

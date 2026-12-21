@@ -42,7 +42,8 @@ public sealed class FlexRadio : IRadioSource
     private readonly Dictionary<string, int> _spotIdx = new();
 
     // diagnostics
-    private long _udpPackets, _udpIq, _udpOtherStream;
+    private long _udpPackets, _udpIq, _udpOtherStream, _lostPackets;
+    private int _lastCount = -1, _lastPerPacket;
     private int _lastClass;
     private int _endian;            // 0 = unknown, 1 = big-endian, 2 = little-endian
     private int _endianVotesBE, _endianVotesLE;
@@ -53,7 +54,7 @@ public sealed class FlexRadio : IRadioSource
     public IqLevelMeter IqLevel { get; } = new();
 
     public string Diagnostics =>
-        $"UDP: {_udpPackets} pacchetti, {_udpIq} DAX IQ" +
+        $"UDP: {_udpPackets} pacchetti, {_udpIq} DAX IQ, {_lostPackets} persi" +
         (_udpOtherStream > 0 ? $", {_udpOtherStream} di altri stream" : "") +
         (_lastClass != 0 ? $", classe 0x{_lastClass:X4}" : "") +
         (_endian == 1 ? ", BE" : _endian == 2 ? ", LE" : "") +
@@ -148,6 +149,7 @@ public sealed class FlexRadio : IRadioSource
                 await _tcp.ConnectAsync(host, s.FlexPort, ct).ConfigureAwait(false);
                 _radioIp = ((IPEndPoint)_tcp.Client.RemoteEndPoint!).Address;
                 _udp = new UdpClient(new IPEndPoint(IPAddress.Any, s.FlexUdpPort));
+                try { _udp.Client.ReceiveBufferSize = 8 * 1024 * 1024; } catch { }
                 _ = UdpLoop(_udp, ct);
                 IsConnected = true;
                 LastError = "";
@@ -181,7 +183,7 @@ public sealed class FlexRadio : IRadioSource
         lock (_stateLock)
         {
             _handle = ""; _version = ""; _guiClientId = ""; _streamId = 0;
-            _udpPackets = _udpIq = _udpOtherStream = 0; _lastClass = 0; _endian = 0; _endianVotesBE = _endianVotesLE = 0;
+            _udpPackets = _udpIq = _udpOtherStream = _lostPackets = 0; _lastCount = -1; _lastClass = 0; _endian = 0; _endianVotesBE = _endianVotesLE = 0;
             _streamError = "";
             _pans.Clear(); _slices.Clear(); _spotIdx.Clear(); _pending.Clear();
             DdsHz = 0; VfoAHz = 0; VfoBHz = 0; Split = false;
@@ -488,23 +490,43 @@ public sealed class FlexRadio : IRadioSource
         if (_endian == 0) return;           // wait until the byte order is known
         bool be = _endian == 1;
         bool swap = _s().SwapIq;
+
+        // lost packets (4-bit VITA counter): fill the gap with silence so CW timing is preserved
+        int count = (int)((w0 >> 16) & 0xF);
+        int per = nFloats / 2;
+        if (_lastCount >= 0)
+        {
+            int missing = (count - _lastCount - 1) & 0xF;
+            if (missing > 0 && missing < 12)
+            {
+                _lostPackets += missing;
+                int fill = Math.Min(missing * Math.Max(per, _lastPerPacket), 8 * per);
+                for (int k = 0; k < fill; k++) PushSample(0, 0, rate);
+            }
+        }
+        _lastCount = count; _lastPerPacket = per;
         for (int i = 0; i + 1 < nFloats; i += 2)
         {
             float a = be ? BEf(b, off + 4 * i) : BitConverter.ToSingle(b, off + 4 * i);
             float q = be ? BEf(b, off + 4 * i + 4) : BitConverter.ToSingle(b, off + 4 * i + 4);
             if (!float.IsFinite(a) || !float.IsFinite(q) || Math.Abs(a) > 1e9f || Math.Abs(q) > 1e9f) { a = 0; q = 0; }
-            if (_batchRate != rate) { _batchN = 0; _batchRate = rate; }
-            _batch[2 * _batchN] = swap ? q : a;
-            _batch[2 * _batchN + 1] = swap ? a : q;
-            if (++_batchN == _batch.Length / 2)
-            {
-                var copy = new float[_batch.Length];
-                Array.Copy(_batch, copy, copy.Length);
-                IqLevel.Update(copy, rate);
-                _batchN = 0;
-                _iq = true; _lastIq = DateTime.UtcNow;
-                IqReceived?.Invoke(copy, copy.Length / 2, rate);
-            }
+            PushSample(swap ? q : a, swap ? a : q, rate);
+        }
+    }
+
+    private void PushSample(float i, float q, int rate)
+    {
+        if (_batchRate != rate) { _batchN = 0; _batchRate = rate; }
+        _batch[2 * _batchN] = i;
+        _batch[2 * _batchN + 1] = q;
+        if (++_batchN == _batch.Length / 2)
+        {
+            var copy = new float[_batch.Length];
+            Array.Copy(_batch, copy, copy.Length);
+            IqLevel.Update(copy, rate);
+            _batchN = 0;
+            _iq = true; _lastIq = DateTime.UtcNow;
+            IqReceived?.Invoke(copy, copy.Length / 2, rate);
         }
     }
 
