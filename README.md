@@ -1,4 +1,4 @@
-# SunSkim — Skimmer CW / RTTY per SunSDR2 (TCI)
+# SunSkim — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
 
 SunSkim è uno skimmer CW e RTTY multicanale per **SunSDR2 / ExpertSDR3**. Si collega via **TCI**, preleva il flusso IQ,
 decodifica tutte le stazioni presenti nella finestra di decodifica e **rimanda gli spot decodificati** al panorama del SunSDR2.
@@ -46,6 +46,19 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
   opzionalmente si inviano spot solo per i nominativi presenti. Aggiornamento automatico ogni N giorni (facoltativo).
 - Senza split decodifica tutta la banda IQ (o un intervallo attorno al VFO A, selezionabile con la rotella).
 
+## Sorgenti selezionabili: TCI o SmartSDR
+
+Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si sceglie da dove arriva il flusso IQ:
+
+- **TCI** — SunSDR2 / ExpertSDR3 (WebSocket, porta 40001).
+- **SmartSDR** — FlexRadio serie 6000/8000/Aurora: SunSkim si collega all'API TCP (porta 4992), si aggancia al client
+  SmartSDR (multiFLEX), apre uno stream **DAX IQ** e riceve i pacchetti VITA-49 via UDP.
+  - Indirizzo IP vuoto = ricerca automatica della radio in rete.
+  - In SmartSDR assegnare il canale **DAX IQ** (predefinito 1) al panadapter da decodificare.
+  - Split: rilevato quando la slice TX è diversa dalla slice in ascolto (VFO A = slice RX, VFO B = slice TX).
+  - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
+    sintonizza la slice RX (o la slice TX in split).
+
 ## Configurazione
 
 1. In ExpertSDR3 abilitare il server **TCI** (Options → TCI), porta predefinita **40001**.
@@ -64,6 +77,9 @@ Se le stazioni appaiono a frequenze speculari rispetto al panorama di ExpertSDR,
 |---|---|
 | ricevuti | `dds`, `vfo`, `split_enable`, `ready`, `device`, flusso binario IQ (tipo 0) |
 | inviati | `iq_samplerate`, `iq_start`, `iq_stop`, `spot`, `spot_delete` (spot e marcatori finestra), `vfo` (clic su stazione) |
+
+Con SmartSDR vengono usati: `sub slice/pan/client all`, `client bind`, `stream create type=dax_iq`, `stream set daxiq_rate`,
+`spot add` / `spot remove`, `slice tune`.
 
 ## Compilazione
 

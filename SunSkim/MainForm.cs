@@ -12,7 +12,7 @@ namespace SunSkim;
 public sealed class MainForm : Form
 {
     private AppSettings _s;
-    private readonly TciClient _tci = new();
+    private IRadioSource _radio = null!;
     private readonly SkimmerEngine _eng = new();
     private readonly SpotManager _spots;
     private readonly TelnetServer _telnet = new();
@@ -24,15 +24,12 @@ public sealed class MainForm : Form
     private readonly ConcurrentQueue<string> _alerts = new();
     private Thread? _dspThread;
     private volatile bool _running = true;
-    private volatile bool _iqStarted;
-    private DateTime _connectedAt;
-    private string _device = "";
     private long _iqBlocks;
-    private int _rx;
 
     private readonly BandMapPanel _map = new() { Dock = DockStyle.Fill };
     private readonly Label _lblConn = new() { AutoSize = true, Text = "● TCI", Margin = new Padding(3, 6, 6, 3) };
     private readonly Label _lblSplit = new() { AutoSize = true, Text = "SPLIT OFF", Margin = new Padding(3, 6, 6, 3), Padding = new Padding(3, 0, 3, 0) };
+    private readonly ComboBox _cmbSrc = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 62 };
     private readonly ComboBox _cmbMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 82 };
     private readonly ComboBox _cmbBw = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 82 };
     private readonly NumericUpDown _numThr = new() { Minimum = 3, Maximum = 30, DecimalPlaces = 0, Width = 46, Value = 10 };
@@ -53,10 +50,11 @@ public sealed class MainForm : Form
     {
         _s = AppSettings.Load();
         try { Directory.CreateDirectory(Path.GetDirectoryName(MasterDb.DefaultPath)!); } catch { }
-        _spots = new SpotManager(_tci, () => _s, _telnet);
+        _spots = new SpotManager(() => _radio, () => _s, _telnet);
+        _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
         var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
-        Text = $"SunSkim v{ver.Major}.{ver.Minor}.{ver.Build}  by IU4JNR  -  CW/RTTY Skimmer TCI";
+        Text = $"SunSkim v{ver.Major}.{ver.Minor}.{ver.Build}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)";
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
@@ -115,7 +113,8 @@ public sealed class MainForm : Form
         };
         _cmbMode.Items.AddRange(new object[] { "CW", "RTTY", "CW+RTTY" });
         foreach (int bw in BwChoices) _cmbBw.Items.Add(bw >= 1000 ? $"{bw / 1000.0:0.#} kHz" : $"{bw} Hz");
-        foreach (Control c in new Control[] { _cmbMode, _cmbBw, _numThr })
+        _cmbSrc.Items.AddRange(new object[] { "TCI", "Flex" });
+        foreach (Control c in new Control[] { _cmbSrc, _cmbMode, _cmbBw, _numThr })
         {
             c.BackColor = Color.FromArgb(34, 38, 48); c.ForeColor = Color.Gainsboro;
         }
@@ -126,13 +125,15 @@ public sealed class MainForm : Form
         }
         var tip = new ToolTip();
         tip.SetToolTip(_cmbMode, "Modo di decodifica");
+        tip.SetToolTip(_cmbSrc, "Sorgente IQ: TCI (SunSDR2/ExpertSDR3) o SmartSDR (FlexRadio DAX IQ)");
         tip.SetToolTip(_cmbBw, "Larghezza finestra di decodifica in split (da VFO A + offset)");
         tip.SetToolTip(_numThr, "Soglia di rilevamento (dB sopra il rumore)");
-        tip.SetToolTip(_lblSplit, "Stato split letto dal SunSDR2");
+        tip.SetToolTip(_lblSplit, "Stato split letto dalla radio");
         tip.SetToolTip(_btnSettings, "Impostazioni");
         tip.SetToolTip(_btnClear, "Cancella le stazioni decodificate");
 
         bar.Controls.Add(_lblConn);
+        bar.Controls.Add(_cmbSrc);
         bar.Controls.Add(_btnConnect);
         bar.Controls.Add(_cmbMode);
         bar.Controls.Add(_lblSplit);
@@ -179,6 +180,7 @@ public sealed class MainForm : Form
 
     private void ApplySettings()
     {
+        _cmbSrc.SelectedIndex = _s.Source == "Flex" ? 1 : 0;
         _cmbMode.SelectedIndex = _s.Mode switch { "Rtty" => 1, "Both" => 2, _ => 0 };
         int bwIdx = Array.IndexOf(BwChoices, _s.SplitBwHz);
         _cmbBw.SelectedIndex = bwIdx >= 0 ? bwIdx : 3;
@@ -191,8 +193,6 @@ public sealed class MainForm : Form
         _map.RttyColor = Color.FromArgb(_s.ColorRtty);
         _map.FiveNnColor = Color.FromArgb(_s.Color5nn);
         _map.FiveNnHoldSec = _s.FiveNnHoldSec;
-        _tci.SwapIq = _s.SwapIq;
-        _rx = _s.Receiver;
         PushEngineConfig();
 
         // telnet server
@@ -231,6 +231,14 @@ public sealed class MainForm : Form
 
     private void WireEvents()
     {
+        _cmbSrc.SelectedIndexChanged += (_, _) =>
+        {
+            string src = _cmbSrc.SelectedIndex == 1 ? "Flex" : "Tci";
+            if (src == _s.Source) return;
+            _s.Source = src;
+            _s.Save();
+            SwitchRadio();
+        };
         _cmbMode.SelectedIndexChanged += (_, _) =>
         {
             _s.Mode = _cmbMode.SelectedIndex switch { 1 => "Rtty", 2 => "Both", _ => "Cw" };
@@ -244,7 +252,7 @@ public sealed class MainForm : Form
         _numThr.ValueChanged += (_, _) => { _s.ThresholdDb = (double)_numThr.Value; PushEngineConfig(); };
         _chkTop.CheckedChanged += (_, _) => { _s.AlwaysOnTop = _chkTop.Checked; TopMost = _chkTop.Checked; };
         _btnClear.Click += (_, _) => { _eng.Clear(); _spots.DeleteAll(); };
-        _btnConnect.Click += (_, _) => { if (_tci.IsConnected) Disconnect(); else Connect(); };
+        _btnConnect.Click += (_, _) => { if (_radio.IsConnected) Disconnect(); else Connect(); };
         _btnSettings.Click += (_, _) => OpenSettings();
 
         var menu = new ContextMenuStrip();
@@ -256,9 +264,8 @@ public sealed class MainForm : Form
 
         _map.ChannelClicked += v =>
         {
-            if (!_tci.IsConnected) return;
-            int chan = _eng.Split ? 1 : 0;
-            _tci.Send(string.Format(CultureInfo.InvariantCulture, "vfo:{0},{1},{2};", _rx, chan, (long)Math.Round(v.FreqHz)));
+            if (!_radio.IsConnected) return;
+            _radio.Tune(_eng.Split ? 1 : 0, v.FreqHz);
         };
         _map.WheelSteps += step =>
         {
@@ -279,20 +286,6 @@ public sealed class MainForm : Form
             }
         };
 
-        _tci.ConnectionChanged += up =>
-        {
-            _iqStarted = false;
-            if (up) _connectedAt = DateTime.UtcNow;
-            else _spots.Forget();
-        };
-        _tci.CommandReceived += OnTciCommand;
-        _tci.IqReceived += (iq, n, fs, rx) =>
-        {
-            if (rx != _rx) return;
-            _iqStarted = true;
-            Interlocked.Increment(ref _iqBlocks);
-            try { _iqQueue.TryAdd((iq, n, fs)); } catch (InvalidOperationException) { }
-        };
 
         _eng.Spectrum += f =>
         {
@@ -331,67 +324,63 @@ public sealed class MainForm : Form
             var old = _s;
             _s = f.Result;
             _s.WinX = old.WinX; _s.WinY = old.WinY; _s.WinW = old.WinW; _s.WinH = old.WinH;
-            bool reconnect = old.Host != _s.Host || old.Port != _s.Port || old.Receiver != _s.Receiver || old.IqSampleRate != _s.IqSampleRate;
+            bool sourceChanged = old.Source != _s.Source;
+            bool reconnect = sourceChanged || old.Host != _s.Host || old.Port != _s.Port || old.Receiver != _s.Receiver ||
+                             old.IqSampleRate != _s.IqSampleRate || old.SwapIq != _s.SwapIq || old.FlexHost != _s.FlexHost ||
+                             old.FlexPort != _s.FlexPort || old.FlexUdpPort != _s.FlexUdpPort || old.FlexDaxIqChannel != _s.FlexDaxIqChannel;
             ApplySettings();
             _s.Save();
-            if (reconnect && _tci.IsConnected) { Disconnect(); Connect(); }
+            if (reconnect) SwitchRadio();
         }
         PushEngineConfig();
         TopMost = _s.AlwaysOnTop && top;
     }
 
-    // ------------------------------------------------------------------ TCI
+    // ------------------------------------------------------------------ radio source
 
-    private void Connect()
+    private IRadioSource CreateRadio()
     {
-        _iqStarted = false;
-        _tci.Start(_s.Host, _s.Port);
+        IRadioSource r = _s.Source == "Flex" ? new FlexRadio(() => _s) : new TciRadio(() => _s);
+        r.ConnectionChanged += OnRadioConnection;
+        r.IqReceived += OnRadioIq;
+        return r;
     }
+
+    private void SwitchRadio()
+    {
+        bool wasUp = _radio.IsConnected || _s.AutoConnect;
+        Disconnect();
+        _radio.ConnectionChanged -= OnRadioConnection;
+        _radio.IqReceived -= OnRadioIq;
+        _radio.Dispose();
+        _eng.Clear();
+        _radio = CreateRadio();
+        if (wasUp) Connect();
+    }
+
+    private void OnRadioConnection(bool up)
+    {
+        if (!up) _spots.Forget();
+    }
+
+    private void OnRadioIq(float[] iq, int n, int fs)
+    {
+        var r = _radio;
+        _eng.DdsHz = r.DdsHz; _eng.VfoAHz = r.VfoAHz; _eng.VfoBHz = r.VfoBHz; _eng.Split = r.Split;
+        Interlocked.Increment(ref _iqBlocks);
+        try { _iqQueue.TryAdd((iq, n, fs)); } catch (InvalidOperationException) { }
+    }
+
+    private void Connect() => _radio.Start();
 
     private void Disconnect()
     {
-        if (_tci.IsConnected)
+        if (_radio.IsConnected)
         {
             _spots.DeleteAll();
-            _tci.Send($"iq_stop:{_rx};");
-            _tci.Flush();
+            _radio.Flush();
         }
-        _tci.Stop();
-    }
-
-    private void StartIq()
-    {
-        _tci.Send($"iq_samplerate:{_s.IqSampleRate};");
-        _tci.Send($"iq_start:{_rx};");
-    }
-
-    private void OnTciCommand(string name, string[] a)
-    {
-        switch (name)
-        {
-            case "device":
-            case "protocol":
-                if (a.Length > 0) _device = name == "device" ? a[0] : (_device.Length == 0 ? string.Join(" ", a) : _device);
-                break;
-            case "dds":
-                if (a.Length >= 2 && TciClient.ParseI(a[0]) == _rx) _eng.DdsHz = TciClient.ParseD(a[1]);
-                break;
-            case "vfo":
-                if (a.Length >= 3 && TciClient.ParseI(a[0]) == _rx)
-                {
-                    int ch = TciClient.ParseI(a[1]);
-                    double f = TciClient.ParseD(a[2]);
-                    if (ch == 0) _eng.VfoAHz = f; else if (ch == 1) _eng.VfoBHz = f;
-                }
-                break;
-            case "split_enable":
-                if (a.Length >= 2 && TciClient.ParseI(a[0]) == _rx) _eng.Split = TciClient.ParseB(a[1]);
-                break;
-            case "ready":
-                StartIq();
-                _tci.Send($"split_enable:{_rx};");  // query current state
-                break;
-        }
+        _radio.Stop();
     }
 
     // ------------------------------------------------------------------ DSP thread
@@ -416,16 +405,12 @@ public sealed class MainForm : Form
 
     private void UiTick()
     {
-        // start IQ even if the server never sent "ready;" (older TCI versions)
-        if (_tci.IsConnected && !_iqStarted && (DateTime.UtcNow - _connectedAt).TotalSeconds > 3)
-        {
-            _connectedAt = DateTime.UtcNow;
-            StartIq();
-        }
-
-        bool up = _tci.IsConnected;
-        _lblConn.Text = up ? (_iqStarted ? "● TCI IQ" : "● TCI") : "● TCI";
-        _lblConn.ForeColor = up ? (_iqStarted ? Color.LimeGreen : Color.Gold) : Color.IndianRed;
+        var radio = _radio;
+        bool up = radio.IsConnected;
+        bool iqOn = radio.IqRunning;
+        _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split;
+        _lblConn.Text = "● " + radio.Kind + (up && iqOn ? " IQ" : "");
+        _lblConn.ForeColor = up ? (iqOn ? Color.LimeGreen : Color.Gold) : Color.IndianRed;
         _btnConnect.Text = up ? "Disconnetti" : "Connetti";
 
         bool split = _eng.Split;
@@ -446,14 +431,17 @@ public sealed class MainForm : Form
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);
         var snap = _eng.Snapshot();
         _map.Channels = snap;
+        string hint = radio.Kind == "Flex"
+            ? "Avviare SmartSDR e assegnare DAX IQ " + _s.FlexDaxIqChannel + " al panadapter."
+            : "Avviare ExpertSDR3 e abilitare TCI.";
         _map.Message = !up
-            ? $"Non connesso a TCI {_s.Host}:{_s.Port}\n{_tci.LastError}\nAvviare ExpertSDR3 e abilitare TCI."
-            : !_iqStarted ? "Connesso, in attesa del flusso IQ…" : "In ascolto…";
+            ? $"Non connesso a {radio.Kind} {(radio.Endpoint.Length > 0 ? radio.Endpoint : "")}\n{radio.LastError}\n{hint}"
+            : !iqOn ? $"Connesso, in attesa del flusso IQ…\n{radio.LastError}\n{hint}" : "In ascolto…";
 
         string F(double f) => f > 0 ? (f / 1000.0).ToString("F2", CultureInfo.InvariantCulture) : "---";
         string win = hi > lo ? $"{F(lo)}–{F(hi)}" : "---";
         string mode = split ? $"split +{_s.SplitOffsetHz} Hz" : (_s.SpanHz > 0 ? $"±{_s.SpanHz / 2000.0:0.#} kHz" : "banda IQ");
-        _lblInfo.Text = $"A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)}  |  {win} ({mode})  {(_device.Length > 0 ? "| " + _device : "")}";
+        _lblInfo.Text = $"A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)}  |  {win} ({mode})  {(radio.DeviceName.Length > 0 ? "| " + radio.DeviceName : "")}";
 
         while (_alerts.TryDequeue(out var msg))
         {

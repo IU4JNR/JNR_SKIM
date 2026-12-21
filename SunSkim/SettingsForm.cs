@@ -15,6 +15,11 @@ public sealed class SettingsForm : Form
     private readonly Func<MasterDb?> _currentMaster;
 
     // connection
+    private readonly ComboBox _source = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
+    private readonly TextBox _fHost = new() { Width = 140 };
+    private readonly NumericUpDown _fPort = Num(1, 65535);
+    private readonly NumericUpDown _fUdp = Num(0, 65535);
+    private readonly NumericUpDown _fDax = Num(1, 4);
     private readonly TextBox _host = new() { Width = 140 };
     private readonly NumericUpDown _port = Num(1, 65535);
     private readonly NumericUpDown _rx = Num(0, 1);
@@ -143,11 +148,26 @@ public sealed class SettingsForm : Form
         }));
         tabs.TabPages.Add(Page("Connessione", t =>
         {
+            Header(t, "Sorgente del flusso IQ");
+            _source.Items.AddRange(new object[] { "TCI — SunSDR2 / ExpertSDR3", "SmartSDR — FlexRadio (DAX IQ)" });
+            Row(t, "Radio", _source);
             Header(t, "TCI (ExpertSDR3)");
             Row(t, "Host", _host);
             Row(t, "Porta", _port);
             Row(t, "Ricevitore (TRX)", _rx);
             _sr.Items.AddRange(new object[] { "48000", "96000", "192000" });
+            Header(t, "SmartSDR (FlexRadio)");
+            Row(t, "Indirizzo IP (vuoto = ricerca automatica)", _fHost);
+            Row(t, "Porta API TCP", _fPort);
+            Row(t, "Porta UDP locale (0 = automatica)", _fUdp);
+            Row(t, "Canale DAX IQ", _fDax);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(470, 0), ForeColor = Color.DimGray,
+                Text = "In SmartSDR assegnare il canale DAX IQ scelto al panadapter da decodificare (menu DAX del panadapter). " +
+                       "Lo split è rilevato quando la slice TX è diversa dalla slice in ascolto (VFO A = slice RX, VFO B = slice TX)."
+            });
+            Header(t, "Comune");
             Row(t, "Campionamento IQ", _sr);
             Full(t, _swap);
             Full(t, _auto);
@@ -200,6 +220,9 @@ public sealed class SettingsForm : Form
     private void LoadValues()
     {
         var s = Result;
+        _source.SelectedIndex = s.Source == "Flex" ? 1 : 0;
+        _fHost.Text = s.FlexHost; _fPort.Value = Clamp(s.FlexPort, _fPort); _fUdp.Value = Clamp(s.FlexUdpPort, _fUdp);
+        _fDax.Value = Clamp(s.FlexDaxIqChannel, _fDax);
         _host.Text = s.Host; _port.Value = Clamp(s.Port, _port); _rx.Value = Clamp(s.Receiver, _rx);
         _sr.SelectedItem = s.IqSampleRate.ToString(); if (_sr.SelectedIndex < 0) _sr.SelectedIndex = 0;
         _swap.Checked = s.SwapIq; _auto.Checked = s.AutoConnect;
@@ -227,6 +250,9 @@ public sealed class SettingsForm : Form
     private void StoreValues()
     {
         var s = Result;
+        s.Source = _source.SelectedIndex == 1 ? "Flex" : "Tci";
+        s.FlexHost = _fHost.Text.Trim(); s.FlexPort = (int)_fPort.Value; s.FlexUdpPort = (int)_fUdp.Value;
+        s.FlexDaxIqChannel = (int)_fDax.Value;
         s.Host = _host.Text.Trim().Length > 0 ? _host.Text.Trim() : "127.0.0.1";
         s.Port = (int)_port.Value; s.Receiver = (int)_rx.Value;
         s.IqSampleRate = int.Parse((string)_sr.SelectedItem!);

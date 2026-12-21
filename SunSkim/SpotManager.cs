@@ -12,7 +12,7 @@ namespace SunSkim;
 /// </summary>
 public sealed class SpotManager
 {
-    private readonly TciClient _tci;
+    private readonly Func<IRadioSource?> _radio;
     private readonly Func<AppSettings> _settings;
     private readonly TelnetServer? _telnet;
     private readonly Dictionary<string, (double freq, DateTime sent, bool five)> _sent = new();
@@ -24,10 +24,13 @@ public sealed class SpotManager
     private string _mStart = "", _mEnd = "";
     private DateTime _mLast = DateTime.MinValue;
 
-    public SpotManager(TciClient tci, Func<AppSettings> settings, TelnetServer? telnet = null)
+    public SpotManager(Func<IRadioSource?> radio, Func<AppSettings> settings, TelnetServer? telnet = null)
     {
-        _tci = tci; _settings = settings; _telnet = telnet;
+        _radio = radio; _settings = settings; _telnet = telnet;
     }
+
+    private bool Connected => _radio()?.IsConnected == true;
+    private void Del(string label) => _radio()?.DeleteSpot(label);
 
     public bool MarkersShown => _markersShown;
 
@@ -53,9 +56,10 @@ public sealed class SpotManager
             }
         }
 
-        if (s.SendSpots && _tci.IsConnected)
+        var radio = _radio();
+        if (s.SendSpots && radio != null && radio.IsConnected)
         {
-            if (dropAnon) _tci.Send("spot_delete:5NN;");
+            if (dropAnon) radio.DeleteSpot("5NN");
             int argb = fiveNn ? s.Color5nn : mode == SigMode.Cw ? s.ColorCw : s.ColorRtty;
             string m = mode == SigMode.Cw ? "cw" : "rtty";
             string text = fiveNn
@@ -63,8 +67,7 @@ public sealed class SpotManager
                 : mode == SigMode.Cw
                     ? string.Format(CultureInfo.InvariantCulture, "SunSkim {0:0} dB {1:0} wpm", snrDb, wpm)
                     : string.Format(CultureInfo.InvariantCulture, "SunSkim {0:0} dB", snrDb);
-            _tci.Send(string.Format(CultureInfo.InvariantCulture, "spot:{0},{1},{2},{3},{4};",
-                label, m, (long)Math.Round(freqHz), unchecked((uint)argb), text));
+            radio.SendSpot(label, freqHz, m, argb, text);
         }
 
         if (_telnet != null && s.TelnetEnabled && label != "5NN")
@@ -87,7 +90,7 @@ public sealed class SpotManager
             old = _sent.Where(kv => DateTime.UtcNow - kv.Value.sent > life).Select(kv => kv.Key).ToList();
             foreach (var k in old) _sent.Remove(k);
         }
-        foreach (var k in old) _tci.Send($"spot_delete:{k};");
+        foreach (var k in old) Del(k);
     }
 
     /// <summary>Delete every spot created by SunSkim, markers included (other spots are left alone).</summary>
@@ -95,7 +98,7 @@ public sealed class SpotManager
     {
         List<string> all;
         lock (_lock) { all = _sent.Keys.ToList(); _sent.Clear(); }
-        foreach (var k in all) _tci.Send($"spot_delete:{k};");
+        foreach (var k in all) Del(k);
         UpdateMarkers(false, 0, 0);
     }
 
@@ -113,28 +116,23 @@ public sealed class SpotManager
     public void UpdateMarkers(bool splitActive, double lo, double hi)
     {
         var s = _settings();
-        bool want = splitActive && s.ShowSplitMarkers && _tci.IsConnected && hi > lo && lo > 0;
+        bool want = splitActive && s.ShowSplitMarkers && Connected && hi > lo && lo > 0;
         string start = MarkerLabel(s.MarkerStart, "["), end = MarkerLabel(s.MarkerEnd, "]");
         if (!want)
         {
             if (_markersShown)
             {
-                _tci.Send($"spot_delete:{_mStart};");
-                _tci.Send($"spot_delete:{_mEnd};");
+                Del(_mStart); Del(_mEnd);
                 _markersShown = false;
             }
             return;
         }
         if (_markersShown && Math.Abs(lo - _mLo) < 5 && Math.Abs(hi - _mHi) < 5 && start == _mStart && end == _mEnd) return;
         if (_markersShown && (DateTime.UtcNow - _mLast).TotalMilliseconds < 250) return;
-        if (_markersShown)
-        {
-            _tci.Send($"spot_delete:{_mStart};");
-            _tci.Send($"spot_delete:{_mEnd};");
-        }
-        uint color = unchecked((uint)s.ColorMarker);
-        _tci.Send(string.Format(CultureInfo.InvariantCulture, "spot:{0},cw,{1},{2},Inizio finestra SunSkim;", start, (long)Math.Round(lo), color));
-        _tci.Send(string.Format(CultureInfo.InvariantCulture, "spot:{0},cw,{1},{2},Fine finestra SunSkim;", end, (long)Math.Round(hi), color));
+        if (_markersShown) { Del(_mStart); Del(_mEnd); }
+        var r = _radio()!;
+        r.SendSpot(start, lo, "cw", s.ColorMarker, "Inizio finestra SunSkim");
+        r.SendSpot(end, hi, "cw", s.ColorMarker, "Fine finestra SunSkim");
         _markersShown = true;
         _mLo = lo; _mHi = hi; _mStart = start; _mEnd = end; _mLast = DateTime.UtcNow;
     }

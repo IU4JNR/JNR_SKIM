@@ -1,0 +1,460 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace SunSkim;
+
+/// <summary>
+/// FlexRadio SmartSDR client: TCP API (port 4992) for status/commands and a DAX IQ stream
+/// received as VITA-49 packets over UDP. The DAX IQ channel must be assigned to a panadapter in SmartSDR.
+/// </summary>
+public sealed class FlexRadio : IRadioSource
+{
+    private readonly Func<AppSettings> _s;
+    private CancellationTokenSource? _cts;
+    private Task? _task;
+    private TcpClient? _tcp;
+    private UdpClient? _udp;
+    private readonly object _sendLock = new();
+    private int _seq;
+    private readonly Dictionary<int, Action<int, string>> _pending = new();
+    private readonly object _stateLock = new();
+
+    private string _handle = "";
+    private string _version = "";
+    private string _guiClientId = "";
+    private uint _streamId;
+    private volatile bool _iq;
+    private DateTime _lastIq = DateTime.MinValue;
+    private IPAddress? _radioIp;
+
+    private sealed class Pan { public double CenterMHz; public int DaxIq; }
+    private sealed class Slice { public int Id; public double FreqMHz; public bool Tx, Active, InUse = true; public string Pan = ""; }
+    private readonly Dictionary<string, Pan> _pans = new();
+    private readonly Dictionary<int, Slice> _slices = new();
+    private readonly Dictionary<string, int> _spotIdx = new();
+
+    // IQ batching
+    private readonly float[] _batch = new float[2 * 2048];
+    private int _batchN, _batchRate;
+
+    public FlexRadio(Func<AppSettings> settings) { _s = settings; }
+
+    public string Kind => "Flex";
+    public bool IsConnected { get; private set; }
+    public bool IqRunning => _iq && (DateTime.UtcNow - _lastIq).TotalSeconds < 2;
+    public string LastError { get; private set; } = "";
+    public string DeviceName { get; private set; } = "";
+    public string Endpoint { get; private set; } = "";
+    public double DdsHz { get; private set; }
+    public double VfoAHz { get; private set; }
+    public double VfoBHz { get; private set; }
+    public bool Split { get; private set; }
+
+    public event Action<bool>? ConnectionChanged;
+    public event Action<float[], int, int>? IqReceived;
+
+    public void Start()
+    {
+        Stop();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        _task = Task.Run(() => RunAsync(ct));
+    }
+
+    public void Stop()
+    {
+        if (_cts == null) return;
+        if (IsConnected)
+        {
+            foreach (var idx in _spotIdx.Values.ToList()) Command($"spot remove {idx}");
+            if (_streamId != 0) Command($"stream remove 0x{_streamId:X8}");
+            Thread.Sleep(200);
+        }
+        try { _cts.Cancel(); } catch { }
+        try { _tcp?.Close(); } catch { }
+        try { _udp?.Close(); } catch { }
+        try { _task?.Wait(1500); } catch { }
+        _cts.Dispose(); _cts = null; _task = null;
+    }
+
+    public void Flush() => Thread.Sleep(150);
+
+    // ------------------------------------------------------------------ connection
+
+    private async Task RunAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            var s = _s();
+            try
+            {
+                string host = s.FlexHost.Trim();
+                if (host.Length == 0 || host.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    LastError = "Ricerca radio FlexRadio in rete…";
+                    host = await DiscoverAsync(s.FlexDiscoveryPort, TimeSpan.FromSeconds(4), ct).ConfigureAwait(false) ?? "";
+                    if (host.Length == 0) { LastError = "Nessuna radio FlexRadio trovata (indicare l'indirizzo IP)"; throw new IOException(LastError); }
+                }
+                Endpoint = $"{host}:{s.FlexPort}";
+                ResetState();
+                _tcp = new TcpClient { NoDelay = true };
+                await _tcp.ConnectAsync(host, s.FlexPort, ct).ConfigureAwait(false);
+                _radioIp = ((IPEndPoint)_tcp.Client.RemoteEndPoint!).Address;
+                _udp = new UdpClient(new IPEndPoint(IPAddress.Any, s.FlexUdpPort));
+                _ = UdpLoop(_udp, ct);
+                IsConnected = true;
+                LastError = "";
+                ConnectionChanged?.Invoke(true);
+
+                using var reader = new StreamReader(_tcp.GetStream(), Encoding.ASCII);
+                var setup = Task.Run(() => SetupAsync(ct), ct);
+                while (!ct.IsCancellationRequested)
+                {
+                    string? line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
+                    if (line == null) break;
+                    HandleLine(line);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { if (LastError.Length == 0 || !LastError.StartsWith("Nessuna")) LastError = ex.Message; }
+            finally
+            {
+                bool was = IsConnected;
+                IsConnected = false; _iq = false;
+                try { _tcp?.Close(); } catch { }
+                try { _udp?.Close(); } catch { }
+                if (was) ConnectionChanged?.Invoke(false);
+            }
+            try { await Task.Delay(3000, ct).ConfigureAwait(false); } catch { }
+        }
+    }
+
+    private void ResetState()
+    {
+        lock (_stateLock)
+        {
+            _handle = ""; _version = ""; _guiClientId = ""; _streamId = 0;
+            _pans.Clear(); _slices.Clear(); _spotIdx.Clear(); _pending.Clear();
+            DdsHz = 0; VfoAHz = 0; VfoBHz = 0; Split = false;
+        }
+    }
+
+    private async Task SetupAsync(CancellationToken ct)
+    {
+        var s = _s();
+        for (int i = 0; i < 50 && _handle.Length == 0 && !ct.IsCancellationRequested; i++) await Task.Delay(100, ct);
+        Command("client program SunSkim");
+        Command("sub client all");
+        Command("sub slice all");
+        Command("sub pan all");
+        Command("sub tx all");
+        Command("sub daxiq all");
+        int localPort = ((IPEndPoint)_udp!.Client.LocalEndPoint!).Port;
+        Command($"client udpport {localPort}");                 // SmartSDR v1/v2
+        for (int i = 0; i < 3; i++)                              // SmartSDR v3+: register over UDP
+        {
+            SendUdpRegister();
+            await Task.Delay(300, ct);
+        }
+        // bind to the SmartSDR GUI client (multiFLEX) so we see its slices/panadapters
+        for (int i = 0; i < 20 && _guiClientId.Length == 0 && !ct.IsCancellationRequested; i++) await Task.Delay(100, ct);
+        if (_guiClientId.Length > 0) Command($"client bind client_id={_guiClientId}");
+        await Task.Delay(300, ct);
+
+        int ch = Math.Clamp(s.FlexDaxIqChannel, 1, 4);
+        Command($"stream create type=dax_iq daxiq_channel={ch}", (code, msg) =>
+        {
+            if (code == 0 && TryHex(msg, out uint id)) StreamCreated(id);
+            else Command($"stream create daxiq={ch}", (c2, m2) =>         // older firmware
+            {
+                if (c2 == 0 && TryHex(m2, out uint id2)) StreamCreated(id2);
+                else LastError = $"Impossibile creare lo stream DAX IQ {ch} (errore 0x{c2:X8}). Assegnare DAX IQ {ch} a un panadapter in SmartSDR.";
+            });
+        });
+    }
+
+    private void StreamCreated(uint id)
+    {
+        _streamId = id;
+        var rate = _s().IqSampleRate;
+        Command($"stream set 0x{id:X8} daxiq_rate={rate}");
+        Command($"dax iq set {Math.Clamp(_s().FlexDaxIqChannel, 1, 4)} rate={rate}");   // older syntax, harmless if refused
+    }
+
+    private void SendUdpRegister()
+    {
+        if (_udp == null || _radioIp == null || _handle.Length == 0) return;
+        var b = Encoding.ASCII.GetBytes($"client udp_register handle=0x{_handle}");
+        foreach (int port in new[] { 4991, 4993 })
+            try { _udp.Send(b, b.Length, new IPEndPoint(_radioIp, port)); } catch { }
+    }
+
+    private static bool TryHex(string s, out uint v)
+    {
+        s = s.Trim();
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) s = s[2..];
+        return uint.TryParse(s, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out v);
+    }
+
+    private void Command(string cmd, Action<int, string>? reply = null)
+    {
+        var tcp = _tcp;
+        if (tcp == null || !tcp.Connected) return;
+        lock (_sendLock)
+        {
+            int seq = ++_seq;
+            if (reply != null) lock (_pending) _pending[seq] = reply;
+            var b = Encoding.ASCII.GetBytes($"C{seq}|{cmd}\n");
+            try { tcp.GetStream().Write(b, 0, b.Length); } catch (Exception ex) { LastError = ex.Message; }
+        }
+    }
+
+    // ------------------------------------------------------------------ TCP messages
+
+    private void HandleLine(string line)
+    {
+        if (line.Length < 2) return;
+        switch (line[0])
+        {
+            case 'V': _version = line[1..]; break;
+            case 'H': _handle = line[1..].Trim(); break;
+            case 'R':
+            {
+                var p = line[1..].Split('|');
+                if (p.Length >= 2 && int.TryParse(p[0], out int seq))
+                {
+                    TryHex(p[1], out uint code);
+                    Action<int, string>? cb;
+                    lock (_pending) { _pending.TryGetValue(seq, out cb); _pending.Remove(seq); }
+                    cb?.Invoke((int)code, p.Length >= 3 ? p[2] : "");
+                }
+                break;
+            }
+            case 'S':
+            {
+                int bar = line.IndexOf('|');
+                if (bar > 0) HandleStatus(line[(bar + 1)..]);
+                break;
+            }
+        }
+    }
+
+    private static Dictionary<string, string> KeyValues(IEnumerable<string> tokens)
+    {
+        var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in tokens)
+        {
+            int eq = t.IndexOf('=');
+            if (eq > 0) d[t[..eq]] = t[(eq + 1)..];
+            else d[t] = "";
+        }
+        return d;
+    }
+
+    private static double D(string s) => double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    private void HandleStatus(string status)
+    {
+        var tok = status.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (tok.Length < 2) return;
+        lock (_stateLock)
+        {
+            switch (tok[0])
+            {
+                case "slice":
+                {
+                    if (!int.TryParse(tok[1], out int id)) return;
+                    var kv = KeyValues(tok.Skip(2));
+                    if (!_slices.TryGetValue(id, out var sl)) _slices[id] = sl = new Slice { Id = id };
+                    if (kv.TryGetValue("in_use", out var iu)) sl.InUse = iu == "1";
+                    if (kv.TryGetValue("RF_frequency", out var f)) sl.FreqMHz = D(f);
+                    if (kv.TryGetValue("tx", out var tx)) sl.Tx = tx == "1";
+                    if (kv.TryGetValue("active", out var ac)) sl.Active = ac == "1";
+                    if (kv.TryGetValue("pan", out var pan)) sl.Pan = pan;
+                    if (!sl.InUse) _slices.Remove(id);
+                    break;
+                }
+                case "display" when tok.Length >= 3 && tok[1] == "pan":
+                {
+                    string id = tok[2];
+                    var kv = KeyValues(tok.Skip(3));
+                    if (kv.ContainsKey("removed")) { _pans.Remove(id); break; }
+                    if (!_pans.TryGetValue(id, out var p)) _pans[id] = p = new Pan();
+                    if (kv.TryGetValue("center", out var c)) p.CenterMHz = D(c);
+                    if (kv.TryGetValue("daxiq_channel", out var dx) || kv.TryGetValue("daxiq", out dx)) p.DaxIq = (int)D(dx);
+                    break;
+                }
+                case "client" when tok.Length >= 3 && tok[2] == "connected":
+                {
+                    var kv = KeyValues(tok.Skip(3));
+                    if (kv.TryGetValue("client_id", out var cid) && cid.Length > 0 &&
+                        kv.TryGetValue("program", out var prog) && !prog.StartsWith("SunSkim", StringComparison.OrdinalIgnoreCase) &&
+                        _guiClientId.Length == 0)
+                        _guiClientId = cid;
+                    break;
+                }
+                case "radio":
+                {
+                    var kv = KeyValues(tok.Skip(1));
+                    if (kv.TryGetValue("nickname", out var nn)) DeviceName = nn.Replace('\u007f', ' ');
+                    break;
+                }
+            }
+            UpdateDerived();
+        }
+    }
+
+    private void UpdateDerived()
+    {
+        int ch = Math.Clamp(_s().FlexDaxIqChannel, 1, 4);
+        var panKv = _pans.FirstOrDefault(p => p.Value.DaxIq == ch);
+        if (panKv.Value == null && _pans.Count == 1) panKv = _pans.First();
+        string panId = panKv.Key ?? "";
+        if (panKv.Value != null) DdsHz = panKv.Value.CenterMHz * 1e6;
+
+        var onPan = _slices.Values.Where(sl => panId.Length == 0 || sl.Pan.Length == 0 || sl.Pan == panId).OrderBy(sl => sl.Id).ToList();
+        if (onPan.Count == 0) onPan = _slices.Values.OrderBy(sl => sl.Id).ToList();
+        var tx = _slices.Values.FirstOrDefault(sl => sl.Tx);
+        var active = onPan.FirstOrDefault(sl => sl.Active) ?? onPan.FirstOrDefault();
+        if (active == null) return;
+        // RX = the active slice; if the user is touching the TX slice during split, keep the previous RX slice
+        var rx = active;
+        if (active.Tx && _slices.TryGetValue(_rxSlice, out var prev) && prev.Id != active.Id && !prev.Tx && onPan.Contains(prev))
+            rx = prev;
+        VfoAHz = rx.FreqMHz * 1e6;
+        Split = tx != null && tx.Id != rx.Id;
+        VfoBHz = Split ? tx!.FreqMHz * 1e6 : VfoAHz;
+        _rxSlice = rx.Id; _txSlice = tx?.Id ?? rx.Id;
+    }
+    private int _rxSlice = -1, _txSlice = -1;
+
+    // ------------------------------------------------------------------ UDP / VITA-49
+
+    private async Task UdpLoop(UdpClient udp, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            UdpReceiveResult r;
+            try { r = await udp.ReceiveAsync(ct).ConfigureAwait(false); }
+            catch { return; }
+            try { HandleVita(r.Buffer); } catch { }
+        }
+    }
+
+    /// <summary>Parses a VITA-49 IF data packet carrying DAX IQ (class 0x02E3..0x02E6, big-endian float32 I/Q).</summary>
+    internal void HandleVita(byte[] b)
+    {
+        if (b.Length < 28) return;
+        uint w0 = BE32(b, 0);
+        int type = (int)(w0 >> 28);
+        if (type != 1 && type != 3) return;                     // IF / extension data with stream id
+        bool hasClass = (w0 & 0x08000000) != 0;
+        bool trailer = (w0 & 0x04000000) != 0;
+        int tsi = (int)((w0 >> 22) & 3), tsf = (int)((w0 >> 20) & 3);
+        int words = (int)(w0 & 0xFFFF);
+        int off = 4;
+        uint stream = BE32(b, off); off += 4;
+        int classCode = 0;
+        if (hasClass) { classCode = (int)(BE32(b, off + 4) & 0xFFFF); off += 8; }
+        if (tsi != 0) off += 4;
+        if (tsf != 0) off += 8;
+        int end = Math.Min(b.Length, words * 4) - (trailer ? 4 : 0);
+        int rate = classCode switch { 0x02E3 => 24000, 0x02E4 => 48000, 0x02E5 => 96000, 0x02E6 => 192000, _ => 0 };
+        if (rate == 0) return;
+        if (_streamId != 0 && stream != _streamId) return;
+        int nFloats = (end - off) / 4;
+        bool swap = _s().SwapIq;
+        for (int i = 0; i + 1 < nFloats; i += 2)
+        {
+            float a = BEf(b, off + 4 * i), q = BEf(b, off + 4 * i + 4);
+            if (_batchRate != rate) { _batchN = 0; _batchRate = rate; }
+            _batch[2 * _batchN] = swap ? q : a;
+            _batch[2 * _batchN + 1] = swap ? a : q;
+            if (++_batchN == _batch.Length / 2)
+            {
+                var copy = new float[_batch.Length];
+                Array.Copy(_batch, copy, copy.Length);
+                _batchN = 0;
+                _iq = true; _lastIq = DateTime.UtcNow;
+                IqReceived?.Invoke(copy, copy.Length / 2, rate);
+            }
+        }
+    }
+
+    private static uint BE32(byte[] b, int o) => (uint)(b[o] << 24 | b[o + 1] << 16 | b[o + 2] << 8 | b[o + 3]);
+    private static float BEf(byte[] b, int o) => BitConverter.Int32BitsToSingle((int)BE32(b, o));
+
+    /// <summary>Listens for SmartSDR discovery broadcasts and returns the first radio's IP.</summary>
+    public static async Task<string?> DiscoverAsync(int port, TimeSpan timeout, CancellationToken ct)
+    {
+        try
+        {
+            using var u = new UdpClient();
+            u.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+            u.Client.Bind(new IPEndPoint(IPAddress.Any, port));
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(timeout);
+            while (!cts.IsCancellationRequested)
+            {
+                var r = await u.ReceiveAsync(cts.Token).ConfigureAwait(false);
+                string text = Encoding.ASCII.GetString(r.Buffer).Replace('\0', ' ');
+                int i = text.IndexOf(" ip=", StringComparison.Ordinal);
+                if (i < 0) i = text.IndexOf("ip=", StringComparison.Ordinal) - 1;
+                if (i >= -1)
+                {
+                    string rest = text[(i + 4)..];
+                    string ip = new string(rest.TakeWhile(c => char.IsDigit(c) || c == '.').ToArray());
+                    if (IPAddress.TryParse(ip, out _)) return ip;
+                }
+                return r.RemoteEndPoint.Address.ToString();
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ spots / tuning
+
+    private static string Enc(string s) => s.Replace(' ', '\u007f');
+
+    public void SendSpot(string label, double freqHz, string mode, int argb, string text)
+    {
+        DeleteSpot(label);
+        int life = Math.Max(1, _s().SpotLifetimeMin) * 60;
+        string cmd = string.Format(CultureInfo.InvariantCulture,
+            "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=SunSkim lifetime_seconds={4} comment={5}",
+            freqHz / 1e6, Enc(label), mode.ToUpperInvariant(), unchecked((uint)argb), life, Enc(text));
+        Command(cmd, (code, msg) =>
+        {
+            if (code == 0 && int.TryParse(msg.Trim(), out int idx)) lock (_spotIdx) _spotIdx[label] = idx;
+        });
+    }
+
+    public void DeleteSpot(string label)
+    {
+        int idx;
+        lock (_spotIdx)
+        {
+            if (!_spotIdx.TryGetValue(label, out idx)) return;
+            _spotIdx.Remove(label);
+        }
+        Command($"spot remove {idx}");
+    }
+
+    public void Tune(int vfo, double freqHz)
+    {
+        int slice = vfo == 1 ? _txSlice : _rxSlice;
+        if (slice < 0) return;
+        Command(string.Format(CultureInfo.InvariantCulture, "slice tune {0} {1:F6}", slice, freqHz / 1e6));
+    }
+
+    public void Dispose() => Stop();
+}

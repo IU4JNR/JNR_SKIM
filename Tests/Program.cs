@@ -316,8 +316,8 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         await System.Threading.Tasks.Task.Delay(1500);
     });
 
-    var settings = new SunSkim.AppSettings { Mode = "Both", SplitBwHz = 3000 };
-    var tci = new SunSkim.TciClient();
+    var settings = new SunSkim.AppSettings { Mode = "Both", SplitBwHz = 3000, Host = "127.0.0.1", Port = port };
+    var radio = new SunSkim.TciRadio(() => settings);
     var eng = new SkimmerEngine { Mode = DecodeMode.Both, SplitBwHz = 3000 };
     var telnet = new SunSkim.TelnetServer();
     telnet.Start(7399, false);
@@ -334,29 +334,24 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         st.ReadTimeout = 30000;
         try { string? l; while ((l = rd.ReadLine()) != null) telnetLines.Enqueue(l); } catch { }
     });
-    var spots = new SunSkim.SpotManager(tci, () => settings, telnet);
-    var tick = new System.Threading.Timer(_ => { var (lo, hi) = eng.GetDecodeRange(); spots.UpdateMarkers(eng.Split && eng.DdsHz > 0, lo, hi); }, null, 100, 100);
-    tci.CommandReceived += (name, a) =>
-    {
-        switch (name)
-        {
-            case "dds": eng.DdsHz = SunSkim.TciClient.ParseD(a[1]); break;
-            case "vfo": if (a[1] == "0") eng.VfoAHz = SunSkim.TciClient.ParseD(a[2]); else eng.VfoBHz = SunSkim.TciClient.ParseD(a[2]); break;
-            case "split_enable": eng.Split = SunSkim.TciClient.ParseB(a[1]); break;
-            case "ready": tci.Send("iq_samplerate:48000"); tci.Send("iq_start:0"); break;
-        }
-    };
+    var spots = new SunSkim.SpotManager(() => radio, () => settings, telnet);
+    var tick = new System.Threading.Timer(_ => { eng.Split = radio.Split; var (lo, hi) = eng.GetDecodeRange(); spots.UpdateMarkers(radio.Split && eng.DdsHz > 0, lo, hi); }, null, 100, 100);
     long blocks = 0;
-    tci.IqReceived += (d, n, fs, rx) => { System.Threading.Interlocked.Increment(ref blocks); eng.ProcessIq(d, n, fs); };
+    radio.IqReceived += (d, n, fs) =>
+    {
+        System.Threading.Interlocked.Increment(ref blocks);
+        eng.DdsHz = radio.DdsHz; eng.VfoAHz = radio.VfoAHz; eng.VfoBHz = radio.VfoBHz; eng.Split = radio.Split;
+        eng.ProcessIq(d, n, fs);
+    };
     eng.CallsignFound += c => spots.Spot(c.Callsign!, c.FreqHz, c.Mode, false, c.SnrDb, c.Wpm, true);
     eng.FiveNnFound += c => spots.Spot(c.Callsign ?? "5NN", c.FreqHz, c.Mode, true, c.SnrDb, c.Wpm);
-    tci.Start("127.0.0.1", port);
+    radio.Start();
     server.Wait(120000);
     System.Threading.Thread.Sleep(500);
     tick.Dispose();
     spots.DeleteAll();
-    tci.Flush();
-    tci.Stop();
+    radio.Flush();
+    radio.Dispose();
     listener.Stop();
     var spotCmds = received.Where(c => c.StartsWith("spot:")).ToList();
     foreach (var c in spotCmds.Take(12)) Console.WriteLine("    -> " + c);
@@ -374,6 +369,110 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     foreach (var l in telnetLines.Where(l => l.StartsWith("DX de")).Take(6)) Console.WriteLine("    telnet: " + l);
     Check(telnetLines.Any(l => l.StartsWith("DX de SUNSKIM-#:") && l.Contains("IK2ABC") && l.Contains("14026.4")), "telnet DX-cluster spot for IK2ABC");
     Check(telnetLines.Any(l => l.Contains("DL1ABC") && l.Contains("RTTY")), "telnet RTTY spot");
+}
+
+// ---- Test 5: FlexRadio SmartSDR (mock radio: TCP API + VITA-49 DAX IQ over UDP) ----
+{
+    Console.WriteLine("=== SmartSDR integration (mock FlexRadio) ===");
+    int fport = 40994;
+    var cmds = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, fport);
+    tl.Start();
+    int udpPort = 0;
+    var flexSrv = System.Threading.Tasks.Task.Run(async () =>
+    {
+        using var c = await tl.AcceptTcpClientAsync();
+        var ns = c.GetStream();
+        var w = new System.IO.StreamWriter(ns, System.Text.Encoding.ASCII) { AutoFlush = true, NewLine = "\n" };
+        var rd = new System.IO.StreamReader(ns, System.Text.Encoding.ASCII);
+        w.WriteLine("V1.4.0.0"); w.WriteLine("H1A2B3C4D");
+        w.WriteLine("S0|radio nickname=FLEX-6600 callsign=IU4JNR");
+        w.WriteLine("S0|client 0x11111111 connected local_ptt=1 client_id=ABCD-1234 program=SmartSDR-Win station=PC");
+        w.WriteLine("S0|display pan 0x40000000 center=14.020000 bandwidth=0.048000 daxiq_channel=1");
+        w.WriteLine("S0|slice 0 in_use=1 RF_frequency=14.025000 mode=CW tx=0 active=1 pan=0x40000000");
+        w.WriteLine("S0|slice 1 in_use=1 RF_frequency=14.026000 mode=CW tx=1 active=0 pan=0x40000000");
+        int spotN = 0;
+        bool streaming = false;
+        var reader = System.Threading.Tasks.Task.Run(() =>
+        {
+            string? l;
+            try
+            {
+                while ((l = rd.ReadLine()) != null)
+                {
+                    int bar = l.IndexOf('|');
+                    string seq = l[1..bar], cmd = l[(bar + 1)..];
+                    cmds.Enqueue(cmd);
+                    string resp = "";
+                    if (cmd.StartsWith("client udpport ")) udpPort = int.Parse(cmd[15..]);
+                    if (cmd.StartsWith("stream create type=dax_iq")) { resp = "20000000"; streaming = true; }
+                    if (cmd.StartsWith("spot add")) resp = (spotN++).ToString();
+                    lock (w) w.WriteLine($"R{seq}|0|{resp}");
+                }
+            }
+            catch { }
+        });
+        var sw = Stopwatch.StartNew();
+        while ((!streaming || udpPort == 0) && sw.ElapsedMilliseconds < 8000) await System.Threading.Tasks.Task.Delay(20);
+        if (!streaming || udpPort == 0) return;
+        using var udp = new System.Net.Sockets.UdpClient();
+        var dst = new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, udpPort);
+        int per = 256, count = 0;
+        var pkt = new byte[28 + per * 8];
+        void Put(int o, uint v) { pkt[o] = (byte)(v >> 24); pkt[o + 1] = (byte)(v >> 16); pkt[o + 2] = (byte)(v >> 8); pkt[o + 3] = (byte)v; }
+        int total = Math.Min(N, 30 * Fs);
+        for (int s0 = 0; s0 + per <= total; s0 += per)
+        {
+            uint w0 = (1u << 28) | (1u << 27) | (1u << 22) | (1u << 20) | ((uint)(count++ & 15) << 16) | (uint)(pkt.Length / 4);
+            Put(0, w0); Put(4, 0x20000000); Put(8, 0x00001C2D); Put(12, 0x534C02E4); Put(16, 0); Put(20, 0); Put(24, 0);
+            for (int i = 0; i < 2 * per; i++) Put(28 + 4 * i, (uint)BitConverter.SingleToInt32Bits(iq[2 * s0 + i]));
+            udp.Send(pkt, pkt.Length, dst);
+            if (count % 3 == 0) await System.Threading.Tasks.Task.Delay(1);
+        }
+        await System.Threading.Tasks.Task.Delay(1000);
+        lock (w) w.WriteLine("S0|slice 1 tx=0");                      // split off
+        lock (w) w.WriteLine("S0|slice 0 tx=1");
+        await System.Threading.Tasks.Task.Delay(1500);
+    });
+
+    var fs = new SunSkim.AppSettings { Source = "Flex", FlexHost = "127.0.0.1", FlexPort = fport, Mode = "Cw", SplitBwHz = 3000 };
+    var flex = new SunSkim.FlexRadio(() => fs);
+    var feng = new SkimmerEngine { Mode = DecodeMode.Cw, SplitBwHz = 3000 };
+    var fspots = new SunSkim.SpotManager(() => flex, () => fs);
+    bool sawSplit = false;
+    long fblocks = 0;
+    flex.IqReceived += (d, n, rate) =>
+    {
+        fblocks++;
+        feng.DdsHz = flex.DdsHz; feng.VfoAHz = flex.VfoAHz; feng.VfoBHz = flex.VfoBHz; feng.Split = flex.Split;
+        sawSplit |= flex.Split;
+        feng.ProcessIq(d, n, rate);
+    };
+    feng.CallsignFound += c => fspots.Spot(c.Callsign!, c.FreqHz, c.Mode, false, c.SnrDb, c.Wpm);
+    feng.FiveNnFound += c => fspots.Spot(c.Callsign ?? "5NN", c.FreqHz, c.Mode, true, c.SnrDb, c.Wpm);
+    var ftick = new System.Threading.Timer(_ => { feng.Split = flex.Split; var (lo, hi) = feng.GetDecodeRange(); fspots.UpdateMarkers(flex.Split && feng.DdsHz > 0, lo, hi); }, null, 100, 100);
+    flex.Start();
+    var tuner = System.Threading.Tasks.Task.Run(() =>
+    {
+        var sw2 = Stopwatch.StartNew();
+        while (!(sawSplit && !flex.Split) && sw2.ElapsedMilliseconds < 110000) System.Threading.Thread.Sleep(50);
+        flex.Tune(0, 14_026_350);
+    });
+    flexSrv.Wait(120000);
+    ftick.Dispose();
+    System.Threading.Thread.Sleep(300);
+    fspots.DeleteAll();
+    System.Threading.Thread.Sleep(300);
+    flex.Dispose();
+    tl.Stop();
+    foreach (var c in cmds.Where(c => c.StartsWith("spot add") || c.StartsWith("stream") || c.StartsWith("client")).Take(12)) Console.WriteLine("    -> " + c.Replace('\u007f', '_'));
+    Check(sawSplit && flex.DdsHz == 14_020_000, "SmartSDR: pan centre and split (TX slice != RX slice) read from status");
+    Check(cmds.Any(c => c.StartsWith("stream create type=dax_iq daxiq_channel=1")) && cmds.Any(c => c == "client bind client_id=ABCD-1234"), "SmartSDR: bound to GUI client, DAX IQ stream created");
+    Check(fblocks > 300, $"SmartSDR: VITA-49 DAX IQ parsed ({fblocks} blocks)");
+    Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.026350 callsign=IK2ABC mode=CW")), "SmartSDR: spot IK2ABC sent to panadapter");
+    Check(cmds.Any(c => c.StartsWith("spot add rx_freq=14.025500 callsign=[")) && cmds.Any(c => c.StartsWith("spot add rx_freq=14.028500 callsign=]")), "SmartSDR: split window markers sent");
+    Check(cmds.Count(c => c.StartsWith("spot remove")) >= 2, "SmartSDR: markers removed when split off");
+    Check(cmds.Any(c => c == "slice tune 0 14.026350"), "SmartSDR: click tunes RX slice");
 }
 
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
