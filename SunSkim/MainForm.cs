@@ -54,7 +54,8 @@ public sealed class MainForm : Form
         _s = AppSettings.Load();
         _spots = new SpotManager(_tci, () => _s, _telnet);
         _master = MasterDb.LoadFile(_s.MasterFile);
-        Text = "SunSkim - CW/RTTY Skimmer TCI";
+        var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
+        Text = $"SunSkim v{ver.Major}.{ver.Minor}.{ver.Build}  by IU4JNR  -  CW/RTTY Skimmer TCI";
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
