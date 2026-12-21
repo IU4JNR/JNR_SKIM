@@ -105,7 +105,7 @@ public sealed class TelnetServer : IDisposable
         {
             var stream = c.Tcp.GetStream();
             var writer = WriteLoop(c, stream, linked.Token);
-            await c.Out.Writer.WriteAsync("SunSkim CW/RTTY Skimmer - spot server\r\n\r\nlogin: ", ct).ConfigureAwait(false);
+            await c.Out.Writer.WriteAsync("JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ", ct).ConfigureAwait(false);
 
             // log in after the first line, or automatically after 5 s
             var readTask = ReadLine(stream, linked.Token);
@@ -114,7 +114,7 @@ public sealed class TelnetServer : IDisposable
             if (call == null) return;
             c.Call = call.Trim().ToUpperInvariant();
             string who = c.Call.Length > 0 ? c.Call : "OM";
-            await c.Out.Writer.WriteAsync($"\r\nHello {who}, welcome to SunSkim skimmer.\r\n{who} de SUNSKIM >\r\n", ct).ConfigureAwait(false);
+            await c.Out.Writer.WriteAsync($"\r\nHello {who}, welcome to JNR_SKM skimmer.\r\n{who} de JNR_SKM >\r\n", ct).ConfigureAwait(false);
             c.LoggedIn = true;
 
             if (first != readTask) readTask = ReadLine(stream, linked.Token);
@@ -124,7 +124,7 @@ public sealed class TelnetServer : IDisposable
                 if (line == null) break;
                 string cmd = line.Trim().ToLowerInvariant();
                 if (cmd is "bye" or "quit" or "exit" or "q") break;
-                if (cmd.Length > 0) await c.Out.Writer.WriteAsync($"{who} de SUNSKIM >\r\n", ct).ConfigureAwait(false);
+                if (cmd.Length > 0) await c.Out.Writer.WriteAsync($"{who} de JNR_SKM >\r\n", ct).ConfigureAwait(false);
                 readTask = ReadLine(stream, linked.Token);
             }
             linked.Cancel();

@@ -26,7 +26,7 @@ public sealed class MasterDb
     }
 
     public static string DefaultPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SunSkim", "MASTER.DTA");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM", "MASTER.DTA");
 
     public bool Contains(string call)
     {

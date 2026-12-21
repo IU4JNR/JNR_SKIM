@@ -1,26 +1,32 @@
-; Inno Setup script for SunSkim
+; Inno Setup script for JNR_SKM (formerly SunSkim)
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
+#ifndef MyShortVer
+  #define MyShortVer MyAppVersion
+#endif
 
 [Setup]
+; same AppId as SunSkim: installing JNR_SKM upgrades/replaces an existing SunSkim installation
 AppId={{8F3C2A51-5B7D-4E2A-9C1D-5A1E7B2C9D11}
-AppName=SunSkim
+AppName=JNR_SKM
 AppVersion={#MyAppVersion}
-AppVerName=SunSkim v{#MyAppVersion}
+AppVerName=JNR_SKM V{#MyShortVer}
 AppPublisher=IU4JNR
 AppPublisherURL=https://github.com/IU4JNR/SUNSKIM
 AppSupportURL=https://github.com/IU4JNR/SUNSKIM/issues
 AppUpdatesURL=https://github.com/IU4JNR/SUNSKIM/releases
 VersionInfoVersion={#MyAppVersion}
-DefaultDirName={autopf}\SunSkim
-DefaultGroupName=SunSkim
+DefaultDirName={autopf}\JNR_SKM
+UsePreviousAppDir=no
+DefaultGroupName=JNR_SKM
+UsePreviousGroup=no
 DisableProgramGroupPage=yes
 OutputDir=..\out
-OutputBaseFilename=SunSkim_v{#MyAppVersion}_Setup
+OutputBaseFilename=JNR_SKM_V{#MyShortVer}_Setup
 SetupIconFile=..\SunSkim\sunskim.ico
-UninstallDisplayIcon={app}\SunSkim.exe
-UninstallDisplayName=SunSkim v{#MyAppVersion}
+UninstallDisplayIcon={app}\JNR_SKM.exe
+UninstallDisplayName=JNR_SKM V{#MyShortVer}
 Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible
@@ -38,24 +44,32 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\out\SunSkim.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\out\JNR_SKM.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\SunSkim v{#MyAppVersion}"; Filename: "{app}\SunSkim.exe"
+Name: "{group}\JNR_SKM V{#MyShortVer}"; Filename: "{app}\JNR_SKM.exe"
 Name: "{group}\Leggimi"; Filename: "{app}\README.md"
-Name: "{group}\{cm:UninstallProgram,SunSkim}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\SunSkim v{#MyAppVersion}"; Filename: "{app}\SunSkim.exe"; Tasks: desktopicon
+Name: "{group}\{cm:UninstallProgram,JNR_SKM}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\JNR_SKM V{#MyShortVer}"; Filename: "{app}\JNR_SKM.exe"; Tasks: desktopicon
 
 [InstallDelete]
-; old versioned desktop shortcuts
+; old versioned shortcuts of JNR_SKM
+Type: files; Name: "{autodesktop}\JNR_SKM V*.lnk"
+Type: files; Name: "{group}\JNR_SKM V*.lnk"
+; leftovers of the old SunSkim name
 Type: files; Name: "{autodesktop}\SunSkim v*.lnk"
+Type: filesandordirs; Name: "{autoprograms}\SunSkim"
+Type: files; Name: "{autopf}\SunSkim\SunSkim.exe"
+Type: files; Name: "{autopf}\SunSkim\README.md"
+Type: dirifempty; Name: "{autopf}\SunSkim"
 
 [Run]
 ; allow inbound UDP (FlexRadio DAX IQ) and the telnet spot server through Windows Firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SunSkim"""; Flags: runhidden; Check: IsAdminInstallMode
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""SunSkim"" dir=in action=allow program=""{app}\SunSkim.exe"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode
-Filename: "{app}\SunSkim.exe"; Description: "{cm:LaunchProgram,SunSkim}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""JNR_SKM"""; Flags: runhidden; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""JNR_SKM"" dir=in action=allow program=""{app}\JNR_SKM.exe"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode
+Filename: "{app}\JNR_SKM.exe"; Description: "{cm:LaunchProgram,JNR_SKM}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""SunSkim"""; Flags: runhidden; RunOnceId: "DelFirewallRule"; Check: IsAdminInstallMode
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""JNR_SKM"""; Flags: runhidden; RunOnceId: "DelFirewallRule"; Check: IsAdminInstallMode

@@ -79,7 +79,7 @@ public sealed class SettingsForm : Form
     {
         Result = current.Clone();
         _currentMaster = currentMaster;
-        Text = "SunSkim - Impostazioni";
+        Text = "JNR_SKM - Impostazioni";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
@@ -277,7 +277,7 @@ public sealed class SettingsForm : Form
         s.MarkerStart = _mStart.Text.Trim().Length > 0 ? _mStart.Text.Trim() : "[";
         s.MarkerEnd = _mEnd.Text.Trim().Length > 0 ? _mEnd.Text.Trim() : "]";
         s.TelnetEnabled = _telnet.Checked; s.TelnetPort = (int)_tPort.Value;
-        s.TelnetSpotter = _tSpotter.Text.Trim().Length > 0 ? _tSpotter.Text.Trim().ToUpperInvariant() : "SUNSKIM-#";
+        s.TelnetSpotter = _tSpotter.Text.Trim().Length > 0 ? _tSpotter.Text.Trim().ToUpperInvariant() : "JNRSKM-#";
         s.TelnetAllowRemote = _tRemote.Checked;
         s.UseMaster = _useMaster.Checked; s.OnlyMasterCalls = _onlyMaster.Checked;
         s.MasterUrl = _mUrl.Text.Trim().Length > 0 ? _mUrl.Text.Trim() : MasterDb.DefaultUrl;

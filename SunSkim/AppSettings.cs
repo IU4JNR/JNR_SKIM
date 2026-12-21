@@ -59,7 +59,7 @@ public sealed class AppSettings
     // telnet spot server (Log4OM, N1MM, ...)
     public bool TelnetEnabled { get; set; } = true;
     public int TelnetPort { get; set; } = 7300;
-    public string TelnetSpotter { get; set; } = "SUNSKIM-#";
+    public string TelnetSpotter { get; set; } = "JNRSKM-#";
     public bool TelnetAllowRemote { get; set; } = true;
 
     // spots
@@ -82,15 +82,36 @@ public sealed class AppSettings
     public int WinW { get; set; } = 0;
     public int WinH { get; set; } = 0;
 
-    private static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SunSkim");
+    public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM");
+    private static string OldDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SunSkim");
+
+    /// <summary>First start after the rename SunSkim -> JNR_SKM: copy settings and MASTER.DTA to the new folder.</summary>
+    private static void Migrate()
+    {
+        try
+        {
+            if (Directory.Exists(Dir) || !Directory.Exists(OldDir)) return;
+            Directory.CreateDirectory(Dir);
+            foreach (var f in Directory.GetFiles(OldDir))
+                if (!f.EndsWith(".log", StringComparison.OrdinalIgnoreCase))
+                    File.Copy(f, Path.Combine(Dir, Path.GetFileName(f)), false);
+        }
+        catch { }
+    }
     private static string FilePath => Path.Combine(Dir, "settings.json");
 
     public static AppSettings Load()
     {
+        Migrate();
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+                if (s.TelnetSpotter == "SUNSKIM-#") s.TelnetSpotter = "JNRSKM-#";
+                if (s.MasterPath.Contains(Path.DirectorySeparatorChar + "SunSkim" + Path.DirectorySeparatorChar)) s.MasterPath = "";
+                return s;
+            }
         }
         catch { /* corrupted file: defaults */ }
         return new AppSettings();

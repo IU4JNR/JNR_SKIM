@@ -1,6 +1,8 @@
-# SunSkim — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
+# JNR_SKM V1.0 by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
 
-SunSkim è uno skimmer CW e RTTY multicanale per **SunSDR2 / ExpertSDR3**. Si collega via **TCI**, preleva il flusso IQ,
+*(nuovo nome di SunSkim)*
+
+JNR_SKM è uno skimmer CW e RTTY multicanale per **SunSDR2 / ExpertSDR3**. Si collega via **TCI**, preleva il flusso IQ,
 decodifica tutte le stazioni presenti nella finestra di decodifica e **rimanda gli spot decodificati** al panorama del SunSDR2.
 
 ![icona](SunSkim/sunskim.ico)
@@ -9,11 +11,11 @@ decodifica tutte le stazioni presenti nella finestra di decodifica e **rimanda g
 
 Dalla pagina **[Releases](../../releases/latest)** (Windows 10/11 x64, non serve installare .NET):
 
-- `SunSkim_vX.Y.Z_Setup.exe` — **installer**: installa in `C:\Programmi\SunSkim` (oppure, a scelta, solo per l'utente corrente),
+- `JNR_SKM_V1.0_Setup.exe` — **installer**: installa in `C:\Programmi\JNR_SKM` (oppure, a scelta, solo per l'utente corrente),
   crea il gruppo nel menu Start, l'icona sul desktop (facoltativa) e il disinstallatore in *App installate*.
-- `SunSkim_vX.Y.Z.exe` — **portatile**: un singolo eseguibile, basta avviarlo.
+- `JNR_SKM_V1.0.exe` — **portatile**: un singolo eseguibile, basta avviarlo.
 
-Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche dopo un aggiornamento o la disinstallazione.
+Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\JNR_SKM` e restano anche dopo un aggiornamento o la disinstallazione.
 
 ## Caratteristiche
 
@@ -32,7 +34,7 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
 - **Spot cancellati quando la stazione tace**: lo spot resta finché il nominativo trasmette e viene cancellato dopo 60 s
   di silenzio (regolabile, 0 = usa solo la durata massima); se la stazione torna, lo spot viene reinviato.
 - **Spot verso il SunSDR2** (comando TCI `spot:`) con colore per modo; gli spot vengono rimossi alla scadenza e alla chiusura
-  (solo quelli creati da SunSkim).
+  (solo quelli creati da JNR_SKM).
 - **Clic su una stazione** = sintonizza il VFO B su quella frequenza se lo split è attivo, altrimenti il VFO A.
 - **Anti-fantasma**: larghezza del filtro CW e RTTY regolabile, SNR minimo per carattere, filtro delle parole implausibili
   (E, T, EEIE, ISE…) con livello Off / Normale / Forte, esclusione dei toni RTTY dal decoder CW e
@@ -48,7 +50,7 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
   all'inizio e alla fine della finestra di decodifica; seguono VFO A e larghezza e vengono cancellati quando lo split si spegne.
 - **Server Telnet** (porta 7300) in formato DX cluster per log esterni: in Log4OM aggiungere un cluster `127.0.0.1:7300`
   (accetta qualsiasi nominativo al `login:`). Righe tipo
-  `DX de SUNSKIM-#:  14026.4  IK2ABC       CW  29 dB  34 WPM CQ           1634Z`.
+  `DX de JNRSKM-#:  14026.4  IK2ABC       CW  29 dB  34 WPM CQ           1634Z`.
 - **MASTER.DTA** (Super Check Partial): download con un clic da supercheckpartial.com (Impostazioni → MASTER.DTA o tasto destro
   sulla mappa), oppure caricamento del file di N1MM/Log4OM. Un nominativo presente nel database è confermato alla prima copia;
   opzionalmente si inviano spot solo per i nominativi presenti. Aggiornamento automatico ogni N giorni (facoltativo).
@@ -59,31 +61,31 @@ Impostazioni e MASTER.DTA sono salvati in `%APPDATA%\SunSkim` e restano anche do
 Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si sceglie da dove arriva il flusso IQ:
 
 - **TCI** — SunSDR2 / ExpertSDR3 (WebSocket, porta 40001).
-- **SmartSDR** — FlexRadio serie 6000/8000/Aurora: SunSkim si collega all'API TCP (porta 4992), si aggancia al client
+- **SmartSDR** — FlexRadio serie 6000/8000/Aurora: JNR_SKM si collega all'API TCP (porta 4992), si aggancia al client
   SmartSDR (multiFLEX), apre uno stream **DAX IQ** e riceve i pacchetti VITA-49 via UDP.
   - Indirizzo IP vuoto = ricerca automatica della radio in rete.
   - In SmartSDR assegnare il canale **DAX IQ** (predefinito 1) al panadapter da decodificare.
   - Split: come in SmartSDR, è attivo quando la trasmissione è su una slice successiva alla A dello stesso panadapter
     (la slice creata dal tasto SPLIT): VFO A = slice A (ascolto del DX), VFO B = slice TX.
   - Spot sul panadapter SmartSDR attivabili/disattivabili (Impostazioni → Spot / Telnet).
-  - Se il canale DAX IQ non è assegnato a nessun panadapter, SunSkim lo assegna al panadapter della slice attiva.
+  - Se il canale DAX IQ non è assegnato a nessun panadapter, JNR_SKM lo assegna al panadapter della slice attiva.
   - L'ordine dei byte dei campioni IQ (big/little-endian) viene riconosciuto automaticamente.
   - I dati arrivano via UDP: l'installer aggiunge la regola nel firewall di Windows; con la versione portatile
-    consentire SunSkim quando Windows lo chiede.
+    consentire JNR_SKM quando Windows lo chiede.
   - I pacchetti UDP persi vengono rilevati dal contatore VITA-49 e sostituiti da silenzio della stessa durata, così i tempi
     del Morse restano corretti; buffer di ricezione UDP da 8 MB. Il numero di pacchetti persi è nella barra di stato.
   - Diagnostica: finché l'IQ non arriva la mappa mostra pacchetti UDP ricevuti, stream e risposte della radio;
-    il traffico con la radio è registrato in `%APPDATA%\SunSkim\smartsdr.log` (tasto destro → *Apri log SmartSDR*).
+    il traffico con la radio è registrato in `%APPDATA%\JNR_SKM\smartsdr.log` (tasto destro → *Apri log SmartSDR*).
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
     sintonizza la slice RX (o la slice TX in split).
 
 ## Configurazione
 
 1. In ExpertSDR3 abilitare il server **TCI** (Options → TCI), porta predefinita **40001**.
-2. Avviare `SunSkim.exe`: si collega automaticamente a `127.0.0.1:40001`. Il pallino diventa verde con "TCI IQ" quando arriva il flusso IQ.
+2. Avviare `JNR_SKM.exe`: si collega automaticamente a `127.0.0.1:40001`. Il pallino diventa verde con "TCI IQ" quando arriva il flusso IQ.
 3. Con il pulsante ⚙ si impostano host/porta, ricevitore (TRX 0/1), frequenza di campionamento IQ (48 kHz consigliata),
    offset della finestra split (500 Hz), canali massimi, durata degli spot, colori, carattere ecc.
-   Le impostazioni sono salvate in `%APPDATA%\SunSkim\settings.json`.
+   Le impostazioni sono salvate in `%APPDATA%\JNR_SKM\settings.json`.
 
 **Soglia dB**: abbassarla per decodificare segnali più deboli, alzarla se compaiono troppi falsi segnali.
 
@@ -102,13 +104,13 @@ Con SmartSDR vengono usati: `sub slice/pan/client all`, `client bind`, `stream c
 ## Compilazione
 
 Il file eseguibile viene compilato automaticamente da GitHub Actions (`.github/workflows/build.yml`) ad ogni push;
-creando un tag `vX.Y.Z` viene pubblicata una release con `SunSkim.exe`.
+ad ogni push su main viene pubblicata la release `JNR_SKM_V<versione>` con installer ed eseguibile portatile.
 
 In locale (Windows, .NET 8 SDK):
 
 ```
 dotnet run -c Release --project Tests/SunSkim.Tests.csproj      # test con segnali sintetici
-dotnet publish SunSkim/SunSkim.csproj -c Release -o out          # crea out\SunSkim.exe
+dotnet publish SunSkim/SunSkim.csproj -c Release -o out          # crea out\JNR_SKM.exe
 ```
 
 Il progetto `Tests` genera segnali CW (18–40 WPM), RTTY e rumore, verifica la decodifica, la finestra split,

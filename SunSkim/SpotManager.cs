@@ -64,10 +64,10 @@ public sealed class SpotManager
             int argb = fiveNn ? s.Color5nn : mode == SigMode.Cw ? s.ColorCw : s.ColorRtty;
             string m = mode == SigMode.Cw ? "cw" : "rtty";
             string text = fiveNn
-                ? "5NN SunSkim"
+                ? "5NN JNR_SKM"
                 : mode == SigMode.Cw
-                    ? string.Format(CultureInfo.InvariantCulture, "SunSkim {0:0} dB {1:0} wpm", snrDb, wpm)
-                    : string.Format(CultureInfo.InvariantCulture, "SunSkim {0:0} dB", snrDb);
+                    ? string.Format(CultureInfo.InvariantCulture, "JNR_SKM {0:0} dB {1:0} wpm", snrDb, wpm)
+                    : string.Format(CultureInfo.InvariantCulture, "JNR_SKM {0:0} dB", snrDb);
             radio.SendSpot(label, freqHz, m, argb, text);
         }
 
@@ -76,7 +76,7 @@ public sealed class SpotManager
             string comment = mode == SigMode.Cw
                 ? string.Format(CultureInfo.InvariantCulture, "CW {0,3:0} dB {1,3:0} WPM {2}", snrDb, wpm, fiveNn ? "5NN" : cq ? "CQ" : "")
                 : string.Format(CultureInfo.InvariantCulture, "RTTY {0,3:0} dB 45 BPS {1}", snrDb, fiveNn ? "599" : cq ? "CQ" : "");
-            string spotter = string.IsNullOrWhiteSpace(s.TelnetSpotter) ? "SUNSKIM-#" : s.TelnetSpotter.Trim().ToUpperInvariant();
+            string spotter = string.IsNullOrWhiteSpace(s.TelnetSpotter) ? "JNRSKM-#" : s.TelnetSpotter.Trim().ToUpperInvariant();
             _telnet.Broadcast(TelnetServer.FormatSpot(spotter, freqHz, label, comment.TrimEnd(), now));
         }
     }
@@ -152,8 +152,8 @@ public sealed class SpotManager
         if (_markersShown && (DateTime.UtcNow - _mLast).TotalMilliseconds < 250) return;
         if (_markersShown) { Del(_mStart); Del(_mEnd); }
         var r = _radio()!;
-        r.SendSpot(start, lo, "cw", s.ColorMarker, "Inizio finestra SunSkim");
-        r.SendSpot(end, hi, "cw", s.ColorMarker, "Fine finestra SunSkim");
+        r.SendSpot(start, lo, "cw", s.ColorMarker, "Inizio finestra JNR_SKM");
+        r.SendSpot(end, hi, "cw", s.ColorMarker, "Fine finestra JNR_SKM");
         _markersShown = true;
         _mLo = lo; _mHi = hi; _mStart = start; _mEnd = end; _mLast = DateTime.UtcNow;
     }

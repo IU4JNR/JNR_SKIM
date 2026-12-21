@@ -55,7 +55,7 @@ public sealed class MainForm : Form
         _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
         var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
-        Text = $"SunSkim v{ver.Major}.{ver.Minor}.{ver.Build}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)";
+        Text = $"JNR_SKM V{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)";
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
@@ -68,7 +68,7 @@ public sealed class MainForm : Form
         ApplySettings();
         WireEvents();
 
-        _dspThread = new Thread(DspLoop) { IsBackground = true, Name = "SunSkim DSP", Priority = ThreadPriority.AboveNormal };
+        _dspThread = new Thread(DspLoop) { IsBackground = true, Name = "JNR_SKM DSP", Priority = ThreadPriority.AboveNormal };
         _dspThread.Start();
         _timer.Tick += (_, _) => UiTick();
         _timer.Start();
@@ -265,7 +265,7 @@ public sealed class MainForm : Form
         menu.Items.Add("Apri log SmartSDR", null, (_, _) =>
         {
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FlexRadio.LogPath) { UseShellExecute = true }); }
-            catch (Exception ex) { MessageBox.Show(this, ex.Message, "SunSkim"); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "JNR_SKM"); }
         });
         _map.ContextMenuStrip = menu;
 

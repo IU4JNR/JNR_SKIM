@@ -1,4 +1,4 @@
-name: Build SunSkim.exe
+name: Build JNR_SKM
 
 on:
   push:
@@ -32,38 +32,42 @@ jobs:
         run: |
           [xml]$p = Get-Content SunSkim/SunSkim.csproj
           $v = ($p.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          $parts = $v.Split('.')
+          $short = if ($parts.Length -ge 3 -and $parts[2] -ne '0') { $v } else { "$($parts[0]).$($parts[1])" }
           "version=$v" >> $env:GITHUB_OUTPUT
+          "short=$short" >> $env:GITHUB_OUTPUT
 
       - name: Build installer (Inno Setup)
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer\SunSkim.iss
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" "/DMyShortVer=${{ steps.ver.outputs.short }}" installer\SunSkim.iss
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          Copy-Item out\SunSkim.exe "out\SunSkim_v${{ steps.ver.outputs.version }}.exe"
+          Copy-Item out\JNR_SKM.exe "out\JNR_SKM_V${{ steps.ver.outputs.short }}.exe"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SunSkim-v${{ steps.ver.outputs.version }}
+          name: JNR_SKM-V${{ steps.ver.outputs.short }}
           path: |
-            out/SunSkim_v*.exe
+            out/JNR_SKM_V*.exe
 
       - name: Release
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: SunSkim ${{ steps.ver.outputs.version }}
+          tag_name: JNR_SKM_V${{ steps.ver.outputs.version }}
+          name: JNR_SKM V${{ steps.ver.outputs.short }}
           target_commitish: ${{ github.sha }}
+          make_latest: true
           files: |
-            out/SunSkim_v${{ steps.ver.outputs.version }}_Setup.exe
-            out/SunSkim_v${{ steps.ver.outputs.version }}.exe
+            out/JNR_SKM_V${{ steps.ver.outputs.short }}_Setup.exe
+            out/JNR_SKM_V${{ steps.ver.outputs.short }}.exe
           overwrite_files: true
           body: |
-            SunSkim ${{ steps.ver.outputs.version }} — skimmer CW/RTTY per SunSDR2 via TCI.
+            JNR_SKM V${{ steps.ver.outputs.short }} by IU4JNR — skimmer CW/RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR). Nuovo nome di SunSkim.
 
-            - **SunSkim_v${{ steps.ver.outputs.version }}_Setup.exe** — installer: crea la cartella in Programmi, il menu Start, l'icona sul desktop (facoltativa) e il disinstallatore.
-            - **SunSkim_v${{ steps.ver.outputs.version }}.exe** — versione portatile, eseguibile unico senza installazione.
+            - **JNR_SKM_V${{ steps.ver.outputs.short }}_Setup.exe** — installer: crea la cartella in Programmi, il menu Start, l'icona sul desktop (facoltativa) e il disinstallatore; sostituisce un'eventuale installazione di SunSkim.
+            - **JNR_SKM_V${{ steps.ver.outputs.short }}.exe** — versione portatile, eseguibile unico senza installazione.
 
-            Windows 10/11 x64. Abilitare TCI in ExpertSDR3 (porta 40001) e avviare il programma.
+            Windows 10/11 x64. Le impostazioni di SunSkim vengono riprese automaticamente.

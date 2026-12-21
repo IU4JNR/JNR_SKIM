@@ -386,7 +386,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     telnet.Stop();
     telnetTask.Wait(5000);
     foreach (var l in telnetLines.Where(l => l.StartsWith("DX de")).Take(6)) Console.WriteLine("    telnet: " + l);
-    Check(telnetLines.Any(l => l.StartsWith("DX de SUNSKIM-#:") && l.Contains("IK2ABC") && l.Contains("14026.4")), "telnet DX-cluster spot for IK2ABC");
+    Check(telnetLines.Any(l => l.StartsWith("DX de JNRSKM-#:") && l.Contains("IK2ABC") && l.Contains("14026.4")), "telnet DX-cluster spot for IK2ABC");
     Check(telnetLines.Any(l => l.Contains("DL1ABC") && l.Contains("RTTY")), "telnet RTTY spot");
 }
 

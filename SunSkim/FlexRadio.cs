@@ -62,7 +62,7 @@ public sealed class FlexRadio : IRadioSource
         (_streamError.Length > 0 ? "\n" + _streamError : "");
 
     public static string LogPath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SunSkim", "smartsdr.log");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM", "smartsdr.log");
 
     private void Log(string dir, string line)
     {
@@ -195,7 +195,7 @@ public sealed class FlexRadio : IRadioSource
         var s = _s();
         for (int i = 0; i < 50 && _handle.Length == 0 && !ct.IsCancellationRequested; i++) await Task.Delay(100, ct);
         Log("--", $"versione {_version} handle {_handle} radio {_radioIp}");
-        Command("client program SunSkim");
+        Command("client program JNR_SKM");
         Command("sub client all");
         Command("sub slice all");
         Command("sub pan all");
@@ -256,7 +256,7 @@ public sealed class FlexRadio : IRadioSource
         }
         if (_udpPackets == 0)
             _streamError += (_streamError.Length > 0 ? "\n" : "") +
-                "Nessun pacchetto UDP ricevuto: consentire SunSkim nel firewall di Windows (reti private).";
+                "Nessun pacchetto UDP ricevuto: consentire JNR_SKM nel firewall di Windows (reti private).";
     }
 
     private void StreamCreated(uint id)
@@ -379,7 +379,7 @@ public sealed class FlexRadio : IRadioSource
                 {
                     var kv = KeyValues(tok.Skip(3));
                     if (kv.TryGetValue("client_id", out var cid) && cid.Length > 0 &&
-                        kv.TryGetValue("program", out var prog) && !prog.StartsWith("SunSkim", StringComparison.OrdinalIgnoreCase) &&
+                        kv.TryGetValue("program", out var prog) && !prog.StartsWith("SunSkim", StringComparison.OrdinalIgnoreCase) && !prog.StartsWith("JNR_SKM", StringComparison.OrdinalIgnoreCase) &&
                         _guiClientId.Length == 0)
                         _guiClientId = cid;
                     break;
@@ -589,9 +589,9 @@ public sealed class FlexRadio : IRadioSource
         DeleteSpot(label);
         int life = Math.Max(1, _s().SpotLifetimeMin) * 60;
         string cmd = string.Format(CultureInfo.InvariantCulture,
-            "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=SunSkim spotter_callsign={6} timestamp={7} lifetime_seconds={4} comment={5}",
+            "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=JNR_SKM spotter_callsign={6} timestamp={7} lifetime_seconds={4} comment={5}",
             freqHz / 1e6, Enc(label), mode.ToUpperInvariant(), unchecked((uint)argb), life, Enc(text),
-            Enc(string.IsNullOrWhiteSpace(_s().TelnetSpotter) ? "SUNSKIM" : _s().TelnetSpotter.Trim().ToUpperInvariant()),
+            Enc(string.IsNullOrWhiteSpace(_s().TelnetSpotter) ? "JNRSKM" : _s().TelnetSpotter.Trim().ToUpperInvariant()),
             DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         Command(cmd, (code, msg) =>
         {
