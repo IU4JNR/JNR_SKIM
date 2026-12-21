@@ -27,6 +27,18 @@ Scarica `SunSkim.exe` dalla pagina **[Releases](../../releases/latest)**.
 - **Spot verso il SunSDR2** (comando TCI `spot:`) con colore per modo; gli spot vengono rimossi alla scadenza e alla chiusura
   (solo quelli creati da SunSkim).
 - **Clic su una stazione** = sintonizza il VFO B su quella frequenza se lo split è attivo, altrimenti il VFO A.
+- **Anti-fantasma**: larghezza del filtro CW e RTTY regolabile, SNR minimo per carattere, filtro delle parole implausibili
+  (E, T, EEIE, ISE…) con livello Off / Normale / Forte, esclusione dei toni RTTY dal decoder CW e
+  **limiti di banda**: CW decodificato solo nei segmenti CW e RTTY solo nei segmenti RTTY (liste modificabili, IARU R1 predefinito;
+  sulle bande non elencate nessun limite).
+- **Marcatori della finestra split sul panadapter del SunSDR2**: con split attivo vengono inviati due spot (predefiniti `[` e `]`)
+  all'inizio e alla fine della finestra di decodifica; seguono VFO A e larghezza e vengono cancellati quando lo split si spegne.
+- **Server Telnet** (porta 7300) in formato DX cluster per log esterni: in Log4OM aggiungere un cluster `127.0.0.1:7300`
+  (accetta qualsiasi nominativo al `login:`). Righe tipo
+  `DX de SUNSKIM-#:  14026.4  IK2ABC       CW  29 dB  34 WPM CQ           1634Z`.
+- **MASTER.DTA** (Super Check Partial): download con un clic da supercheckpartial.com (Impostazioni → MASTER.DTA o tasto destro
+  sulla mappa), oppure caricamento del file di N1MM/Log4OM. Un nominativo presente nel database è confermato alla prima copia;
+  opzionalmente si inviano spot solo per i nominativi presenti. Aggiornamento automatico ogni N giorni (facoltativo).
 - Senza split decodifica tutta la banda IQ (o un intervallo attorno al VFO A, selezionabile con la rotella).
 
 ## Configurazione
@@ -46,7 +58,7 @@ Se le stazioni appaiono a frequenze speculari rispetto al panorama di ExpertSDR,
 | Direzione | Comandi |
 |---|---|
 | ricevuti | `dds`, `vfo`, `split_enable`, `ready`, `device`, flusso binario IQ (tipo 0) |
-| inviati | `iq_samplerate`, `iq_start`, `iq_stop`, `spot`, `spot_delete`, `vfo` (clic su stazione) |
+| inviati | `iq_samplerate`, `iq_start`, `iq_stop`, `spot`, `spot_delete` (spot e marcatori finestra), `vfo` (clic su stazione) |
 
 ## Compilazione
 

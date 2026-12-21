@@ -21,6 +21,8 @@ public sealed class RttyDecoder
     private int _good, _bad;
 
     public event Action<char>? CharDecoded;
+    /// <summary>Characters are emitted only when mark/space are clearly anti-correlated (real FSK).</summary>
+    public double MaxCorrelation { get; set; } = -0.3;
 
     public RttyDecoder(double rate, double baud = 45.45)
     {
@@ -101,6 +103,7 @@ public sealed class RttyDecoder
         if (code == 0x1f) { _figs = false; return; }
         if (code == 0x1b) { _figs = true; return; }
         char c = (_figs ? Figs : Ltrs)[code];
+        if (Correlation > MaxCorrelation) return;   // not FSK-like: noise
         if (c == ' ') _figs = false; // unshift on space
         if (c == '\r' || c == '\n') c = ' ';
         if (c < ' ') return;

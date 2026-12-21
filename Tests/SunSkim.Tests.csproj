@@ -8,6 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../SunSkim/Dsp/*.cs" Link="Dsp/%(Filename)%(Extension)" />
-    <Compile Include="../SunSkim/TciClient.cs;../SunSkim/SpotManager.cs;../SunSkim/AppSettings.cs" Link="App/%(Filename)%(Extension)" />
+    <Compile Include="../SunSkim/TciClient.cs;../SunSkim/SpotManager.cs;../SunSkim/AppSettings.cs;../SunSkim/MasterDb.cs;../SunSkim/TelnetServer.cs" Link="App/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

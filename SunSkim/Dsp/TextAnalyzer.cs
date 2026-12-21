@@ -28,6 +28,10 @@ public sealed class TextAnalyzer
 
     public string? Callsign { get; private set; }
     public int RepeatsRequired { get; set; } = 2;
+    /// <summary>Optional lookup (e.g. MASTER.DTA): a known call is confirmed at first copy.</summary>
+    public Func<string, bool>? IsKnown { get; set; }
+    public bool OnlyKnown { get; set; }
+    public Func<bool>? OnlyKnownNow { get; set; }
 
     /// <summary>Feeds a character. Returns flags for a new 5NN report and a new/changed callsign.</summary>
     public void Feed(char c, out bool fiveNn, out bool newCall)
@@ -68,7 +72,9 @@ public sealed class TextAnalyzer
         n++;
         _counts[w] = n;
         if (_counts.Count > 30) _counts.Clear();
-        bool confirmed = n >= RepeatsRequired || Introducers.Contains(_prevWord);
+        bool known = IsKnown?.Invoke(w) ?? false;
+        if ((OnlyKnownNow?.Invoke() ?? OnlyKnown) && IsKnown != null && !known) return false;
+        bool confirmed = known || n >= RepeatsRequired || Introducers.Contains(_prevWord);
         if (confirmed && w != Callsign)
         {
             Callsign = w;

@@ -39,9 +39,14 @@ public sealed class CwDecoder
         _dit = 1.2 / initialWpm * rate;
     }
 
+    /// <summary>Minimum SNR (dB, envelope) a character must have to be emitted.</summary>
+    public double MinSnrDb { get => _minSnrDb; set { _minSnrDb = value; _minRatio = Math.Pow(10, value / 20.0); } }
+    private double _minSnrDb = 11, _minRatio = Math.Pow(10, 11 / 20.0);
+    private double _markPeak, _charMinPeak = double.MaxValue;
+
     public double Wpm => 1.2 * _rate / _dit;
     public double SnrDb => _noise > 0 ? 20 * Math.Log10(Math.Max(_sig, _noise) / _noise) : 0;
-    public bool Active => _sig > 3.5 * _noise;
+    public bool Active => _sig > _minRatio * _noise;
     public bool KeyDown => _key;
 
     private readonly float[] _ma = new float[4];
@@ -65,6 +70,7 @@ public sealed class CwDecoder
                 bool was = _key;
                 _key = raw; _run = _pend; _pend = 0;
                 if (was) MarkEnd(dur);
+                else _markPeak = 0;
             }
         }
         else _pend = 0;
@@ -72,12 +78,13 @@ public sealed class CwDecoder
         if (_key)
         {
             _sig += (e > _sig ? 0.2 : 0.02) * (e - _sig);
+            if (e > _markPeak) _markPeak = e;
         }
         else
         {
             _noise += (e < _noise ? 0.02 : 0.01) * (e - _noise);
             if (_noise < 1e-20) _noise = 1e-20;
-            _sig = Math.Max(_noise, _sig - (_sig - _noise) * 0.0005);
+            _sig = Math.Max(_noise, _sig - (_sig - _noise) * 0.0015);
             SpaceTimeouts();
         }
     }
@@ -95,7 +102,9 @@ public sealed class CwDecoder
     private void EmitCode()
     {
         string c = _code; _code = "";
+        double minPeak = _charMinPeak; _charMinPeak = double.MaxValue;
         if (!Active) return;
+        if (minPeak < _minRatio * _noise) return;   // weak element: probably noise
         if (Morse.TryGetValue(c, out char ch))
         {
             CharDecoded?.Invoke(ch);
@@ -106,7 +115,8 @@ public sealed class CwDecoder
     private void MarkEnd(int dur)
     {
         if (dur > 10 * _dit && dur > _rate * 0.3) { _code = ""; return; } // carrier / tuning
-        AddMark(dur);
+        if (_markPeak >= _minRatio * _noise) AddMark(dur);   // only clean marks train the speed estimate
+        _charMinPeak = Math.Min(_charMinPeak, _markPeak);
         _code += dur > 2.0 * _dit ? '-' : '.';
         if (_code.Length > 7) _code = "";
     }

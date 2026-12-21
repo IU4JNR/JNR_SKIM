@@ -17,12 +17,16 @@ public sealed class SkimChannel
     public double SnrDb;
     public double Created, LastPeak, LastChar = -1, FiveNnAt = double.NegativeInfinity;
     public bool RttyConfirmed;
+    public int FskScore;          // CW channel that looks like one tone of an RTTY pair
+    public bool FskSuspect => FskScore >= 6;
     internal readonly StringBuilder Text = new();
     internal Channelizer A = null!;
     internal Channelizer? B;
     internal CwDecoder? Cw;
     internal RttyDecoder? Rtty;
     internal readonly TextAnalyzer Ta = new();
+    internal readonly StringBuilder Word = new();
+    internal double WordLastT;
     internal float[] BufA = Array.Empty<float>(), BufB = Array.Empty<float>();
     public string? Callsign => Ta.Callsign;
     public double Wpm => Cw?.Wpm ?? 45.45;
@@ -59,6 +63,17 @@ public sealed class SkimmerEngine
     public double LingerSec { get; set; } = 20;
     public bool RttyReverse { get; set; }
     public int CallRepeats { get; set; } = 2;
+    public double CwBandwidthHz { get; set; } = 100;     // CW channel filter width
+    public double RttyBandwidthHz { get; set; } = 80;    // per-tone filter width
+    public double MinSnrDb { get; set; } = 11;           // minimum SNR for a decoded character
+    public int GhostFilter { get; set; } = 1;            // 0 off, 1 normal, 2 strong (call required)
+    public bool UseBandLimits { get; set; } = true;
+    public List<(double lo, double hi)> CwSegments { get; set; } = new();
+    public List<(double lo, double hi)> RttySegments { get; set; } = new();
+    public Func<string, bool>? IsKnownCall { get; set; }  // MASTER.DTA lookup
+    public bool OnlyKnownCalls { get; set; }
+
+    private double _usedCwBw = -1, _usedRyBw = -1;
 
     public event Action<SkimChannel>? CallsignFound;   // raised on DSP thread, inside lock
     public event Action<SkimChannel>? FiveNnFound;
@@ -109,7 +124,8 @@ public sealed class SkimmerEngine
             var list = new List<ChannelView>(_channels.Count);
             foreach (var c in _channels)
             {
-                bool visible = c.Mode == SigMode.Cw ? (c.Wpm < 60 && c.Text.Length > 0) : (Mode == DecodeMode.Rtty || c.RttyConfirmed);
+                bool visible = c.Mode == SigMode.Cw ? ((c.Wpm < 60 || c.Callsign != null) && c.Text.Length > 0 && !c.FskSuspect) : (Mode == DecodeMode.Rtty || c.RttyConfirmed) && c.Text.Length > 0;
+                if (GhostFilter >= 2 && c.Callsign == null) visible = false;
                 list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
                     _time - c.FiveNnAt, c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar, visible));
             }
@@ -141,6 +157,11 @@ public sealed class SkimmerEngine
         lock (_lock)
         {
             if (fs != _fs) Reset(fs);
+            if (CwBandwidthHz != _usedCwBw || RttyBandwidthHz != _usedRyBw)
+            {
+                _usedCwBw = CwBandwidthHz; _usedRyBw = RttyBandwidthHz;
+                _channels.Clear();
+            }
             _time += (double)nComplex / fs;
             if (DdsHz <= 0) return;
 
@@ -180,6 +201,7 @@ public sealed class SkimmerEngine
                     if (!ch.RttyConfirmed && ch.Rtty!.SecondsOfData > 1.0 && ch.Rtty.Correlation < -0.3)
                         ch.RttyConfirmed = true;
                 }
+                if (ch.Word.Length > 0 && _time - ch.WordLastT > 2.5) FlushWord(ch);
             }
         }
         if (_pendingFrames.Count > 0)
@@ -260,6 +282,24 @@ public sealed class SkimmerEngine
         }
     }
 
+    private static bool InAny(List<(double lo, double hi)> segs, double f)
+    {
+        foreach (var (a, b) in segs) if (f >= a && f <= b) return true;
+        return false;
+    }
+
+    /// <summary>Band plan check. Outside every listed segment (e.g. a band not in the lists) no limit is applied.</summary>
+    private bool Allowed(SigMode m, double f, double lo, double hi)
+    {
+        if (!UseBandLimits) return true;
+        var cw = CwSegments; var ry = RttySegments;
+        bool windowCovered = false;
+        foreach (var (a, b) in cw) if (b >= lo - 50000 && a <= hi + 50000) windowCovered = true;
+        foreach (var (a, b) in ry) if (b >= lo - 50000 && a <= hi + 50000) windowCovered = true;
+        if (!windowCovered) return true;
+        return InAny(m == SigMode.Cw ? cw : ry, f);
+    }
+
     private void UpdateChannels(List<(double f, double snr)> peaks, double thr, double thrKeep, double lo, double hi)
     {
         double t = _time;
@@ -299,6 +339,14 @@ public sealed class SkimmerEngine
 
         _blacklist.RemoveAll(b => b.until < t);
 
+        // CW channels that have a twin tone 170 Hz away are RTTY, not CW
+        foreach (var ch in _channels)
+        {
+            if (ch.Mode != SigMode.Cw) continue;
+            bool pair = peaks.Any(p => Math.Abs(Math.Abs(p.f - ch.FreqHz) - 170) < 15 && Math.Abs(p.snr - ch.SnrDb) < 8);
+            ch.FskScore = Math.Clamp(ch.FskScore + (pair ? 1 : -1), 0, 20);
+        }
+
         // merge duplicates (two channels drifting onto the same signal): keep the older one
         var sorted = _channels.OrderBy(c => c.Created).ToList();
         for (int a = 0; a < sorted.Count; a++)
@@ -313,6 +361,7 @@ public sealed class SkimmerEngine
             if (ch.FreqHz < lo - 5 || ch.FreqHz > hi + 5) return true;
             if (mode == DecodeMode.Cw && ch.Mode == SigMode.Rtty) return true;
             if (mode == DecodeMode.Rtty && ch.Mode == SigMode.Cw) return true;
+            if (!Allowed(ch.Mode, ch.FreqHz, lo, hi)) return true;
             if (mode == DecodeMode.Both && ch.Mode == SigMode.Rtty && !ch.RttyConfirmed && t - ch.Created > 8)
             {
                 _blacklist.Add(((ch.FreqHz + ch.SpaceHz) / 2, t + 60));
@@ -354,7 +403,8 @@ public sealed class SkimmerEngine
                     bool black = _blacklist.Any(b => Math.Abs(b.f - (mark + space) / 2) < 30);
                     bool exists = _channels.Any(c => c.Mode == SigMode.Rtty &&
                         (Math.Abs(c.FreqHz - mark) < 30 || Math.Abs(c.SpaceHz - space) < 30));
-                    if (!black && !exists && _channels.Count < MaxChannels)
+                    bool plan = Allowed(SigMode.Rtty, mark, lo, hi) && Allowed(SigMode.Rtty, space, lo, hi);
+                    if (!black && !exists && plan && _channels.Count < MaxChannels)
                         _channels.Add(NewRtty(mark, space, Math.Max(peaks[i].snr, peaks[j].snr), t));
                     if (mode == DecodeMode.Rtty) { used[i] = used[j] = true; }
                 }
@@ -373,7 +423,7 @@ public sealed class SkimmerEngine
                 bool nearRtty = _channels.Any(c => c.Mode == SigMode.Rtty && c.RttyConfirmed &&
                     (Math.Abs(c.FreqHz - f) < 25 || Math.Abs(c.SpaceHz - f) < 25));
                 bool nearCw = _channels.Any(c => c.Mode == SigMode.Cw && Math.Abs(c.FreqHz - f) < tol);
-                if (!nearRtty && !nearCw)
+                if (!nearRtty && !nearCw && Allowed(SigMode.Cw, f, lo, hi))
                 {
                     _channels.Add(NewCw(f, peaks[i].snr, t));
                     used[i] = true;
@@ -385,22 +435,64 @@ public sealed class SkimmerEngine
     private SkimChannel NewCw(double f, double snr, double t)
     {
         var ch = new SkimChannel { Id = _nextId++, Mode = SigMode.Cw, FreqHz = f, SnrDb = snr, Created = t, LastPeak = t };
-        ch.A = new Channelizer(_fs, 60);
-        ch.Cw = new CwDecoder(ch.A.OutRate);
-        ch.Ta.RepeatsRequired = CallRepeats;
-        ch.Cw.CharDecoded += c => OnChar(ch, c);
+        ch.A = new Channelizer(_fs, Math.Clamp(CwBandwidthHz, 30, 1000) / 2);
+        ch.Cw = new CwDecoder(ch.A.OutRate) { MinSnrDb = MinSnrDb };
+        SetupAnalyzer(ch);
+        ch.Cw.CharDecoded += c => OnRawChar(ch, c);
         return ch;
     }
 
     private SkimChannel NewRtty(double mark, double space, double snr, double t)
     {
         var ch = new SkimChannel { Id = _nextId++, Mode = SigMode.Rtty, FreqHz = mark, SpaceHz = space, SnrDb = snr, Created = t, LastPeak = t };
-        ch.A = new Channelizer(_fs, 50);
-        ch.B = new Channelizer(_fs, 50);
+        double cut = Math.Clamp(RttyBandwidthHz, 40, 300) / 2;
+        ch.A = new Channelizer(_fs, cut);
+        ch.B = new Channelizer(_fs, cut);
         ch.Rtty = new RttyDecoder(ch.A.OutRate);
-        ch.Ta.RepeatsRequired = CallRepeats;
-        ch.Rtty.CharDecoded += c => OnChar(ch, c);
+        SetupAnalyzer(ch);
+        ch.Rtty.CharDecoded += c => OnRawChar(ch, c);
         return ch;
+    }
+
+    private void SetupAnalyzer(SkimChannel ch)
+    {
+        ch.Ta.RepeatsRequired = CallRepeats;
+        ch.Ta.IsKnown = w => IsKnownCall?.Invoke(w) ?? false;
+        ch.Ta.OnlyKnownNow = () => OnlyKnownCalls && IsKnownCall != null;
+    }
+
+    // ---- ghost filter: characters are collected into words, implausible words are dropped ----
+    private void OnRawChar(SkimChannel ch, char c)
+    {
+        if (GhostFilter <= 0) { OnChar(ch, c); return; }
+        if (c == ' ') { FlushWord(ch); return; }
+        ch.Word.Append(c);
+        ch.WordLastT = _time;
+        if (ch.Word.Length >= 14) FlushWord(ch);
+    }
+
+    internal static bool PlausibleWord(string w)
+    {
+        if (w.Length == 0) return false;
+        if (w == "TEST" || w == "HI" || w == "K" || w == "R" || w == "?" || w == "5" ) return true;
+        if (w.Length == 1) return false;                       // isolated E, T, I, N ...
+        bool onlyDits = true;
+        foreach (char c in w) if ("EISHT5".IndexOf(c) < 0) { onlyDits = false; break; }
+        if (onlyDits) return false;                            // EEIE, TTE, ISE ...
+        int et = 0;
+        foreach (char c in w) if (c == 'E' || c == 'T') et++;
+        if (w.Length >= 4 && et * 10 >= w.Length * 7) return false;   // mostly E/T
+        return true;
+    }
+
+    private void FlushWord(SkimChannel ch)
+    {
+        if (ch.Word.Length == 0) return;
+        string w = ch.Word.ToString();
+        ch.Word.Clear();
+        if (!PlausibleWord(w)) return;
+        foreach (char c in w) OnChar(ch, c);
+        OnChar(ch, ' ');
     }
 
     private void OnChar(SkimChannel ch, char c)
@@ -410,7 +502,7 @@ public sealed class SkimmerEngine
         if (ch.Text.Length > 400) ch.Text.Remove(0, ch.Text.Length - 300);
         ch.LastChar = _time;
         ch.Ta.Feed(c, out bool five, out bool call);
-        bool reportable = ch.Mode == SigMode.Cw || ch.RttyConfirmed || Mode == DecodeMode.Rtty;
+        bool reportable = ch.Mode == SigMode.Cw ? !ch.FskSuspect : (ch.RttyConfirmed || Mode == DecodeMode.Rtty);
         if (!reportable) return;
         if (five)
         {

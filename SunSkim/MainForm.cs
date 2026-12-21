@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 using SunSkim.Dsp;
@@ -14,6 +15,10 @@ public sealed class MainForm : Form
     private readonly TciClient _tci = new();
     private readonly SkimmerEngine _eng = new();
     private readonly SpotManager _spots;
+    private readonly TelnetServer _telnet = new();
+    private volatile MasterDb? _master;
+    private int _telnetPortRunning = -1;
+    private bool _telnetRemoteRunning;
     private readonly BlockingCollection<(float[] iq, int n, int fs)> _iqQueue = new(boundedCapacity: 200);
     private readonly ConcurrentQueue<SpectrumFrame> _specQueue = new();
     private readonly ConcurrentQueue<string> _alerts = new();
@@ -39,6 +44,7 @@ public sealed class MainForm : Form
     private readonly Label _lblAlert = new() { Dock = DockStyle.Bottom, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Text = "" };
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 60 };
     private DateTime _alertUntil = DateTime.MinValue;
+    private bool _alertIs5nn;
     private DateTime _lastExpire = DateTime.UtcNow;
 
     private static readonly int[] BwChoices = { 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000 };
@@ -46,7 +52,8 @@ public sealed class MainForm : Form
     public MainForm()
     {
         _s = AppSettings.Load();
-        _spots = new SpotManager(_tci, () => _s);
+        _spots = new SpotManager(_tci, () => _s, _telnet);
+        _master = MasterDb.LoadFile(_s.MasterFile);
         Text = "SunSkim - CW/RTTY Skimmer TCI";
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
@@ -65,6 +72,34 @@ public sealed class MainForm : Form
         _timer.Tick += (_, _) => UiTick();
         _timer.Start();
         if (_s.AutoConnect) Connect();
+        AutoUpdateMaster();
+    }
+
+    // ------------------------------------------------------------------ MASTER.DTA
+
+    private void AutoUpdateMaster()
+    {
+        if (_s.MasterAutoUpdateDays <= 0) return;
+        var path = _s.MasterFile;
+        if (File.Exists(path) && (DateTime.Now - File.GetLastWriteTime(path)).TotalDays < _s.MasterAutoUpdateDays) return;
+        _ = DownloadMaster(false);
+    }
+
+    private async System.Threading.Tasks.Task DownloadMaster(bool interactive)
+    {
+        try
+        {
+            _alerts.Enqueue("Download MASTER.DTA in corso…");
+            var db = await MasterDb.DownloadAsync(_s.MasterUrl, _s.MasterFile);
+            _master = db;
+            PushEngineConfig();
+            _alerts.Enqueue($"MASTER.DTA aggiornato: {db.Count:N0} nominativi");
+        }
+        catch (Exception ex)
+        {
+            _alerts.Enqueue("MASTER.DTA non scaricato: " + ex.Message);
+            if (interactive) MessageBox.Show(this, "Download non riuscito:\n" + ex.Message, "MASTER.DTA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     // ------------------------------------------------------------------ UI
@@ -157,6 +192,16 @@ public sealed class MainForm : Form
         _tci.SwapIq = _s.SwapIq;
         _rx = _s.Receiver;
         PushEngineConfig();
+
+        // telnet server
+        if (!_s.TelnetEnabled) { _telnet.Stop(); _telnetPortRunning = -1; }
+        else if (_telnetPortRunning != _s.TelnetPort || _telnetRemoteRunning != _s.TelnetAllowRemote || !_telnet.Running)
+        {
+            _telnet.Start(_s.TelnetPort, _s.TelnetAllowRemote);
+            _telnetPortRunning = _s.TelnetPort;
+            _telnetRemoteRunning = _s.TelnetAllowRemote;
+            if (!_telnet.Running) _alerts.Enqueue($"Telnet porta {_s.TelnetPort}: {_telnet.LastError}");
+        }
     }
 
     private void PushEngineConfig()
@@ -170,6 +215,16 @@ public sealed class MainForm : Form
         _eng.LingerSec = _s.LingerSec;
         _eng.RttyReverse = _s.RttyReverse;
         _eng.CallRepeats = _s.CallRepeats;
+        _eng.CwBandwidthHz = _s.CwBandwidthHz;
+        _eng.RttyBandwidthHz = _s.RttyBandwidthHz;
+        _eng.MinSnrDb = _s.MinSnrDb;
+        _eng.GhostFilter = _s.GhostFilter;
+        _eng.UseBandLimits = _s.UseBandLimits;
+        _eng.CwSegments = AppSettings.ParseSegments(_s.CwSegments);
+        _eng.RttySegments = AppSettings.ParseSegments(_s.RttySegments);
+        var m = _master;
+        _eng.IsKnownCall = _s.UseMaster && m != null ? m.Contains : null;
+        _eng.OnlyKnownCalls = _s.OnlyMasterCalls;
     }
 
     private void WireEvents()
@@ -194,6 +249,7 @@ public sealed class MainForm : Form
         menu.Items.Add("Impostazioni…", null, (_, _) => OpenSettings());
         menu.Items.Add("Ripristina dimensioni (1/4 schermo, altezza piena)", null, (_, _) => ResetWindowSize());
         menu.Items.Add("Cancella stazioni e spot", null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
+        menu.Items.Add("Scarica / aggiorna MASTER.DTA", null, async (_, _) => await DownloadMaster(true));
         _map.ContextMenuStrip = menu;
 
         _map.ChannelClicked += v =>
@@ -243,7 +299,9 @@ public sealed class MainForm : Form
         _eng.CallsignFound += ch =>
         {
             bool five = _eng.Now - ch.FiveNnAt < _s.FiveNnHoldSec;
-            _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm);
+            string tail = ch.Text.Length > 60 ? ch.Text.ToString(ch.Text.Length - 60, 60) : ch.Text.ToString();
+            bool cq = tail.Contains("CQ") || tail.Contains("TEST");
+            _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq);
         };
         _eng.FiveNnFound += ch =>
         {
@@ -261,10 +319,12 @@ public sealed class MainForm : Form
 
     private void OpenSettings()
     {
-        using var f = new SettingsForm(_s);
+        using var f = new SettingsForm(_s, () => _master);
         bool top = TopMost;
         TopMost = false;
-        if (f.ShowDialog(this) == DialogResult.OK)
+        var res = f.ShowDialog(this);
+        if (f.NewMaster != null) _master = f.NewMaster;
+        if (res == DialogResult.OK)
         {
             var old = _s;
             _s = f.Result;
@@ -274,6 +334,7 @@ public sealed class MainForm : Form
             _s.Save();
             if (reconnect && _tci.IsConnected) { Disconnect(); Connect(); }
         }
+        PushEngineConfig();
         TopMost = _s.AlwaysOnTop && top;
     }
 
@@ -379,6 +440,7 @@ public sealed class MainForm : Form
         _map.Lo = lo; _map.Hi = hi > lo ? hi : lo + 1;
         _map.VfoA = _eng.VfoAHz; _map.VfoB = _eng.VfoBHz; _map.Split = split;
 
+        _spots.UpdateMarkers(split && _eng.DdsHz > 0, lo, hi);
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);
         var snap = _eng.Snapshot();
         _map.Channels = snap;
@@ -394,18 +456,24 @@ public sealed class MainForm : Form
         while (_alerts.TryDequeue(out var msg))
         {
             _lblAlert.Text = msg;
-            _alertUntil = DateTime.UtcNow.AddSeconds(Math.Max(3, _s.FiveNnHoldSec));
+            _alertIs5nn = msg.StartsWith("5NN");
+            _alertUntil = DateTime.UtcNow.AddSeconds(_alertIs5nn ? Math.Max(3, _s.FiveNnHoldSec) : 6);
             if (_s.Beep5nn && msg.StartsWith("5NN")) System.Media.SystemSounds.Exclamation.Play();
         }
         if (DateTime.UtcNow < _alertUntil)
         {
             bool blink = (Environment.TickCount / 350) % 2 == 0;
-            _lblAlert.BackColor = blink ? Color.FromArgb(_s.Color5nn) : Color.FromArgb(90, 20, 20);
+            _lblAlert.BackColor = !_alertIs5nn ? Color.FromArgb(40, 60, 90)
+                : blink ? Color.FromArgb(_s.Color5nn) : Color.FromArgb(90, 20, 20);
         }
         else
         {
             _lblAlert.BackColor = Color.FromArgb(20, 22, 30);
-            _lblAlert.Text = $"{snap.Count} segnali  ·  clic su una stazione = sintonizza {(split ? "VFO B" : "VFO A")}";
+            int visible = 0;
+            foreach (var c in snap) if (c.Visible) visible++;
+            string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
+            string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
+            _lblAlert.Text = $"{visible} stazioni · {tel} · {mst}";
         }
 
         if ((DateTime.UtcNow - _lastExpire).TotalSeconds > 10)
@@ -432,6 +500,7 @@ public sealed class MainForm : Form
         }
         _s.Save();
         Disconnect();
+        _telnet.Stop();
         _running = false;
         _iqQueue.CompleteAdding();
     }

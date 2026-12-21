@@ -24,6 +24,34 @@ public sealed class AppSettings
     public int LingerSec { get; set; } = 20;
     public bool RttyReverse { get; set; } = false;
     public int CallRepeats { get; set; } = 2;
+    public int CwBandwidthHz { get; set; } = 100;
+    public int RttyBandwidthHz { get; set; } = 80;
+    public double MinSnrDb { get; set; } = 11;
+    public int GhostFilter { get; set; } = 1;          // 0 off, 1 normale, 2 forte
+    public bool UseBandLimits { get; set; } = true;
+    public string CwSegments { get; set; } =
+        "1810-1840, 3500-3580, 5351-5354, 7000-7040, 10100-10130, 14000-14070, 18068-18095, 21000-21070, 24890-24915, 28000-28070, 50000-50100";
+    public string RttySegments { get; set; } =
+        "1838-1843, 3570-3620, 7035-7100, 10130-10150, 14070-14150, 18095-18110, 21070-21150, 24915-24930, 28070-28200, 50300-50400";
+
+    // MASTER.DTA (Super Check Partial)
+    public bool UseMaster { get; set; } = true;
+    public bool OnlyMasterCalls { get; set; } = false;
+    public string MasterUrl { get; set; } = "https://www.supercheckpartial.com/MASTER.DTA";
+    public string MasterPath { get; set; } = "";      // empty = %APPDATA%\SunSkim\MASTER.DTA
+    public int MasterAutoUpdateDays { get; set; } = 0; // 0 = only manual download
+
+    // split window markers on the SunSDR2 panorama
+    public bool ShowSplitMarkers { get; set; } = true;
+    public string MarkerStart { get; set; } = "[";
+    public string MarkerEnd { get; set; } = "]";
+    public int ColorMarker { get; set; } = unchecked((int)0xFFFFD700);
+
+    // telnet spot server (Log4OM, N1MM, ...)
+    public bool TelnetEnabled { get; set; } = true;
+    public int TelnetPort { get; set; } = 7300;
+    public string TelnetSpotter { get; set; } = "SUNSKIM-#";
+    public bool TelnetAllowRemote { get; set; } = true;
 
     // spots
     public bool SendSpots { get; set; } = true;
@@ -66,6 +94,25 @@ public sealed class AppSettings
         }
         catch { }
     }
+
+    /// <summary>Parses "14000-14070, 7000-7040" (kHz) into Hz ranges.</summary>
+    public static System.Collections.Generic.List<(double lo, double hi)> ParseSegments(string? text)
+    {
+        var list = new System.Collections.Generic.List<(double lo, double hi)>();
+        if (string.IsNullOrWhiteSpace(text)) return list;
+        foreach (var part in text.Split(new[] { ',', ';', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var ab = part.Split('-');
+            if (ab.Length != 2) continue;
+            if (double.TryParse(ab[0].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double a) &&
+                double.TryParse(ab[1].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double b) &&
+                b > a)
+                list.Add((a * 1000, b * 1000));
+        }
+        return list;
+    }
+
+    public string MasterFile => string.IsNullOrWhiteSpace(MasterPath) ? MasterDb.DefaultPath : MasterPath;
 
     public AppSettings Clone() =>
         JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this))!;
