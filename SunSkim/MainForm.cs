@@ -42,6 +42,9 @@ public sealed class MainForm : Form
     private FlowLayoutPanel _bar = null!;
     private DateTime _barHideAt = DateTime.MinValue;
     private readonly Label _lblConn = new() { AutoSize = true, Text = "● TCI", Margin = new Padding(3, 6, 6, 3) };
+    private readonly Label _lblCluster = new() { AutoSize = true, Text = "● Cluster", Margin = new Padding(3, 6, 6, 3), Visible = false };
+    private readonly Label _lblCty = new() { AutoSize = true, Text = "CTY FLT ON", Margin = new Padding(3, 6, 6, 3), Padding = new Padding(3, 0, 3, 0),
+                                             BackColor = Color.FromArgb(20, 90, 140), ForeColor = Color.White, Visible = false };
     private readonly Label _lblSplit = new() { AutoSize = true, Text = "SPLIT OFF", Margin = new Padding(3, 6, 6, 3), Padding = new Padding(3, 0, 3, 0) };
     private readonly ComboBox _cmbSrc = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 62 };
     private readonly ComboBox _cmbMode = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 82 };
@@ -220,7 +223,31 @@ public sealed class MainForm : Form
         _telnet.Broadcast(TelnetServer.FormatSpot(sp.Spotter, sp.FreqHz, sp.Call, sp.Comment, sp.Utc));
     }
 
-    private void ApplyCluster()
+    private readonly ToolTip _tipBar = new();
+
+    private (string text, Color color, string tip) ClusterIndicator()
+    {
+        var c = _cluster;
+        string host = $"{_s.ClusterHost}:{_s.ClusterPort}";
+        string last = c.LastSpotUtc == default ? L.T("nessuno") : $"{c.LastSpotUtc:HH:mm:ss}Z ({(DateTime.UtcNow - c.LastSpotUtc).TotalSeconds:0} s)";
+        string info = L.F("Cluster {0}\nSpot ricevuti: {1}\nUltimo spot: {2}", host, c.SpotCount, last);
+        switch (c.State)
+        {
+            case ClusterClient.LinkState.Online:
+                // logged in but silent for a long time: probably a dead link
+                bool quiet = (DateTime.UtcNow - (c.LastDataUtc > c.LastSpotUtc ? c.LastDataUtc : c.LastSpotUtc)).TotalMinutes > 5;
+                return quiet ? ($"Cluster {c.SpotCount}", Color.Gold, info + L.T("\nNessun dato da oltre 5 minuti"))
+                             : ($"Cluster {c.SpotCount}", Color.LimeGreen, L.T("Collegato") + "\n" + info);
+            case ClusterClient.LinkState.Connecting:
+                return ("Cluster …", Color.Gold, L.T("Collegamento in corso") + "\n" + info);
+            case ClusterClient.LinkState.Error:
+                return ("Cluster ERR", Color.IndianRed, L.T("Errore: ") + c.LastError + L.T("\nNuovo tentativo ogni 30 s") + "\n" + info);
+            default:
+                return ("Cluster off", Color.Gray, info);
+        }
+    }
+
+        private void ApplyCluster()
     {
         string key = _s.ClusterEnabled ? $"{_s.ClusterHost}|{_s.ClusterPort}|{_s.ClusterLogin}|{_s.ClusterCommands}" : "";
         if (key == _clusterKey) return;
@@ -289,6 +316,8 @@ public sealed class MainForm : Form
         bar.Controls.Add(_btnConnect);
         bar.Controls.Add(_cmbMode);
         bar.Controls.Add(_lblSplit);
+        bar.Controls.Add(_lblCty);
+        bar.Controls.Add(_lblCluster);
         bar.Controls.Add(_cmbBw);
         bar.Controls.Add(new Label { Text = "dB", AutoSize = true, Margin = new Padding(3, 6, 0, 3) });
         bar.Controls.Add(_numThr);
@@ -311,13 +340,14 @@ public sealed class MainForm : Form
         var def = DefaultBounds(wa);
         Rectangle r = def;
         // bounds saved by the old vertical layout (taller than wide) are ignored
-        if (_s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue && _s.WinW > _s.WinH)
+        if (_s.WindowLayout >= 2 && _s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue && _s.WinW > _s.WinH)
         {
             var saved = new Rectangle(_s.WinX, _s.WinY, _s.WinW, _s.WinH);
             foreach (var scr in Screen.AllScreens)
                 if (scr.WorkingArea.IntersectsWith(saved)) { r = saved; break; }
         }
         Bounds = r;
+        _s.WindowLayout = 2;
     }
 
     private void ResetWindowSize()
@@ -327,12 +357,12 @@ public sealed class MainForm : Form
         Bounds = DefaultBounds(scr);
     }
 
-    /// <summary>Full width, 1/4 height; session 1 at the bottom of the screen, the next sessions stacked above it.</summary>
+    /// <summary>Full width, 1/4 height; session 1 at the top of the screen, the next sessions stacked below it.</summary>
     private static Rectangle DefaultBounds(Rectangle wa)
     {
         int h = wa.Height / 4;
         int slot = (AppSettings.Session - 1) % 4;
-        return new Rectangle(wa.Left, wa.Bottom - h * (slot + 1), wa.Width, h);
+        return new Rectangle(wa.Left, wa.Top + h * slot, wa.Width, h);
     }
 
     private void ShowBar(double seconds)
@@ -427,6 +457,7 @@ public sealed class MainForm : Form
         else _eng.CallAllowed = null;
         _callAllowed = _eng.CallAllowed;
         _eng.ShowUnknownWhenFiltered = _s.ShowUnknownCountry;
+        _eng.IsValidPrefix = cty == null ? null : call => cty.Lookup(call) != null;
         _map.CountryOf = cty == null ? null : call => cty.Lookup(call)?.Name;
     }
 
@@ -517,6 +548,8 @@ public sealed class MainForm : Form
             bool five = _eng.Now - ch.FiveNnAt < _s.FiveNnHoldSec;
             string tail = ch.Text.Length > 60 ? ch.Text.ToString(ch.Text.Length - 60, 60) : ch.Text.ToString();
             bool cq = tail.Contains("CQ") || tail.Contains("TEST");
+            // the vote replaced a partial/busted copy: its spot goes away at once
+            if (ch.PreviousCallsign is { } prev && TextAnalyzer.Related(prev, ch.Callsign!)) _spots.Remove(prev, ch.FreqHz);
             _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq);
         };
         _eng.FiveNnFound += ch =>
@@ -693,8 +726,21 @@ public sealed class MainForm : Form
         int visible = 0;
         foreach (var c in snap) if (c.Visible) visible++;
         string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
-        string clu = _s.ClusterEnabled ? (_cluster.Connected ? $" · Cluster {_cluster.SpotCount}" : " · Cluster off") : "";
-        string flt = _callAllowed != null ? $" · {L.T("filtro")} {_s.AllowedCountries.Count} country" : "";
+        // cluster link indicator: green = logged in, yellow = connecting, red = error (retrying)
+        var (cluText, cluCol, cluTip) = ClusterIndicator();
+        _lblCluster.Visible = _s.ClusterEnabled;
+        _lblCluster.Text = "● " + cluText; _lblCluster.ForeColor = cluCol;
+        if (_tipBar.GetToolTip(_lblCluster) != cluTip) _tipBar.SetToolTip(_lblCluster, cluTip);
+        bool ctyOn = _callAllowed != null;
+        _lblCty.Visible = ctyOn;
+        if (ctyOn)
+        {
+            string ctip = L.F("Filtro country attivo: {0} country", _s.AllowedCountries.Count) +
+                          (_s.CountryPresetName.Length > 0 ? L.F("\nPreset: {0}", _s.CountryPresetName) : "");
+            if (_tipBar.GetToolTip(_lblCty) != ctip) _tipBar.SetToolTip(_lblCty, ctip);
+        }
+        _map.Badges = new[] { (_s.ClusterEnabled ? "● " + cluText : "", cluCol), (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)) };
+        string clu = "", flt = "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
         string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";

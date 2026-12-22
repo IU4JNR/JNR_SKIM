@@ -144,3 +144,29 @@ public sealed class CtyDb
         return db;
     }
 }
+
+/// <summary>Named lists of approved countries (e.g. one per contest), shared by all sessions.</summary>
+public static class CountryPresets
+{
+    public static string PathFor => Path.Combine(AppSettings.Dir, "country_presets.json");
+
+    public static SortedDictionary<string, List<string>> Load(string? path = null)
+    {
+        try
+        {
+            path ??= PathFor;
+            if (!File.Exists(path)) return new(StringComparer.OrdinalIgnoreCase);
+            var d = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<string>>>(File.ReadAllText(path));
+            return new SortedDictionary<string, List<string>>(d ?? new(), StringComparer.OrdinalIgnoreCase);
+        }
+        catch { return new(StringComparer.OrdinalIgnoreCase); }
+    }
+
+    public static void Save(SortedDictionary<string, List<string>> presets, string? path = null)
+    {
+        path ??= PathFor;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path + ".tmp", System.Text.Json.JsonSerializer.Serialize(presets, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        File.Move(path + ".tmp", path, true);
+    }
+}

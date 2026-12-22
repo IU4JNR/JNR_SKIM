@@ -612,6 +612,42 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         $"labels: 5NN first on row 0, overlaps spread over 3 rows ({string.Join(" ", pl.Select(p => $"r{p.Row}@{p.Left:0}"))})");
 }
 
+// ---- Test 9b: vote on repeated readings (cases from a real SmartSDR log) ----
+{
+    (string? call, List<string> shown) Vote(string text, Func<string, bool>? known = null)
+    {
+        var ta = new TextAnalyzer { RepeatsRequired = 2, IsKnown = known, IsValidPrefix = c => cty.Lookup(c) != null };
+        var shown = new List<string>();
+        foreach (char ch in text + " ") { ta.Feed(ch, out _, out bool nc); if (nc) shown.Add(ta.Callsign!); }
+        return (ta.Callsign, shown);
+    }
+    var cases = new (string text, string want, Func<string, bool>? known)[]
+    {
+        ("CQ IZ8E IZ8EYP IZ8EYP I8EYP IZ8P IZ8EYP TEST IZ8EYP I8EYP", "IZ8EYP", null),
+        ("SV4R V4RTG SV4RTG S4RTG SV4RTG SV4I SV4RTG V4LTG SV4RTG", "SV4RTG", null),
+        ("OH3G H3GD OH3GD OH3GD H3GD OH3GD", "OH3GD", null),
+        ("CQ EA5AAFK EA5AAF EA5AAF", "EA5AAF", null),
+        ("TU DF1XCDE DF1XC DF1XC", "DF1XC", null),
+        ("L7MAJ DL7MAJ DL7MAJ L7MAJ DL7MAJ", "DL7MAJ", null),
+        ("R6OU RK6O RK6OU RK6OU RK6E RK6OU", "RK6OU", null),
+        ("I8EYP I8EYP IZ8EYP", "IZ8EYP", c => c == "IZ8EYP"),
+        ("TK2ABC IK2ABC IK2ABC 5NN IK2ABC", "IK2ABC", null),
+        ("IU4JNR IU4JNR IU4JNR IK2ABC IK2ABC IK2ABC IK2ABC IK2ABC", "IK2ABC", null),
+    };
+    bool allOk = true;
+    foreach (var (text, want, known) in cases)
+    {
+        var (call, shown) = Vote(text, known);
+        bool ok = call == want && shown.Count <= 3 && shown.Count(x => x != want && !SunSkim.Dsp.TextAnalyzer.IsFragment(x, want)) <= 1;
+        Console.WriteLine($"    {(ok ? "ok " : "BAD")} {want,-8} <- {string.Join(" > ", shown)}");
+        allOk &= ok;
+    }
+    Check(allOk, "vote on repeated readings: the sensible call wins (IZ8EYP, SV4RTG, OH3GD, EA5AAF, DF1XC …)");
+    Check(SunSkim.Dsp.TextAnalyzer.IsFragment("I8EYP", "IZ8EYP") && SunSkim.Dsp.TextAnalyzer.IsFragment("SV4I", "SV4RTG") &&
+          SunSkim.Dsp.TextAnalyzer.IsFragment("H3GD", "OH3GD") && !SunSkim.Dsp.TextAnalyzer.Related("IU4JNR", "IK2ABC") &&
+          !SunSkim.Dsp.TextAnalyzer.Related("DL7MAJ", "DL5XYZ"), "partial-copy rules");
+}
+
 // ---- Test 10: external DX cluster relayed through the telnet server with the country filter ----
 {
     var p1 = SunSkim.ClusterClient.ParseLine("DX de IK4XYZ-#:  14025.0  JA1ZZZ       CW 18 dB 25 WPM CQ             1512Z");
@@ -661,12 +697,25 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     cc.Start("127.0.0.1", 7398, "iu4jnr", "set/skimmer");
     clusterSrv.Wait(10000);
     reader.Wait(10000);
+    var linkState = cc.State; var lastSpot = cc.LastSpotUtc;
     cc.Stop(); tel2.Stop(); cl.Stop();
     var dx = got.Where(l => l.StartsWith("DX de")).ToList();
     foreach (var l in dx) Console.WriteLine("    telnet <- " + l);
     Check(loginSeen == "IU4JNR" && cmdSeen == "set/skimmer" && cc.SpotCount == 4, $"cluster login + commands ({loginSeen}, {cmdSeen}, {cc.SpotCount} spots)");
     Check(dx.Count == 2 && dx.Any(l => l.Contains("I2ABC") && l.Contains("W3LPL")) && dx.Any(l => l.Contains("OE3XYZ")) && !dx.Any(l => l.Contains("JA1ZZZ") || l.Contains("DL9ZZ")),
           "cluster spots relayed to telnet clients with the country filter");
+    Check(linkState is SunSkim.ClusterClient.LinkState.Online or SunSkim.ClusterClient.LinkState.Error && lastSpot != default && cc.State == SunSkim.ClusterClient.LinkState.Off,
+          $"cluster link indicator state ({linkState})");
+    var bad = new SunSkim.ClusterClient();
+    bad.Start("127.0.0.1", 7396, "IU4JNR", "");
+    System.Threading.Thread.Sleep(1500);
+    Check(bad.State == SunSkim.ClusterClient.LinkState.Error && bad.LastError.Length > 0, $"cluster indicator shows an error when the cluster is unreachable ({bad.LastError})");
+    bad.Stop();
+    string pp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "jnr_presets_test.json");
+    var presets = new SortedDictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase) { ["Contest Sicilia"] = new() { "Italy" }, ["DACH"] = new() { "Austria", "Fed. Rep. of Germany", "Switzerland" } };
+    SunSkim.CountryPresets.Save(presets, pp);
+    var back = SunSkim.CountryPresets.Load(pp);
+    Check(back.Count == 2 && back["dach"].Count == 3 && back["Contest Sicilia"][0] == "Italy", "country filter presets saved and recalled");
 }
 
 // ---- Test 11: update check (versions, GitHub release JSON) ----

@@ -32,6 +32,18 @@ public sealed class SpotManager
     private bool Connected => _radio()?.IsConnected == true;
     private void Del(string label) => _radio()?.DeleteSpot(label);
 
+    /// <summary>Delete one spot (a busted copy replaced by the right call).</summary>
+    public void Remove(string label, double nearHz)
+    {
+        label = Sanitize(label);
+        lock (_lock)
+        {
+            if (!_sent.TryGetValue(label, out var v) || Math.Abs(v.freq - nearHz) > 300) return;
+            _sent.Remove(label);
+        }
+        Del(label);
+    }
+
     public bool MarkersShown => _markersShown;
 
     public void Spot(string label, double freqHz, SigMode mode, bool fiveNn, double snrDb, double wpm, bool cq = false)
@@ -40,6 +52,7 @@ public sealed class SpotManager
         if (fiveNn && !s.Spot5nn) fiveNn = false;
         label = Sanitize(label);
         if (label.Length == 0) return;
+        if (mode == SigMode.Cw && wpm > 60) return;        // speed estimate gone wild: noise, not a station
         var now = DateTime.UtcNow;
         bool dropAnon = false;
         lock (_lock)

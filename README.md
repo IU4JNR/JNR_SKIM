@@ -1,4 +1,4 @@
-# JNR_SKM V1.1 by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
+# JNR_SKM V1.2 by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
 
 *(nuovo nome di SunSkim)*
 
@@ -84,7 +84,7 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
 Nella scheda **Country** delle impostazioni si spuntano uno o più country DXCC (con casella di ricerca).
 Con il filtro attivo vengono mostrate, evidenziate e inviate come spot (radio, SmartSDR, telnet) solo le
 stazioni dei country approvati; le altre vengono scartate. Le stazioni senza nominativo si possono
-mostrare o nascondere. Il country viene ricavato dal file **cty.dat** di AD1C (country-files.com): una copia è
+mostrare o nascondere. Le selezioni si possono salvare come **preset** con un nome (es. per un contest regionale) e richiamare o modificare in seguito. Con il filtro attivo compare l'indicatore **CTY FLT ON**. Il country viene ricavato dal file **cty.dat** di AD1C (country-files.com): una copia è
 inclusa nel programma, e si può aggiornare da impostazioni (Scarica ora, URL modificabile, aggiornamento
 automatico ogni N giorni) o caricare da file. Il country appare anche nel tooltip del nominativo.
 
@@ -92,7 +92,7 @@ automatico ogni N giorni) o caricare da file. Il country appare anche nel toolti
 
 Nella scheda **Cluster** si inserisce un DX cluster (host, porta, nominativo di login, comandi opzionali dopo il
 login, es. `set/skimmer`). Gli spot del cluster vengono inoltrati dal server telnet di JNR_SKM (es. a Log4OM)
-insieme a quelli dello skimmer, con lo stesso filtro country. Riconnessione automatica.
+insieme a quelli dello skimmer, con lo stesso filtro country. Riconnessione automatica. L'indicatore **● Cluster** è verde se collegato, giallo durante il collegamento o se non arrivano dati da 5 minuti, rosso in caso di errore.
 
 ## Aggiornamenti
 

@@ -588,7 +588,9 @@ public sealed class FlexRadio : IRadioSource
     public void SendSpot(string label, double freqHz, string mode, int argb, string text)
     {
         DeleteSpot(label);
+        // with the silence rule JNR_SKM removes the spot itself: the radio must not drop it first
         int life = Math.Max(1, _s().SpotLifetimeMin) * 60;
+        if (_s().SpotSilenceSec > 0) life = Math.Max(life, 7200);
         string cmd = string.Format(CultureInfo.InvariantCulture,
             "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=JNR_SKM spotter_callsign={6} timestamp={7} lifetime_seconds={4} comment={5}",
             freqHz / 1e6, Enc(label), mode.ToUpperInvariant(), unchecked((uint)argb), life, Enc(text),

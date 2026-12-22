@@ -1,4 +1,4 @@
-# JNR_SKM V1.1 by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR)
+# JNR_SKM V1.2 by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR)
 
 JNR_SKM decodes CW and RTTY stations from the IQ stream of your SDR, highlights the 5NN in split pile-ups and
 sends the decoded spots back to the radio's panadapter and to your logger.
@@ -21,7 +21,7 @@ sends the decoded spots back to the radio's panadapter and to your logger.
 
 In the **Country** settings tab tick one or more DXCC countries (with a search box). With the filter on, only
 stations from the approved countries are shown, highlighted and spotted (radio, SmartSDR, telnet); the others are
-dropped. Stations without a callsign can be shown or hidden. The country comes from AD1C's **cty.dat**
+dropped. Stations without a callsign can be shown or hidden. Selections can be saved as named **presets** (e.g. for a regional contest) and recalled or updated later. With the filter on, a **CTY FLT ON** indicator is shown. The country comes from AD1C's **cty.dat**
 (country-files.com): a copy is built in, and it can be updated from Settings (Download now, editable URL, automatic
 update every N days) or loaded from a file. The country is also shown in the callsign tooltip.
 
@@ -29,7 +29,7 @@ update every N days) or loaded from a file. The country is also shown in the cal
 
 In the **Cluster** tab enter a DX cluster (host, port, login callsign, optional commands after login such as
 `set/skimmer`). Cluster spots are relayed by the JNR_SKM telnet server (e.g. to Log4OM) together with the skimmer
-spots, with the same country filter. Reconnects automatically.
+spots, with the same country filter. Reconnects automatically. The **● Cluster** indicator is green when logged in, yellow while connecting or after 5 minutes without data, red on error.
 
 ## Updates
 

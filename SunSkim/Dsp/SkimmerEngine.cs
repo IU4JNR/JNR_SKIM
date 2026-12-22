@@ -30,6 +30,7 @@ public sealed class SkimChannel
     internal double WordLastT;
     internal float[] BufA = Array.Empty<float>(), BufB = Array.Empty<float>();
     public string? Callsign => Ta.Callsign;
+    public string? PreviousCallsign => Ta.PreviousCallsign;
     public double Wpm => Cw?.Wpm ?? 45.45;
 }
 
@@ -73,6 +74,10 @@ public sealed class SkimmerEngine
     public List<(double lo, double hi)> RttySegments { get; set; } = new();
     public Func<string, bool>? IsKnownCall { get; set; }  // MASTER.DTA lookup
     public bool OnlyKnownCalls { get; set; }
+    /// <summary>Optional: the call's prefix belongs to a real country (cty.dat).</summary>
+    public Func<string, bool>? IsValidPrefix { get; set; }
+    /// <summary>CW copies faster than this are noise, not a station: no spot.</summary>
+    public double MaxSpotWpm { get; set; } = 60;
     public double DuplicateCallHz { get; set; } = 200;
     /// <summary>Country filter: null = off; otherwise only calls it accepts are shown and spotted.</summary>
     public Func<string, bool>? CallAllowed { get; set; }
@@ -374,7 +379,7 @@ public sealed class SkimmerEngine
         MarkDuplicateCalls();
         foreach (var d in _channels.Where(c => c.Duplicate && c.Callsign != null))
         {
-            var twin = _channels.FirstOrDefault(c => !c.Duplicate && c.Callsign != null && SimilarCalls(c.Callsign, d.Callsign!));
+            var twin = _channels.FirstOrDefault(c => !c.Duplicate && c.Callsign != null && TextAnalyzer.Related(c.Callsign, d.Callsign!));
             _dupBlock.Add((d.FreqHz, t + 120, twin?.Callsign ?? d.Callsign!));
         }
         // a blocked frequency stays blocked only while its stronger twin is still on the air
@@ -502,7 +507,10 @@ public sealed class SkimmerEngine
             for (int b = a + 1; b < _channels.Count; b++)
             {
                 var y = _channels[b];
-                if (y.Duplicate || y.Callsign == null || !SimilarCalls(y.Callsign, x.Callsign) || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
+                if (y.Duplicate || y.Callsign == null || !TextAnalyzer.Related(y.Callsign, x.Callsign) || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
+                // a partial copy goes, whatever its strength; otherwise the weaker one goes
+                if (TextAnalyzer.IsFragment(x.Callsign, y.Callsign)) { x.Duplicate = true; break; }
+                if (TextAnalyzer.IsFragment(y.Callsign, x.Callsign)) { y.Duplicate = true; continue; }
                 if (y.SnrDb > x.SnrDb) { x.Duplicate = true; break; }
                 y.Duplicate = true;
             }
@@ -531,8 +539,9 @@ public sealed class SkimmerEngine
     {
         if (DuplicateCallHz <= 0 || ch.Callsign == null) return false;
         foreach (var o in _channels)
-            if (o != ch && !o.Duplicate && o.Callsign != null && SimilarCalls(o.Callsign, ch.Callsign) &&
-                Math.Abs(o.FreqHz - ch.FreqHz) <= DuplicateCallHz && o.SnrDb >= ch.SnrDb)
+            if (o != ch && !o.Duplicate && o.Callsign != null && TextAnalyzer.Related(o.Callsign, ch.Callsign) &&
+                Math.Abs(o.FreqHz - ch.FreqHz) <= DuplicateCallHz &&
+                (TextAnalyzer.IsFragment(ch.Callsign, o.Callsign) || (o.SnrDb >= ch.SnrDb && !TextAnalyzer.IsFragment(o.Callsign, ch.Callsign))))
                 return true;
         return false;
     }
@@ -550,6 +559,7 @@ public sealed class SkimmerEngine
         ch.Ta.RepeatsRequired = CallRepeats;
         ch.Ta.IsKnown = w => IsKnownCall?.Invoke(w) ?? false;
         ch.Ta.OnlyKnownNow = () => OnlyKnownCalls && IsKnownCall != null;
+        ch.Ta.IsValidPrefix = w => IsValidPrefix?.Invoke(w) ?? true;
     }
 
     // ---- ghost filter: characters are collected into words, implausible words are dropped ----
@@ -596,6 +606,7 @@ public sealed class SkimmerEngine
         bool reportable = ch.Mode == SigMode.Cw ? !ch.FskSuspect : (ch.RttyConfirmed || Mode == DecodeMode.Rtty);
         if (!reportable || ch.Duplicate) return;
         if (!Allowed(ch)) return;                   // country filter: no highlight, no spot
+        if (ch.Mode == SigMode.Cw && ch.Wpm > MaxSpotWpm) return;   // speed estimate gone wild: noise, not a station
         if (call && HasStrongerTwin(ch)) { ch.Duplicate = true; return; }   // weaker copy: no spot, removed next cycle
         if (five && FiveNnAllowed(ch.FreqHz))
         {

@@ -20,27 +20,33 @@ public sealed class SettingsForm : Form
     private readonly CheckBox _cFilter = Chk(L.T("Mostra e invia solo le stazioni dei country selezionati"));
     private readonly CheckBox _cUnknown = Chk(L.T("Mostra anche le stazioni senza nominativo"));
     private readonly TextBox _cSearch = new() { Width = 300, PlaceholderText = "" };
-    private readonly CheckedListBox _cList = new() { Width = 460, Height = 300, CheckOnClick = true, IntegralHeight = false };
+    private readonly CheckedListBox _cList = new() { Width = 600, Height = 320, CheckOnClick = true, IntegralHeight = false };
     private readonly Label _cCount = new() { AutoSize = true };
-    private readonly Label _cStatus = new() { AutoSize = true, MaximumSize = new Size(460, 0) };
+    private readonly Label _cStatus = new() { AutoSize = true, MaximumSize = new Size(600, 0) };
     private readonly Button _cDownload = new() { Text = L.T("Scarica ora"), AutoSize = true };
     private readonly Button _cBrowse = new() { Text = L.T("Carica file…"), AutoSize = true };
     private readonly Button _cNone = new() { Text = L.T("Nessuno"), AutoSize = true };
     private bool _filling;
-    private readonly TextBox _cUrl = new() { Width = 330 };
+    private readonly ComboBox _cPreset = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 230 };
+    private readonly Button _cLoad = new() { Text = L.T("Richiama"), AutoSize = true };
+    private readonly Button _cSave = new() { Text = L.T("Salva preset"), AutoSize = true };
+    private readonly Button _cDelete = new() { Text = L.T("Elimina"), AutoSize = true };
+    private SortedDictionary<string, List<string>> _presets = CountryPresets.Load();
+    private string _presetName = "";
+    private readonly TextBox _cUrl = new() { Width = 420 };
     private readonly NumericUpDown _cAuto = Num(0, 60);
     // cluster
     private readonly CheckBox _clOn = Chk(L.T("Collegati a un DX cluster e inoltra i suoi spot al server telnet"));
     private readonly TextBox _clHost = new() { Width = 220 };
     private readonly NumericUpDown _clPort = Num(1, 65535);
     private readonly TextBox _clLogin = new() { Width = 120, CharacterCasing = CharacterCasing.Upper };
-    private readonly TextBox _clCmds = new() { Width = 330 };
+    private readonly TextBox _clCmds = new() { Width = 420 };
     private readonly CheckBox _clFilter = Chk(L.T("Applica il filtro country agli spot del cluster"));
     // updates
     private readonly CheckBox _upData = Chk(L.T("Verifica nuove versioni di MASTER.DTA e cty.dat e scaricale"));
     private readonly CheckBox _upProg = Chk(L.T("Verifica nuove release di JNR_SKM su GitHub"));
     private readonly Button _upNow = new() { Text = L.T("Verifica ora"), AutoSize = true };
-    private readonly Label _upStatus = new() { AutoSize = true, MaximumSize = new Size(460, 0) };
+    private readonly Label _upStatus = new() { AutoSize = true, MaximumSize = new Size(600, 0) };
     /// <summary>Set when "Verifica ora" found a newer program release.</summary>
     public UpdateChecker.Release? FoundRelease { get; private set; }
 
@@ -71,8 +77,8 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _dupHz = Num(0, 2000);
     private readonly CheckBox _rttyRev = Chk(L.T("RTTY invertito (mark = tono basso)"));
     private readonly CheckBox _limits = Chk(L.T("Applica limiti di banda (CW e RTTY solo nei rispettivi segmenti)"));
-    private readonly TextBox _cwSeg = new() { Multiline = true, Width = 420, Height = 48, ScrollBars = ScrollBars.Vertical };
-    private readonly TextBox _rySeg = new() { Multiline = true, Width = 420, Height = 48, ScrollBars = ScrollBars.Vertical };
+    private readonly TextBox _cwSeg = new() { Multiline = true, Width = 560, Height = 48, ScrollBars = ScrollBars.Vertical };
+    private readonly TextBox _rySeg = new() { Multiline = true, Width = 560, Height = 48, ScrollBars = ScrollBars.Vertical };
     // spots / telnet / markers
     private readonly CheckBox _spots = Chk(L.T("Invia spot al SunSDR2 (TCI)"));
     private readonly CheckBox _spot5 = Chk(L.T("Spot evidenziato quando si decodifica 5NN"));
@@ -90,10 +96,10 @@ public sealed class SettingsForm : Form
     // master
     private readonly CheckBox _useMaster = Chk(L.T("Usa MASTER.DTA: nominativo noto = confermato subito"));
     private readonly CheckBox _onlyMaster = Chk(L.T("Spot solo per nominativi presenti in MASTER.DTA"));
-    private readonly TextBox _mUrl = new() { Width = 330 };
-    private readonly TextBox _mPath = new() { Width = 330 };
+    private readonly TextBox _mUrl = new() { Width = 420 };
+    private readonly TextBox _mPath = new() { Width = 420 };
     private readonly NumericUpDown _mAuto = Num(0, 60);
-    private readonly Label _mStatus = new() { AutoSize = true, MaximumSize = new Size(440, 0) };
+    private readonly Label _mStatus = new() { AutoSize = true, MaximumSize = new Size(600, 0) };
     private readonly Button _mDownload = new() { Text = L.T("Scarica ora"), AutoSize = true };
     private readonly Button _mBrowse = new() { Text = L.T("Carica file…"), AutoSize = true };
     // display
@@ -118,7 +124,7 @@ public sealed class SettingsForm : Form
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
         Font = new Font("Segoe UI", 9f);
-        ClientSize = new Size(520, 560);
+        ClientSize = new Size(680, 620);
 
         var tabs = new TabControl { Dock = DockStyle.Fill };
         tabs.TabPages.Add(Page(L.T("Decodifica"), t =>
@@ -169,7 +175,7 @@ public sealed class SettingsForm : Form
             Full(t, _tRemote);
             Full(t, new Label
             {
-                AutoSize = true, MaximumSize = new Size(470, 0), ForeColor = Color.DimGray,
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Log4OM: Cluster → aggiungi un nodo con indirizzo 127.0.0.1 e la porta indicata. ") +
                        L.T("Il server chiede 'login:' e accetta qualsiasi nominativo.")
             });
@@ -179,6 +185,9 @@ public sealed class SettingsForm : Form
             Header(t, L.T("Filtro country (DXCC, file cty.dat)"));
             Full(t, _cFilter);
             Full(t, _cUnknown);
+            var pr = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+            pr.Controls.AddRange(new Control[] { _cPreset, _cLoad, _cSave, _cDelete });
+            Row(t, L.T("Preset"), pr);
             Row(t, L.T("Cerca"), _cSearch);
             Full(t, _cList);
             var cb = new FlowLayoutPanel { AutoSize = true };
@@ -202,7 +211,7 @@ public sealed class SettingsForm : Form
             Full(t, _clFilter);
             Full(t, new Label
             {
-                AutoSize = true, MaximumSize = new Size(460, 0), ForeColor = Color.DimGray,
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Gli spot del cluster vengono inviati ai client del server telnet (es. Log4OM) insieme a quelli dello skimmer. Il server telnet deve essere attivo.")
             });
         }));
@@ -244,7 +253,7 @@ public sealed class SettingsForm : Form
             Row(t, L.T("Canale DAX IQ"), _fDax);
             Full(t, new Label
             {
-                AutoSize = true, MaximumSize = new Size(470, 0), ForeColor = Color.DimGray,
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("In SmartSDR assegnare il canale DAX IQ scelto al panadapter da decodificare (menu DAX del panadapter). ") +
                        L.T("Lo split è attivo quando la trasmissione è sulla slice B dello stesso panadapter (VFO A = slice A, VFO B = slice TX).")
             });
@@ -349,6 +358,15 @@ public sealed class SettingsForm : Form
             BeginInvoke(new Action(UpdateCount));
         };
         _cNone.Click += (_, _) => { _allowed.Clear(); FillCountries(); };
+        _presetName = s.CountryPresetName;
+        FillPresets(_presetName);
+        _cLoad.Click += (_, _) => LoadPreset();
+        _cPreset.SelectionChangeCommitted += (_, _) => BeginInvoke(new Action(LoadPreset));
+        _cSave.Click += (_, _) => SavePreset();
+        _cDelete.Click += (_, _) => DeletePreset();
+        var ptip = new ToolTip();
+        ptip.SetToolTip(_cPreset, L.T("Scegli un preset, oppure scrivi un nome nuovo e premi Salva preset"));
+        ptip.SetToolTip(_cSave, L.T("Salva i country spuntati con il nome scritto a sinistra (stesso nome = modifica il preset)"));
         _cDownload.Click += async (_, _) => await DownloadCty();
         _cBrowse.Click += (_, _) => BrowseCty();
     }
@@ -382,6 +400,7 @@ public sealed class SettingsForm : Form
         s.MasterPath = _mPath.Text.Trim(); s.MasterAutoUpdateDays = (int)_mAuto.Value;
         s.CountryFilter = _cFilter.Checked; s.ShowUnknownCountry = _cUnknown.Checked;
         s.AllowedCountries = _allowed.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        s.CountryPresetName = _presetName;
         s.CtyUrl = _cUrl.Text.Trim().Length > 0 ? _cUrl.Text.Trim() : CtyDb.DefaultUrl; s.CtyAutoUpdateDays = (int)_cAuto.Value;
         s.ClusterEnabled = _clOn.Checked; s.ClusterHost = _clHost.Text.Trim(); s.ClusterPort = (int)_clPort.Value;
         s.ClusterLogin = _clLogin.Text.Trim(); s.ClusterCommands = _clCmds.Text.Trim(); s.ClusterUseCountryFilter = _clFilter.Checked;
@@ -443,6 +462,51 @@ public sealed class SettingsForm : Form
         }
         _upStatus.Text = sb.ToString().TrimEnd();
         _upNow.Enabled = true;
+    }
+
+    private void FillPresets(string select)
+    {
+        _cPreset.Items.Clear();
+        foreach (var k in _presets.Keys) _cPreset.Items.Add(k);
+        _cPreset.Text = _presets.ContainsKey(select) ? select : "";
+    }
+
+    private void LoadPreset()
+    {
+        string name = _cPreset.Text.Trim();
+        if (!_presets.TryGetValue(name, out var list)) { _cStatus.Text = L.T("Preset non trovato."); return; }
+        _allowed.Clear();
+        foreach (var c in list) _allowed.Add(c);
+        _presetName = name;
+        FillCountries();
+        _cStatus.Text = L.F("Preset \"{0}\" richiamato: {1} country", name, list.Count);
+    }
+
+    private void SavePreset()
+    {
+        string name = _cPreset.Text.Trim();
+        if (name.Length == 0) { _cStatus.Text = L.T("Scrivi un nome per il preset."); _cPreset.Focus(); return; }
+        if (_allowed.Count == 0) { _cStatus.Text = L.T("Nessun country spuntato."); return; }
+        if (_presets.ContainsKey(name) &&
+            MessageBox.Show(this, L.F("Il preset \"{0}\" esiste già. Sostituirlo con la selezione attuale?", name), "JNR_SKM",
+                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        _presets[name] = _allowed.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        try { CountryPresets.Save(_presets); } catch (Exception ex) { _cStatus.Text = ex.Message; return; }
+        _presetName = name;
+        FillPresets(name);
+        _cStatus.Text = L.F("Preset \"{0}\" salvato: {1} country", name, _allowed.Count);
+    }
+
+    private void DeletePreset()
+    {
+        string name = _cPreset.Text.Trim();
+        if (!_presets.ContainsKey(name)) return;
+        if (MessageBox.Show(this, L.F("Eliminare il preset \"{0}\"?", name), "JNR_SKM", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        _presets.Remove(name);
+        try { CountryPresets.Save(_presets); } catch { }
+        if (_presetName == name) _presetName = "";
+        FillPresets("");
+        _cStatus.Text = L.F("Preset \"{0}\" eliminato", name);
     }
 
     private void UpdateCount() => _cCount.Text = L.F("{0} country selezionati", _allowed.Count);

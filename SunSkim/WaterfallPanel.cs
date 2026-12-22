@@ -51,6 +51,8 @@ public sealed class WaterfallPanel : Control
     private Rectangle _menuHandle;
     /// <summary>Optional callsign → country name, shown in the tooltip.</summary>
     public Func<string, string?>? CountryOf { get; set; }
+    /// <summary>Small coloured indicators drawn after the status line (cluster link, country filter).</summary>
+    public (string Text, Color Color)[] Badges { get; set; } = Array.Empty<(string, Color)>();
     private readonly ToolTip _tip = new() { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 15000 };
     private int _tipId = -1;
 
@@ -228,6 +230,20 @@ public sealed class WaterfallPanel : Control
             using var sbg = new SolidBrush(Color.FromArgb(170, 8, 10, 18));
             g.FillRectangle(sbg, 4, wfTop + 4, sz.Width + 8, sz.Height + 4);
             TextRenderer.DrawText(g, Status, small, new Point(8, wfTop + 6), Color.FromArgb(200, 210, 230));
+        }
+        {
+            int bx = Status.Length > 0 ? 4 + TextRenderer.MeasureText(Status, small).Width + 14 : 4;
+            foreach (var (text, col) in Badges)
+            {
+                if (text.Length == 0) continue;
+                var bsz = TextRenderer.MeasureText(text, small);
+                using var bb = new SolidBrush(Color.FromArgb(200, 8, 10, 18));
+                using var bp = new Pen(col);
+                g.FillRectangle(bb, bx, wfTop + 4, bsz.Width + 6, bsz.Height + 4);
+                g.DrawRectangle(bp, bx, wfTop + 4, bsz.Width + 6, bsz.Height + 4);
+                TextRenderer.DrawText(g, text, small, new Point(bx + 3, wfTop + 6), col);
+                bx += bsz.Width + 12;
+            }
         }
         bool blink = (Environment.TickCount / 350) % 2 == 0;
         if (Alert.Length > 0)

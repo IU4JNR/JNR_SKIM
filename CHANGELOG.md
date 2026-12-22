@@ -3,6 +3,18 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.2
+
+- Better callsign decoding: every reading is a vote and the most sensible copy wins. Partial or busted copies (I8EYP, IZ8E for IZ8EYP; V4RTG, SV4I for SV4RTG; H3GD for OH3GD) are pooled on the full call instead of becoming spots of their own; MASTER.DTA and the cty.dat prefixes help the vote.
+- Words glued to the call are removed (EA5AAFK → EA5AAF, DF1XCDE → DF1XC).
+- When the vote corrects a call, the spot of the wrong copy is deleted at once.
+- CW copies faster than 60 WPM are treated as noise and never spotted.
+- SmartSDR: spots are no longer dropped by the radio before JNR_SKM removes them ("Invalid spot index").
+- Cluster link indicator in the menu bar and over the waterfall: green = logged in, yellow = connecting or silent for 5 minutes, red = error (retrying); the tooltip shows host, spots received and last spot.
+- "CTY FLT ON" indicator when the country filter is on.
+- Country filter presets: save the ticked countries under a name (e.g. for a regional contest), recall, update or delete them in the Country tab.
+- The window now opens at the top of the screen (further sessions stacked below); the Settings window is wider.
+
 ## 1.1.2
 
 - Clicking a spot centres the waterfall on its frequency (the history slides sideways instead of being cleared). Outside the decode window the waterfall is dimmed, so it stays clear what is being decoded.

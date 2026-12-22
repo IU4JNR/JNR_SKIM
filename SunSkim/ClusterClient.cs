@@ -28,6 +28,13 @@ public sealed class ClusterClient : IDisposable
     public string Host { get; private set; } = "";
     public int Port { get; private set; }
     public bool Connected { get; private set; }
+    public enum LinkState { Off, Connecting, Online, Error }
+    /// <summary>Off = not used, Connecting = connecting or logging in, Online = logged in, Error = last attempt failed (retrying).</summary>
+    public LinkState State { get; private set; } = LinkState.Off;
+    public bool LoggedIn { get; private set; }
+    public DateTime LastSpotUtc { get; private set; }
+    public DateTime LastDataUtc { get; private set; }
+    public DateTime ConnectedSinceUtc { get; private set; }
     public string LastError { get; private set; } = "";
     public int SpotCount;
 
@@ -54,7 +61,8 @@ public sealed class ClusterClient : IDisposable
         Stop();
         Host = host.Trim(); Port = port; _login = login.Trim().ToUpperInvariant();
         _commands = commands.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (Host.Length == 0 || _login.Length == 0) { LastError = L.T("host o nominativo mancante"); return; }
+        if (Host.Length == 0 || _login.Length == 0) { LastError = L.T("host o nominativo mancante"); State = LinkState.Error; return; }
+        State = LinkState.Connecting; LastError = "";
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         _ = Task.Run(() => Loop(ct));
@@ -65,6 +73,7 @@ public sealed class ClusterClient : IDisposable
         try { _cts?.Cancel(); } catch { }
         try { _tcp?.Close(); } catch { }
         _cts = null; _tcp = null;
+        State = LinkState.Off; LoggedIn = false;
         if (Connected) { Connected = false; StatusChanged?.Invoke("off"); }
     }
 
@@ -74,6 +83,8 @@ public sealed class ClusterClient : IDisposable
         {
             try
             {
+                if (State != LinkState.Error) State = LinkState.Connecting;
+                LoggedIn = false;
                 using var tcp = new TcpClient { NoDelay = true };
                 _tcp = tcp;
                 using (var cto = CancellationTokenSource.CreateLinkedTokenSource(ct))
@@ -83,7 +94,7 @@ public sealed class ClusterClient : IDisposable
                 }
                 var ns = tcp.GetStream();
                 var enc = Encoding.Latin1;
-                Connected = true; LastError = "";
+                Connected = true; ConnectedSinceUtc = DateTime.UtcNow; State = LinkState.Connecting;
                 StatusChanged?.Invoke("on");
                 bool loggedIn = false;
                 var sb = new StringBuilder();
@@ -106,6 +117,8 @@ public sealed class ClusterClient : IDisposable
                         throw new IOException(L.T("nessun dato dal cluster"));
                     }
                     if (n <= 0) throw new IOException(L.T("connessione chiusa dal cluster"));
+                    LastDataUtc = DateTime.UtcNow;
+                    if (loggedIn && !LoggedIn) { LoggedIn = true; State = LinkState.Online; LastError = ""; }
                     sb.Append(enc.GetString(buf, 0, n));
                     string all = sb.ToString();
                     // prompt without newline: "login:", "Please enter your call:"
@@ -126,7 +139,7 @@ public sealed class ClusterClient : IDisposable
                         string line = all[..nl].TrimEnd('\r', '\a', '\0');
                         all = all[(nl + 1)..];
                         var sp = ParseLine(line);
-                        if (sp != null) { Interlocked.Increment(ref SpotCount); SpotReceived?.Invoke(sp); }
+                        if (sp != null) { Interlocked.Increment(ref SpotCount); LastSpotUtc = DateTime.UtcNow; LoggedIn = true; State = LinkState.Online; SpotReceived?.Invoke(sp); }
                     }
                     sb.Clear(); sb.Append(all.Length > 4096 ? all[^4096..] : all);
                 }
@@ -134,9 +147,12 @@ public sealed class ClusterClient : IDisposable
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 LastError = ex.Message;
+                State = LinkState.Error;
             }
             catch { }
+            LoggedIn = false;
             if (Connected) { Connected = false; StatusChanged?.Invoke("off"); }
+            if (!ct.IsCancellationRequested && State != LinkState.Error) { State = LinkState.Error; if (LastError.Length == 0) LastError = L.T("connessione chiusa dal cluster"); }
             try { await Task.Delay(TimeSpan.FromSeconds(30), ct).ConfigureAwait(false); } catch { }
         }
     }

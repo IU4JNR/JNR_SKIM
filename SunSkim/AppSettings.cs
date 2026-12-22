@@ -38,6 +38,7 @@ public sealed class AppSettings
     public bool CountryFilter { get; set; } = false;
     public System.Collections.Generic.List<string> AllowedCountries { get; set; } = new();
     public bool ShowUnknownCountry { get; set; } = false;
+    public string CountryPresetName { get; set; } = "";   // preset last recalled or saved (shown in the tooltip)
     public string CtyUrl { get; set; } = "https://www.country-files.com/cty/cty.dat";
     public int CtyAutoUpdateDays { get; set; } = 7;      // 0 = only manual download
 
@@ -101,6 +102,8 @@ public sealed class AppSettings
     public int WinY { get; set; } = int.MinValue;
     public int WinW { get; set; } = 0;
     public int WinH { get; set; } = 0;
+    /// <summary>2 = window at the top of the screen (from 1.2): older saved positions are not used.</summary>
+    public int WindowLayout { get; set; } = 0;
 
     public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM");
     private static string OldDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SunSkim");
