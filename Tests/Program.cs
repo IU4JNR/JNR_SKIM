@@ -708,7 +708,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
           $"cluster link indicator state ({linkState})");
     var bad = new SunSkim.ClusterClient();
     bad.Start("127.0.0.1", 7396, "IU4JNR", "");
-    System.Threading.Thread.Sleep(1500);
+    for (int w = 0; w < 100 && bad.State != SunSkim.ClusterClient.LinkState.Error; w++) System.Threading.Thread.Sleep(100);   // Windows retries a refused connection for ~2 s
     Check(bad.State == SunSkim.ClusterClient.LinkState.Error && bad.LastError.Length > 0, $"cluster indicator shows an error when the cluster is unreachable ({bad.LastError})");
     bad.Stop();
     string pp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "jnr_presets_test.json");
