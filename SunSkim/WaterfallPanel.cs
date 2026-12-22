@@ -46,6 +46,8 @@ public sealed class WaterfallPanel : Control
     private readonly int[] _palette = BuildPalette();
     private readonly List<(Rectangle r, ChannelView v)> _hits = new();
     private Rectangle _menuHandle;
+    /// <summary>Optional callsign → country name, shown in the tooltip.</summary>
+    public Func<string, string?>? CountryOf { get; set; }
     private readonly ToolTip _tip = new() { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 15000 };
     private int _tipId = -1;
 
@@ -322,6 +324,8 @@ public sealed class WaterfallPanel : Control
             {
                 _tipId = v.Id;
                 string head = $"{v.FreqHz / 1000.0:F2} kHz  {v.Mode}  {v.SnrDb:0} dB" + (v.Mode == SigMode.Cw ? $"  {v.Wpm:0} wpm" : "");
+                string? country = v.Callsign != null ? CountryOf?.Invoke(v.Callsign) : null;
+                if (country != null) head += "\n" + v.Callsign + " — " + country;
                 _tip.SetToolTip(this, head + "\n" + v.Text + L.T("\n(clic = sintonizza ") + (Split ? "VFO B" : "VFO A") + ")");
             }
             return;

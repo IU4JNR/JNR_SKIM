@@ -1,4 +1,4 @@
-# JNR_SKM V1.0 by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
+# JNR_SKM V1.1 by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
 
 *(nuovo nome di SunSkim)*
 
@@ -78,6 +78,28 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
     il traffico con la radio è registrato in `%APPDATA%\JNR_SKM\smartsdr.log` (tasto destro → *Apri log SmartSDR*).
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
     sintonizza la slice RX (o la slice TX in split).
+
+## Filtro country
+
+Nella scheda **Country** delle impostazioni si spuntano uno o più country DXCC (con casella di ricerca).
+Con il filtro attivo vengono mostrate, evidenziate e inviate come spot (radio, SmartSDR, telnet) solo le
+stazioni dei country approvati; le altre vengono scartate. Le stazioni senza nominativo si possono
+mostrare o nascondere. Il country viene ricavato dal file **cty.dat** di AD1C (country-files.com): una copia è
+inclusa nel programma, e si può aggiornare da impostazioni (Scarica ora, URL modificabile, aggiornamento
+automatico ogni N giorni) o caricare da file. Il country appare anche nel tooltip del nominativo.
+
+## Cluster telnet esterno
+
+Nella scheda **Cluster** si inserisce un DX cluster (host, porta, nominativo di login, comandi opzionali dopo il
+login, es. `set/skimmer`). Gli spot del cluster vengono inoltrati dal server telnet di JNR_SKM (es. a Log4OM)
+insieme a quelli dello skimmer, con lo stesso filtro country. Riconnessione automatica.
+
+## Aggiornamenti
+
+All'avvio e ogni 12 ore JNR_SKM controlla se sul server ci sono versioni più recenti di **MASTER.DTA** e
+**cty.dat** e le scarica, e se su GitHub c'è una nuova release del programma: in quel caso nella barra del menu
+a scomparsa compare il pulsante verde **⬆ Aggiorna a Vx.y**; con un clic scarica l'installer, lo avvia in
+modalità silenziosa e riapre il programma. La scheda **Aggiornamenti** ha le opzioni e il pulsante *Verifica ora*.
 
 ## Lingua / Language
 

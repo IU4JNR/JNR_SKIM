@@ -1,4 +1,4 @@
-# JNR_SKM V1.0 by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR)
+# JNR_SKM V1.1 by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR)
 
 JNR_SKM decodes CW and RTTY stations from the IQ stream of your SDR, highlights the 5NN in split pile-ups and
 sends the decoded spots back to the radio's panadapter and to your logger.
@@ -16,6 +16,27 @@ sends the decoded spots back to the radio's panadapter and to your logger.
   duplicate calls within 200 Hz removed (strongest kept), MASTER.DTA download and lookup.
 - Vertical colour display: full height, 1/4 of the screen, resizable; click a station to tune VFO A (VFO B in split).
 - Multiple sessions at once, each with its own settings.
+
+## Country filter
+
+In the **Country** settings tab tick one or more DXCC countries (with a search box). With the filter on, only
+stations from the approved countries are shown, highlighted and spotted (radio, SmartSDR, telnet); the others are
+dropped. Stations without a callsign can be shown or hidden. The country comes from AD1C's **cty.dat**
+(country-files.com): a copy is built in, and it can be updated from Settings (Download now, editable URL, automatic
+update every N days) or loaded from a file. The country is also shown in the callsign tooltip.
+
+## External telnet cluster
+
+In the **Cluster** tab enter a DX cluster (host, port, login callsign, optional commands after login such as
+`set/skimmer`). Cluster spots are relayed by the JNR_SKM telnet server (e.g. to Log4OM) together with the skimmer
+spots, with the same country filter. Reconnects automatically.
+
+## Updates
+
+At start-up and every 12 hours JNR_SKM checks the servers for newer **MASTER.DTA** and **cty.dat** files and
+downloads them, and checks GitHub for a new program release: when there is one, a green **⬆ Update to Vx.y**
+button appears in the auto-hiding menu bar; one click downloads the installer, runs it silently and restarts the
+program. The **Updates** tab has the options and a *Check now* button.
 
 ## Install
 

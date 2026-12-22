@@ -13,9 +13,9 @@ AppName=JNR_SKM
 AppVersion={#MyAppVersion}
 AppVerName=JNR_SKM V{#MyShortVer}
 AppPublisher=IU4JNR
-AppPublisherURL=https://github.com/IU4JNR/SUNSKIM
-AppSupportURL=https://github.com/IU4JNR/SUNSKIM/issues
-AppUpdatesURL=https://github.com/IU4JNR/SUNSKIM/releases
+AppPublisherURL=https://github.com/IU4JNR/JNR_SKIM
+AppSupportURL=https://github.com/IU4JNR/JNR_SKIM/issues
+AppUpdatesURL=https://github.com/IU4JNR/JNR_SKIM/releases
 VersionInfoVersion={#MyAppVersion}
 DefaultDirName={autopf}\JNR_SKM
 UsePreviousAppDir=no
@@ -83,6 +83,8 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""JNR_SKM"""; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""JNR_SKM"" dir=in action=allow program=""{app}\JNR_SKM.exe"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode
 Filename: "{app}\JNR_SKM.exe"; Description: "{cm:LaunchProgram,JNR_SKM}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; automatic update from the program (silent install): start it again
+Filename: "{app}\JNR_SKM.exe"; Flags: nowait skipifnotsilent runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""JNR_SKM"""; Flags: runhidden; RunOnceId: "DelFirewallRule"; Check: IsAdminInstallMode

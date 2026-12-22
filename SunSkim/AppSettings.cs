@@ -33,6 +33,25 @@ public sealed class AppSettings
     public bool RttyReverse { get; set; } = false;
     public int CallRepeats { get; set; } = 2;
     public int DuplicateCallHz { get; set; } = 200;
+
+    // country filter (cty.dat)
+    public bool CountryFilter { get; set; } = false;
+    public System.Collections.Generic.List<string> AllowedCountries { get; set; } = new();
+    public bool ShowUnknownCountry { get; set; } = false;
+    public string CtyUrl { get; set; } = "https://www.country-files.com/cty/cty.dat";
+    public int CtyAutoUpdateDays { get; set; } = 7;      // 0 = only manual download
+
+    // updates
+    public bool CheckDataUpdates { get; set; } = true;   // look for newer MASTER.DTA / cty.dat on the servers
+    public bool CheckProgramUpdates { get; set; } = true; // look for a new JNR_SKM release on GitHub
+
+    // external DX cluster, relayed through the telnet server
+    public bool ClusterEnabled { get; set; } = false;
+    public string ClusterHost { get; set; } = "";
+    public int ClusterPort { get; set; } = 7300;
+    public string ClusterLogin { get; set; } = "";
+    public string ClusterCommands { get; set; } = "";       // sent after login, separated by ';'
+    public bool ClusterUseCountryFilter { get; set; } = true;
     public int CwBandwidthHz { get; set; } = 100;
     public int RttyBandwidthHz { get; set; } = 80;
     public double MinSnrDb { get; set; } = 11;

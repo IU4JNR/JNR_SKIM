@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -17,6 +18,14 @@ public sealed class MainForm : Form
     private readonly SpotManager _spots;
     private readonly TelnetServer _telnet = new();
     private volatile MasterDb? _master;
+    private volatile CtyDb? _cty;
+    private volatile Func<string, bool>? _callAllowed;          // country filter, null = off
+    private readonly ClusterClient _cluster = new();
+    private string _clusterKey = "";
+    private UpdateChecker.Release? _release;
+    private bool _updating;
+    private readonly System.Windows.Forms.Timer _checkTimer = new() { Interval = 12 * 3600 * 1000 };
+    private readonly Button _btnUpdate = new() { AutoSize = true, Visible = false };
     private int _telnetPortRunning = -1;
     private bool _telnetRemoteRunning;
     private readonly BlockingCollection<(float[] iq, int n, int fs)> _iqQueue = new(boundedCapacity: 1000);
@@ -56,6 +65,7 @@ public sealed class MainForm : Form
         _spots = new SpotManager(() => _radio, () => _s, _telnet);
         _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
+        _cty = CtyDb.LoadDefault(CtyDb.DefaultPath);
         Text = $"JNR_SKM V{AppVersion()}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
                (AppSettings.Session > 1 ? L.F("  [sessione {0}]", AppSettings.Session) : "");
         BackColor = Color.FromArgb(16, 18, 24);
@@ -75,11 +85,22 @@ public sealed class MainForm : Form
         _timer.Tick += (_, _) => UiTick();
         _timer.Start();
         if (_s.AutoConnect) Connect();
-        AutoUpdateMaster();
+        _cluster.SpotReceived += OnClusterSpot;
+        _cluster.StatusChanged += st => _alerts.Enqueue(st == "on" ? L.F("Cluster {0} collegato", _cluster.Host) : L.F("Cluster {0} scollegato", _cluster.Host));
+        _checkTimer.Tick += (_, _) => { _ = CheckDataFiles(); _ = CheckProgram(false); };
+        _checkTimer.Start();
+        _ = StartupChecks();
+    }
+
+    private async System.Threading.Tasks.Task StartupChecks()
+    {
+        await System.Threading.Tasks.Task.Delay(8000);
+        await CheckProgram(false);
+        await CheckDataFiles();
     }
 
     /// <summary>"1.0", "1.0.2", or "1.1.0-beta1" from the informational version.</summary>
-    private static string AppVersion()
+    internal static string AppVersion()
     {
         var asm = typeof(MainForm).Assembly;
         var info = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
@@ -93,12 +114,117 @@ public sealed class MainForm : Form
 
     // ------------------------------------------------------------------ MASTER.DTA
 
-    private void AutoUpdateMaster()
+    /// <summary>
+    /// MASTER.DTA and cty.dat: download when the server has a newer file (Last-Modified), or, when the
+    /// server says nothing, when the local copy is older than the set number of days.
+    /// </summary>
+    private async System.Threading.Tasks.Task CheckDataFiles()
     {
-        if (_s.MasterAutoUpdateDays <= 0) return;
-        var path = _s.MasterFile;
-        if (File.Exists(path) && (DateTime.Now - File.GetLastWriteTime(path)).TotalDays < _s.MasterAutoUpdateDays) return;
-        _ = DownloadMaster(false);
+        if (AppSettings.Session > 1) return;                  // one session is enough to keep the files fresh
+        if (await NeedsUpdate(_s.MasterUrl, _s.MasterFile, _s.MasterAutoUpdateDays)) await DownloadMaster(false);
+        if (await NeedsUpdate(_s.CtyUrl, CtyDb.DefaultPath, _s.CtyAutoUpdateDays, embedded: true)) await DownloadCty();
+    }
+
+    private async System.Threading.Tasks.Task<bool> NeedsUpdate(string url, string path, int days, bool embedded = false)
+    {
+        bool exists = File.Exists(path);
+        if (!exists && embedded && days <= 0 && !_s.CheckDataUpdates) return false;
+        if (_s.CheckDataUpdates)
+        {
+            var newer = await UpdateChecker.RemoteIsNewerAsync(url, path);
+            if (newer != null) return newer.Value;
+        }
+        if (days <= 0) return false;
+        return !exists || (DateTime.Now - File.GetLastWriteTime(path)).TotalDays >= days;
+    }
+
+    private async System.Threading.Tasks.Task DownloadCty()
+    {
+        try
+        {
+            var db = await CtyDb.DownloadAsync(_s.CtyUrl, CtyDb.DefaultPath);
+            _cty = db;
+            BeginInvoke(new Action(PushEngineConfig));
+            _alerts.Enqueue(L.F("cty.dat aggiornato: versione {0}", db.Version));
+        }
+        catch (Exception ex) { _alerts.Enqueue(L.T("cty.dat non scaricato: ") + ex.Message); }
+    }
+
+    // ------------------------------------------------------------------ program update
+
+    private async System.Threading.Tasks.Task CheckProgram(bool interactive)
+    {
+        if (!_s.CheckProgramUpdates && !interactive) return;
+        try
+        {
+            var r = await UpdateChecker.LatestReleaseAsync();
+            if (r != null && UpdateChecker.IsNewer(r.Version, AppVersion())) ShowUpdate(r);
+        }
+        catch { /* offline: try again later */ }
+    }
+
+    private void ShowUpdate(UpdateChecker.Release r)
+    {
+        if (InvokeRequired) { BeginInvoke(new Action(() => ShowUpdate(r))); return; }
+        bool first = _release == null || _release.Version != r.Version;
+        _release = r;
+        _btnUpdate.Text = L.F("⬆ Aggiorna a V{0}", r.Display);
+        _btnUpdate.Visible = true;
+        if (first) { _alerts.Enqueue(L.F("Nuova versione JNR_SKM V{0} disponibile", r.Display)); ShowBar(8); }
+    }
+
+    private async void StartUpdate()
+    {
+        var r = _release;
+        if (r == null || _updating) return;
+        if (r.SetupUrl == null)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(r.PageUrl) { UseShellExecute = true }); } catch { }
+            return;
+        }
+        bool top = TopMost; TopMost = false;
+        var ok = MessageBox.Show(this, L.F("Scaricare e installare JNR_SKM V{0}?\n\nIl programma verrà chiuso e riaperto al termine dell'installazione.", r.Display),
+                                 "JNR_SKM", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        TopMost = top;
+        if (ok != DialogResult.OK) return;
+        _updating = true;
+        _btnUpdate.Enabled = false;
+        try
+        {
+            var prog = new Progress<int>(pc => _btnUpdate.Text = L.F("Download {0}%", pc));
+            string setup = await UpdateChecker.DownloadSetupAsync(r, prog);
+            string lang = L.En ? "english" : "italian";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setup,
+                $"/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LANG={lang}") { UseShellExecute = true });
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _updating = false;
+            _btnUpdate.Enabled = true;
+            _btnUpdate.Text = L.F("⬆ Aggiorna a V{0}", r.Display);
+            MessageBox.Show(this, L.T("Aggiornamento non riuscito:\n") + ex.Message, "JNR_SKM", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    // ------------------------------------------------------------------ DX cluster
+
+    private void OnClusterSpot(ClusterClient.ClusterSpot sp)
+    {
+        var s = _s;
+        if (!s.TelnetEnabled || !_telnet.Running) return;
+        var allowed = _callAllowed;
+        if (s.ClusterUseCountryFilter && allowed != null && !allowed(sp.Call)) return;
+        _telnet.Broadcast(TelnetServer.FormatSpot(sp.Spotter, sp.FreqHz, sp.Call, sp.Comment, sp.Utc));
+    }
+
+    private void ApplyCluster()
+    {
+        string key = _s.ClusterEnabled ? $"{_s.ClusterHost}|{_s.ClusterPort}|{_s.ClusterLogin}|{_s.ClusterCommands}" : "";
+        if (key == _clusterKey) return;
+        _clusterKey = key;
+        if (key.Length == 0) _cluster.Stop();
+        else _cluster.Start(_s.ClusterHost, _s.ClusterPort, _s.ClusterLogin.Length > 0 ? _s.ClusterLogin : "NOCALL", _s.ClusterCommands);
     }
 
     private async System.Threading.Tasks.Task DownloadMaster(bool interactive)
@@ -137,11 +263,13 @@ public sealed class MainForm : Form
         {
             c.BackColor = Color.FromArgb(34, 38, 48); c.ForeColor = Color.Gainsboro;
         }
-        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew })
+        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew, _btnUpdate })
         {
             b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(40, 46, 60); b.ForeColor = Color.Gainsboro;
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 100);
         }
+        _btnUpdate.BackColor = Color.FromArgb(30, 110, 50); _btnUpdate.ForeColor = Color.White;
+        _btnUpdate.FlatAppearance.BorderColor = Color.FromArgb(80, 200, 110);
         var tip = new ToolTip();
         tip.SetToolTip(_cmbMode, L.T("Modo di decodifica"));
         tip.SetToolTip(_cmbSrc, L.T("Sorgente IQ: TCI (SunSDR2/ExpertSDR3) o SmartSDR (FlexRadio DAX IQ)"));
@@ -150,6 +278,8 @@ public sealed class MainForm : Form
         tip.SetToolTip(_lblSplit, L.T("Stato split letto dalla radio"));
         tip.SetToolTip(_btnSettings, L.T("Impostazioni"));
         tip.SetToolTip(_btnNew, L.T("Apri una nuova sessione (impostazioni separate)"));
+        tip.SetToolTip(_btnUpdate, L.T("È disponibile una nuova release su GitHub: clic per scaricarla e installarla"));
+        _btnUpdate.Click += (_, _) => StartUpdate();
         tip.SetToolTip(_btnClear, L.T("Cancella le stazioni decodificate"));
 
         bar.Controls.Add(_lblConn);
@@ -164,6 +294,7 @@ public sealed class MainForm : Form
         bar.Controls.Add(_chkTop);
         bar.Controls.Add(_btnSettings);
         bar.Controls.Add(_btnNew);
+        bar.Controls.Add(_btnUpdate);
 
         Controls.Add(_map);
         Controls.Add(bar);
@@ -260,6 +391,7 @@ public sealed class MainForm : Form
             _telnetRemoteRunning = _s.TelnetAllowRemote;
             if (!_telnet.Running) _alerts.Enqueue(L.F("Telnet porta {0}: {1}", _s.TelnetPort, _telnet.LastError));
         }
+        ApplyCluster();
     }
 
     private void PushEngineConfig()
@@ -284,6 +416,16 @@ public sealed class MainForm : Form
         var m = _master;
         _eng.IsKnownCall = _s.UseMaster && m != null ? m.Contains : null;
         _eng.OnlyKnownCalls = _s.OnlyMasterCalls;
+        var cty = _cty;
+        if (_s.CountryFilter && cty != null && _s.AllowedCountries.Count > 0)
+        {
+            var allowed = new HashSet<string>(_s.AllowedCountries, StringComparer.Ordinal);
+            _eng.CallAllowed = call => cty.Lookup(call) is { } en && allowed.Contains(en.Name);
+        }
+        else _eng.CallAllowed = null;
+        _callAllowed = _eng.CallAllowed;
+        _eng.ShowUnknownWhenFiltered = _s.ShowUnknownCountry;
+        _map.CountryOf = cty == null ? null : call => cty.Lookup(call)?.Name;
     }
 
     private void WireEvents()
@@ -388,11 +530,13 @@ public sealed class MainForm : Form
 
     private void OpenSettings()
     {
-        using var f = new SettingsForm(_s, () => _master);
+        using var f = new SettingsForm(_s, () => _master, () => _cty);
         bool top = TopMost;
         TopMost = false;
         var res = f.ShowDialog(this);
         if (f.NewMaster != null) _master = f.NewMaster;
+        if (f.NewCty != null) { _cty = f.NewCty; ApplySettings(); }
+        if (f.FoundRelease != null) ShowUpdate(f.FoundRelease);
         if (res == DialogResult.OK)
         {
             var old = _s;
@@ -532,11 +676,13 @@ public sealed class MainForm : Form
         int visible = 0;
         foreach (var c in snap) if (c.Visible) visible++;
         string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
+        string clu = _s.ClusterEnabled ? (_cluster.Connected ? $" · Cluster {_cluster.SpotCount}" : " · Cluster off") : "";
+        string flt = _callAllowed != null ? $" · {L.T("filtro")} {_s.AllowedCountries.Count} country" : "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
         string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
         string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
-        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
+        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}";
 
         UpdateBar();
 
@@ -575,6 +721,8 @@ public sealed class MainForm : Form
         }
         _s.Save();
         Disconnect();
+        _cluster.Stop();
+        _checkTimer.Stop();
         _telnet.Stop();
         _running = false;
         _iqQueue.CompleteAdding();

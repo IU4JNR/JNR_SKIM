@@ -73,7 +73,10 @@ public sealed class SkimmerEngine
     public List<(double lo, double hi)> RttySegments { get; set; } = new();
     public Func<string, bool>? IsKnownCall { get; set; }  // MASTER.DTA lookup
     public bool OnlyKnownCalls { get; set; }
-    public double DuplicateCallHz { get; set; } = 200;   // same call within this distance: keep the strongest (0 = off)
+    public double DuplicateCallHz { get; set; } = 200;
+    /// <summary>Country filter: null = off; otherwise only calls it accepts are shown and spotted.</summary>
+    public Func<string, bool>? CallAllowed { get; set; }
+    public bool ShowUnknownWhenFiltered { get; set; }   // same call within this distance: keep the strongest (0 = off)
 
     private double _usedCwBw = -1, _usedRyBw = -1;
 
@@ -130,6 +133,7 @@ public sealed class SkimmerEngine
                 if (c.Duplicate) continue;
                 bool visible = c.Mode == SigMode.Cw ? ((c.Wpm < 60 || c.Callsign != null) && c.Text.Length > 0 && !c.FskSuspect) : (Mode == DecodeMode.Rtty || c.RttyConfirmed) && c.Text.Length > 0;
                 if (GhostFilter >= 2 && c.Callsign == null) visible = false;
+                if (visible && !Allowed(c)) visible = false;
                 double fiveAgo = FiveNnAllowed(c.FreqHz) ? _time - c.FiveNnAt : double.PositiveInfinity;
                 list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
                     fiveAgo, c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar, visible));
@@ -533,6 +537,14 @@ public sealed class SkimmerEngine
         return false;
     }
 
+    /// <summary>Country filter: a call outside the approved countries, or no call at all unless allowed, is hidden.</summary>
+    private bool Allowed(SkimChannel c)
+    {
+        var f = CallAllowed;
+        if (f == null) return true;
+        return c.Callsign == null ? ShowUnknownWhenFiltered : f(c.Callsign);
+    }
+
     private void SetupAnalyzer(SkimChannel ch)
     {
         ch.Ta.RepeatsRequired = CallRepeats;
@@ -583,6 +595,7 @@ public sealed class SkimmerEngine
         ch.Ta.Feed(c, out bool five, out bool call);
         bool reportable = ch.Mode == SigMode.Cw ? !ch.FskSuspect : (ch.RttyConfirmed || Mode == DecodeMode.Rtty);
         if (!reportable || ch.Duplicate) return;
+        if (!Allowed(ch)) return;                   // country filter: no highlight, no spot
         if (call && HasStrongerTwin(ch)) { ch.Duplicate = true; return; }   // weaker copy: no spot, removed next cycle
         if (five && FiveNnAllowed(ch.FreqHz))
         {
