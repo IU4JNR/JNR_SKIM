@@ -58,6 +58,35 @@ jobs:
           path: |
             out/JNR_SKM_V*.exe
 
+      - name: Release notes
+        shell: pwsh
+        run: |
+          $short = "${{ steps.ver.outputs.short }}"; $v = "${{ steps.ver.outputs.version }}"
+          $head = @(
+            "JNR_SKM V$short by IU4JNR — CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR).",
+            "",
+            "- **JNR_SKM_V$($short)_Setup.exe** — installer: choose English or Italian at the start; installs to Program Files with a Start menu entry, optional desktop icon, Windows firewall rule and uninstaller.",
+            "- **JNR_SKM_V$short.exe** — portable single executable, no installation needed.",
+            "",
+            "Requirements: Windows 10/11 64-bit. No .NET installation required."
+          )
+          $news = @()
+          if (Test-Path CHANGELOG.md) {
+            $take = $false
+            foreach ($line in Get-Content CHANGELOG.md) {
+              if ($line -match '^## ') {
+                $ver = $line.Substring(3).Trim()
+                if ($take) { break }
+                $take = ($ver -eq $short -or $ver -eq $v)
+                continue
+              }
+              if ($take) { $news += $line }
+            }
+          }
+          $body = $head
+          if (($news -join "").Trim().Length -gt 0) { $body += @("", "### What's new") + $news }
+          $body | Set-Content -Encoding utf8 out\release-notes.md
+
       - name: Release
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta')
         uses: softprops/action-gh-release@v2
@@ -72,10 +101,4 @@ jobs:
             out/JNR_SKM_V${{ steps.ver.outputs.short }}_Setup.exe
             out/JNR_SKM_V${{ steps.ver.outputs.short }}.exe
           overwrite_files: true
-          body: |
-            JNR_SKM V${{ steps.ver.outputs.short }} by IU4JNR — CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR).
-
-            - **JNR_SKM_V${{ steps.ver.outputs.short }}_Setup.exe** — installer: choose English or Italian at the start; installs to Program Files with a Start menu entry, optional desktop icon, Windows firewall rule and uninstaller.
-            - **JNR_SKM_V${{ steps.ver.outputs.short }}.exe** — portable single executable, no installation needed.
-
-            Requirements: Windows 10/11 64-bit. No .NET installation required.
+          body_path: out/release-notes.md
