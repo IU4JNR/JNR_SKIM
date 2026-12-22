@@ -578,6 +578,21 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(ok && SunSkim.L.T("Pulisci") == "Pulisci", "English / Italian user interface texts");
 }
 
+// ---- Test 9: callsign labels under the horizontal waterfall, up to 3 rows ----
+{
+    var li = new List<SunSkim.LabelLayout.Item>
+    {
+        new(500, 120, 10), new(520, 120, 50), new(540, 120, 1000), new(560, 120, 5), new(900, 120, 1), new(5, 120, 1)
+    };
+    var pl = SunSkim.LabelLayout.Assign(li, 1000, 3);
+    bool noOverlap = true;
+    for (int i = 0; i < pl.Length; i++)
+        for (int j = i + 1; j < pl.Length; j++)
+            if (pl[i].Row >= 0 && pl[i].Row == pl[j].Row && pl[i].Left < pl[j].Left + 120 && pl[j].Left < pl[i].Left + 120) noOverlap = false;
+    Check(noOverlap && pl[2].Row == 0 && pl[4].Row == 0 && pl.Count(p => p.Row >= 0) >= 5 && pl.All(p => p.Row < 3) && pl[5].Left >= 0,
+        $"labels: 5NN first on row 0, overlaps spread over 3 rows ({string.Join(" ", pl.Select(p => $"r{p.Row}@{p.Left:0}"))})");
+}
+
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
 return failures == 0 ? 0 : 1;
 

@@ -68,7 +68,7 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _hold5 = Num(3, 300);
     private readonly ComboBox _lang = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly CheckBox _beep = Chk(L.T("Avviso sonoro su 5NN"));
-    private readonly NumericUpDown _font = new() { Minimum = 7, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Width = 90 };
+    private readonly NumericUpDown _font = new() { Minimum = 7, Maximum = 24, DecimalPlaces = 1, Increment = 0.5m, Width = 90 };
     private readonly Button _cCw = new() { Text = "CW", Width = 70 };
     private readonly Button _cRy = new() { Text = "RTTY", Width = 70 };
     private readonly Button _c5 = new() { Text = "5NN", Width = 70 };

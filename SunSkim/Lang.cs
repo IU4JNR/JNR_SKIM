@@ -46,6 +46,8 @@ public static class L
     private static readonly Dictionary<string, string> Map = new(StringComparer.Ordinal)
     {
         ["In primo piano"] = "Always on top",
+        ["Sempre in primo piano"] = "Always on top",
+        ["Ripristina dimensioni (larghezza piena, 1/4 di altezza)"] = "Reset size (full width, 1/4 height)",
         ["Pulisci"] = "Clear",
         ["Connetti"] = "Connect",
         ["Disconnetti"] = "Disconnect",

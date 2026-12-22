@@ -27,7 +27,9 @@ public sealed class MainForm : Form
     private volatile bool _running = true;
     private long _iqBlocks;
 
-    private readonly BandMapPanel _map = new() { Dock = DockStyle.Fill };
+    private readonly WaterfallPanel _map = new() { Dock = DockStyle.Fill };
+    private FlowLayoutPanel _bar = null!;
+    private DateTime _barHideAt = DateTime.MinValue;
     private readonly Label _lblConn = new() { AutoSize = true, Text = "● TCI", Margin = new Padding(3, 6, 6, 3) };
     private readonly Label _lblSplit = new() { AutoSize = true, Text = "SPLIT OFF", Margin = new Padding(3, 6, 6, 3), Padding = new Padding(3, 0, 3, 0) };
     private readonly ComboBox _cmbSrc = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 62 };
@@ -39,8 +41,7 @@ public sealed class MainForm : Form
     private readonly Button _btnSettings = new() { Text = "⚙", Width = 30 };
     private readonly Button _btnNew = new() { Text = "+", Width = 30 };
     private readonly Button _btnConnect = new() { Text = L.T("Connetti"), AutoSize = true };
-    private readonly Label _lblInfo = new() { Dock = DockStyle.Top, Height = 20, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
-    private readonly Label _lblAlert = new() { Dock = DockStyle.Bottom, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Text = "" };
+    private string _alertText = "";
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 60 };
     private DateTime _alertUntil = DateTime.MinValue;
     private bool _alertIs5nn;
@@ -55,13 +56,12 @@ public sealed class MainForm : Form
         _spots = new SpotManager(() => _radio, () => _s, _telnet);
         _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
-        var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
-        Text = $"JNR_SKM V{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
+        Text = $"JNR_SKM V{AppVersion()}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
                (AppSettings.Session > 1 ? L.F("  [sessione {0}]", AppSettings.Session) : "");
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
-        MinimumSize = new Size(260, 300);
+        MinimumSize = new Size(480, 140);
         KeyPreview = true;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -76,6 +76,19 @@ public sealed class MainForm : Form
         _timer.Start();
         if (_s.AutoConnect) Connect();
         AutoUpdateMaster();
+    }
+
+    /// <summary>"1.0", "1.0.2", or "1.1.0-beta1" from the informational version.</summary>
+    private static string AppVersion()
+    {
+        var asm = typeof(MainForm).Assembly;
+        var info = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+        string v = info?.InformationalVersion ?? "";
+        int plus = v.IndexOf('+');
+        if (plus >= 0) v = v[..plus];
+        if (v.Contains('-')) return v;
+        var ver = asm.GetName().Version ?? new Version(1, 0, 0);
+        return $"{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}";
     }
 
     // ------------------------------------------------------------------ MASTER.DTA
@@ -109,11 +122,14 @@ public sealed class MainForm : Form
 
     private void BuildUi()
     {
+        // minimal toolbar that slides over the top of the waterfall and hides itself
         var bar = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2),
-            BackColor = Color.FromArgb(24, 28, 36)
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(2),
+            BackColor = Color.FromArgb(24, 28, 36), Location = new Point(0, 0), Visible = false,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left
         };
+        _bar = bar;
         _cmbMode.Items.AddRange(new object[] { "CW", "RTTY", "CW+RTTY" });
         foreach (int bw in BwChoices) _cmbBw.Items.Add(bw >= 1000 ? $"{bw / 1000.0:0.#} kHz" : $"{bw} Hz");
         _cmbSrc.Items.AddRange(new object[] { "TCI", "Flex" });
@@ -149,16 +165,10 @@ public sealed class MainForm : Form
         bar.Controls.Add(_btnSettings);
         bar.Controls.Add(_btnNew);
 
-        _lblInfo.BackColor = Color.FromArgb(20, 22, 30);
-        _lblInfo.ForeColor = Color.FromArgb(200, 205, 220);
-        _lblAlert.BackColor = Color.FromArgb(20, 22, 30);
-        _lblAlert.ForeColor = Color.White;
-        _lblAlert.Font = new Font(Font, FontStyle.Bold);
-
         Controls.Add(_map);
-        Controls.Add(_lblAlert);
-        Controls.Add(_lblInfo);
         Controls.Add(bar);
+        bar.BringToFront();
+        Resize += (_, _) => bar.MaximumSize = new Size(ClientSize.Width, 0);
     }
 
     private void PlaceWindow()
@@ -167,7 +177,8 @@ public sealed class MainForm : Form
         var wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1040);
         var def = DefaultBounds(wa);
         Rectangle r = def;
-        if (_s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue)
+        // bounds saved by the old vertical layout (taller than wide) are ignored
+        if (_s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue && _s.WinW > _s.WinH)
         {
             var saved = new Rectangle(_s.WinX, _s.WinY, _s.WinW, _s.WinH);
             foreach (var scr in Screen.AllScreens)
@@ -183,12 +194,38 @@ public sealed class MainForm : Form
         Bounds = DefaultBounds(scr);
     }
 
-    /// <summary>Full height, 1/4 width; session 1 on the right edge, the next sessions side by side to its left.</summary>
+    /// <summary>Full width, 1/4 height; session 1 at the bottom of the screen, the next sessions stacked above it.</summary>
     private static Rectangle DefaultBounds(Rectangle wa)
     {
-        int w = wa.Width / 4;
+        int h = wa.Height / 4;
         int slot = (AppSettings.Session - 1) % 4;
-        return new Rectangle(wa.Right - w * (slot + 1), wa.Top, w, wa.Height);
+        return new Rectangle(wa.Left, wa.Bottom - h * (slot + 1), wa.Width, h);
+    }
+
+    private void ShowBar(double seconds)
+    {
+        if (!_bar.Visible) { _bar.Visible = true; _bar.BringToFront(); }
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        if (until > _barHideAt) _barHideAt = until;
+    }
+
+    /// <summary>The toolbar appears when the mouse is near the top edge and hides again shortly after it leaves.</summary>
+    private void UpdateBar()
+    {
+        var p = PointToClient(Cursor.Position);
+        bool inside = ClientRectangle.Contains(p);
+        var zone = _bar.Visible ? Rectangle.Inflate(_bar.Bounds, 6, 10) : new Rectangle(0, 0, ClientSize.Width, 10);
+        bool busy = _cmbSrc.DroppedDown || _cmbMode.DroppedDown || _cmbBw.DroppedDown || _numThr.Focused;
+        if ((inside && zone.Contains(p)) || busy) ShowBar(1.2);
+        else if (_bar.Visible && DateTime.UtcNow > _barHideAt) _bar.Visible = false;
+    }
+
+    private void ScaleUi(int step)
+    {
+        _s.FontSize = (float)Math.Clamp(Math.Round((_s.FontSize + step) * 2) / 2, 7, 24);
+        Font = new Font("Segoe UI", _s.FontSize);
+        _map.Font = new Font("Consolas", _s.FontSize);
+        _map.Invalidate();
     }
 
     private static void OpenNewSession()
@@ -279,7 +316,11 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
         menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
-        menu.Items.Add(L.T("Ripristina dimensioni (1/4 schermo, altezza piena)"), null, (_, _) => ResetWindowSize());
+        menu.Items.Add(L.T("Ripristina dimensioni (larghezza piena, 1/4 di altezza)"), null, (_, _) => ResetWindowSize());
+        var topItem = new ToolStripMenuItem(L.T("Sempre in primo piano")) { CheckOnClick = true };
+        topItem.CheckedChanged += (_, _) => { if (_chkTop.Checked != topItem.Checked) _chkTop.Checked = topItem.Checked; };
+        menu.Opening += (_, _) => topItem.Checked = _chkTop.Checked;
+        menu.Items.Add(topItem);
         menu.Items.Add(L.T("Cancella stazioni e spot"), null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
         menu.Items.Add(L.T("Scarica / aggiorna MASTER.DTA"), null, async (_, _) => await DownloadMaster(true));
         menu.Items.Add(L.T("Apri log SmartSDR"), null, (_, _) =>
@@ -289,6 +330,12 @@ public sealed class MainForm : Form
         });
         _map.ContextMenuStrip = menu;
 
+        _map.MenuHandleClicked += () => ShowBar(4);
+        _map.ScaleSteps += ScaleUi;
+        _map.FrequencyClicked += f =>
+        {
+            if (_radio.IsConnected) _radio.Tune(_eng.Split ? 1 : 0, f);
+        };
         _map.ChannelClicked += v =>
         {
             if (!_radio.IsConnected) return;
@@ -468,34 +515,30 @@ public sealed class MainForm : Form
             : L.T("In ascolto…");
 
         string F(double f) => f > 0 ? (f / 1000.0).ToString("F2", CultureInfo.InvariantCulture) : "---";
-        string win = hi > lo ? $"{F(lo)}–{F(hi)}" : "---";
         string mode = split ? $"split +{_s.SplitOffsetHz} Hz" : (_s.SpanHz > 0 ? $"±{_s.SpanHz / 2000.0:0.#} kHz" : L.T("banda IQ"));
-        _lblInfo.Text = $"A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)}  |  {win} ({mode})  {(radio.DeviceName.Length > 0 ? "| " + radio.DeviceName : "")}";
 
         while (_alerts.TryDequeue(out var msg))
         {
-            _lblAlert.Text = msg;
+            _alertText = msg;
             _alertIs5nn = msg.StartsWith("5NN");
             _alertUntil = DateTime.UtcNow.AddSeconds(_alertIs5nn ? Math.Max(3, _s.FiveNnHoldSec) : 6);
             if (_s.Beep5nn && msg.StartsWith("5NN")) System.Media.SystemSounds.Exclamation.Play();
         }
-        if (DateTime.UtcNow < _alertUntil)
-        {
-            bool blink = (Environment.TickCount / 350) % 2 == 0;
-            _lblAlert.BackColor = !_alertIs5nn ? Color.FromArgb(40, 60, 90)
-                : blink ? Color.FromArgb(_s.Color5nn) : Color.FromArgb(90, 20, 20);
-        }
-        else
-        {
-            _lblAlert.BackColor = Color.FromArgb(20, 22, 30);
-            int visible = 0;
-            foreach (var c in snap) if (c.Visible) visible++;
-            string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
-            string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
-            string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
-            string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
-            _lblAlert.Text = $"{visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
-        }
+        bool alertOn = DateTime.UtcNow < _alertUntil;
+        _map.Alert = alertOn ? _alertText : "";
+        _map.AlertIs5nn = alertOn && _alertIs5nn;
+
+        // one compact status line drawn over the waterfall's top-left corner
+        int visible = 0;
+        foreach (var c in snap) if (c.Visible) visible++;
+        string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
+        string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
+        string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
+        string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
+        string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
+        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
+
+        UpdateBar();
 
         if ((DateTime.UtcNow - _lastExpire).TotalSeconds >= 2)
         {
