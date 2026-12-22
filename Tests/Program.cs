@@ -727,6 +727,47 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(back.Count == 2 && back["dach"].Count == 3 && back["Contest Sicilia"][0] == "Italy", "country filter presets saved and recalled");
 }
 
+// ---- Test 12: TEST / DXPed mode, RBN Aggregator output ----
+{
+    var E = SkimmerEngine.CallsCq;
+    Check(E("TEST IU4JNR IU4JNR", "IU4JNR") && E("IU4JNR TEST", "IU4JNR") && E("CQ CQ DE IU4JNR K", "IU4JNR") &&
+          E("QRZ? IU4JNR", "IU4JNR") && E("CQ TEST IU4JNR", "IU4JNR") &&
+          !E("IK2ABC DE IU4JNR 5NN", "IU4JNR") && !E("IU4JNR 5NN TU", "IU4JNR") && !E("TEST DE IK2ABC IU4JNR 5NN 15", "IU4JNR"),
+          "TEST mode: calling TEST / CQ / QRZ before or after the call");
+    var st = new SunSkim.AppSettings();
+    Check(!st.IsTest && st.EffectiveSilenceSec == 60, "DXPed default: spots deleted after 60 s of silence");
+    st.OperatingMode = "TEST";
+    Check(st.IsTest && st.EffectiveSilenceSec == 40, "TEST: 30 s white border + 10 s → deleted at 40 s");
+    Check(SunSkim.SpotManager.RbnSpotter("iu4jnr") == "IU4JNR-#" && SunSkim.SpotManager.RbnSpotter("IU4JNR-#") == "IU4JNR-#", "RBN spotter name CALL-#");
+
+    // telnet server in Aggregator mode: CW Skimmer greeting, spotter CALL-#, only known calls when asked, no 5NN
+    var tr = new SunSkim.TelnetServer { AggregatorMode = true };
+    tr.Start(7395, false);
+    var rs = new SunSkim.AppSettings { TelnetEnabled = true, TelnetPort = 7395, RbnEnabled = true, RbnCall = "iu4jnr", RbnOnlyMaster = true, SendSpots = false };
+    var rsm = new SunSkim.SpotManager(() => null, () => rs, tr) { IsKnown = c => c == "IK2ABC" };
+    string greet = ""; var lines = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    var rd = System.Threading.Tasks.Task.Run(() =>
+    {
+        using var tc = new System.Net.Sockets.TcpClient("127.0.0.1", 7395);
+        var stm = tc.GetStream(); var r = new System.IO.StreamReader(stm, System.Text.Encoding.ASCII);
+        var sb3 = new System.Text.StringBuilder();
+        while (!sb3.ToString().Contains("callsign:")) sb3.Append((char)r.Read());
+        greet = sb3.ToString();
+        var wb = System.Text.Encoding.ASCII.GetBytes("IU4JNR\r\n"); stm.Write(wb, 0, wb.Length);
+        stm.ReadTimeout = 3000;
+        try { string? l; while ((l = r.ReadLine()) != null) lines.Enqueue(l); } catch { }
+    });
+    System.Threading.Thread.Sleep(800);
+    rsm.Spot("IK2ABC", 14_026_400, SigMode.Cw, false, 29, 34, true);
+    rsm.Spot("JA1ZZZ", 14_027_100, SigMode.Cw, false, 22, 28, true);       // not in MASTER.DTA: not sent
+    rsm.Spot("5NN", 14_028_000, SigMode.Cw, true, 20, 30);
+    rd.Wait(6000); tr.Stop();
+    var rl = lines.Where(l => l.StartsWith("DX de")).ToList();
+    foreach (var l in rl) Console.WriteLine("    rbn <- " + l);
+    Check(greet.Contains("Please enter your callsign:") && rl.Count == 1 && rl[0].StartsWith("DX de IU4JNR-#:") && rl[0].Contains("IK2ABC") && rl[0].Contains("CQ"),
+          "RBN Aggregator output: CW Skimmer greeting, spotter IU4JNR-#, only confirmed known calls, no 5NN");
+}
+
 // ---- Test 11: update check (versions, GitHub release JSON) ----
 {
     var V = SunSkim.UpdateChecker.ParseVersion;

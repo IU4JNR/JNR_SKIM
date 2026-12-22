@@ -11,8 +11,8 @@
     <AssemblyName>JNR_SKM</AssemblyName>
     <RootNamespace>SunSkim</RootNamespace>
     <ApplicationIcon>sunskim.ico</ApplicationIcon>
-    <Version>1.2.1</Version>
-    <InformationalVersion>1.2.1</InformationalVersion>
+    <Version>1.3.0</Version>
+    <InformationalVersion>1.3.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>JNR_SKM</Product>
     <Description>JNR_SKM - CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR) by IU4JNR</Description>
@@ -31,6 +31,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\cty.dat" LogicalName="cty.dat" />
+    <EmbeddedResource Include="..\docs\help_en.html" LogicalName="help_en.html" />
+    <EmbeddedResource Include="..\docs\help_it.html" LogicalName="help_it.html" />
   </ItemGroup>
 
 </Project>

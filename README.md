@@ -1,6 +1,6 @@
 # JNR_SKM by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR)
 
-*(formerly SunSkim)* · [Italiano](README_IT.md)
+*(formerly SunSkim)* · [Italiano](README_IT.md) · **[User guide](docs/HELP.md)** · [Guida](docs/HELP_IT.md)
 
 JNR_SKM is a multi-channel CW and RTTY skimmer for **SunSDR2 / ExpertSDR3** (via **TCI**) and **FlexRadio** (via the
 SmartSDR API and **DAX IQ**). It takes the IQ stream, decodes every station in the decode window and sends the
@@ -27,7 +27,7 @@ New releases are offered inside the program (see *Updates*).
   (right-click → *Reset size*). **Ctrl + mouse wheel** scales text and labels. *Always on top* can be switched
   on or off from the toolbar or the right-click menu.
 - **Falling waterfall** (frequency from left to right, newest line at the top) with the frequency scale on top and
-  the decoded callsigns underneath, spread over up to **3 rows** when they overlap (5NN and known calls first).
+  the decoded callsigns underneath, spread over **1 to 12 rows** (drag the divider) when they overlap (5NN and known calls first).
   Next to each callsign: CW speed in WPM (or "RY" for RTTY). The tooltip shows frequency, SNR, speed, country and text.
 - **Minimal auto-hiding toolbar**: move the mouse to the top edge or click the "▾ menu" tab.
 - **Click a station** to tune the radio to it (VFO B with split on, VFO A otherwise). Without split the waterfall is
@@ -47,6 +47,20 @@ New releases are offered inside the program (see *Updates*).
 - **Duplicate calls**: the same call (or a near copy) on two signals within 200 Hz → only the strongest is kept.
 - CW copies faster than 60 WPM are treated as noise and never spotted.
 - Without split the whole IQ band is decoded (or a span around VFO A, chosen with the mouse wheel).
+
+## Operating mode: DXPed or TEST
+
+Settings → *Spot / Telnet* → *Operating mode*:
+
+- **DXPed**: every decoded call is spotted; a spot goes after 60 s of silence; split and 5NN are active.
+- **TEST** (contests): only stations calling **CQ / TEST / QRZ** are spotted (word before or after the call); after **30 s** of
+  silence the label gets a **white border** and **10 s** later label and spot are deleted; split and 5NN are off.
+
+## RBN output
+
+The **RBN Aggregator output** (Settings → *Spot / Telnet*, off by default) makes the telnet server behave like CW Skimmer so
+that the official RBN Aggregator can forward the spots to the Reverse Beacon Network, as `CALL-#`. Only decoded and
+confirmed calls are sent (optionally only calls in MASTER.DTA). While it is on, the external DX cluster is off.
 
 ## Split, DX station and 5NN
 
@@ -72,7 +86,7 @@ New releases are offered inside the program (see *Updates*).
   `DX de JNRSKM-#:  14026.4  IK2ABC       CW  29 dB  34 WPM CQ           1634Z`.
 - **External telnet cluster** (Settings → *Cluster*): host, port, login callsign and optional commands after login
   (e.g. `set/skimmer`). Its spots are relayed by the JNR_SKM telnet server together with the skimmer spots, with the
-  same country filter. Reconnects automatically. The **● Cluster** indicator is green when logged in, yellow while
+  same country filter. Reconnects automatically, or at once with the **Reconnect** button. The **● Cluster** indicator is green when logged in, yellow while
   connecting or after 5 minutes without data, red on error; the tooltip shows host, spots received and last spot.
 
 ## Country filter

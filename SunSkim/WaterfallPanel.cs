@@ -13,7 +13,7 @@ namespace SunSkim;
 
 /// <summary>
 /// Horizontal display: frequency runs left (low) to right (high). Frequency scale on top, a falling
-/// waterfall (newest line at the top) in the middle, decoded callsigns underneath on up to 3 rows.
+/// waterfall (newest line at the top) in the middle, decoded callsigns underneath on 1–12 rows (drag the divider).
 /// </summary>
 public sealed class WaterfallPanel : Control
 {
@@ -44,6 +44,12 @@ public sealed class WaterfallPanel : Control
     public event Action<int>? WheelSteps;
     public event Action<int>? ScaleSteps;
     public event Action? MenuHandleClicked;
+    /// <summary>The divider between waterfall and callsigns was dragged: new number of rows.</summary>
+    public event Action<int>? RowsChanged;
+    /// <summary>TEST mode: labels silent this long get a white border (0 = off).</summary>
+    public double SilentBorderSec { get; set; }
+    private bool _dragDivider;
+    private bool _dragged;
 
     private Bitmap? _wf;
     private int[] _pix = Array.Empty<int>();
@@ -76,7 +82,7 @@ public sealed class WaterfallPanel : Control
         get
         {
             // keep at least 40 px of waterfall; fewer label rows on a very low window
-            int rows = Math.Clamp(MaxRows, 1, 3);
+            int rows = Math.Clamp(MaxRows, 1, 12);
             while (rows > 1 && Height - ScaleH - rows * RowH - 8 < 40) rows--;
             return rows;
         }
@@ -321,6 +327,7 @@ public sealed class WaterfallPanel : Control
             var c = items[i];
             bool five = c.FiveNnAgo < hold;
             bool stale = c.LastCharAgo > 15;
+            bool silent = SilentBorderSec > 0 && c.LastCharAgo >= SilentBorderSec;   // TEST: about to be deleted
             Color mc = c.Mode == SigMode.Cw ? CwColor : RttyColor;
             if (stale) mc = Blend(mc, Color.Gray, 0.6);
             float fx = XOf(c.FreqHz);
@@ -334,7 +341,7 @@ public sealed class WaterfallPanel : Control
                             : Blend(mc, Color.FromArgb(14, 16, 22), 0.8);
             using (var path = Rounded(rect, 5))
             using (var bb = new SolidBrush(bg))
-            using (var bp = new Pen(five ? Color.Yellow : mc, five ? 2f : 1f))
+            using (var bp = new Pen(silent ? Color.White : five ? Color.Yellow : mc, silent || five ? 2f : 1f))
             {
                 g.FillPath(bb, path);
                 g.DrawPath(bp, path);
@@ -379,10 +386,26 @@ public sealed class WaterfallPanel : Control
 
     // ---------------- mouse ----------------
 
+    private int LabTop => WfTop + WfH;
+    private bool OnDivider(Point p) => Math.Abs(p.Y - LabTop) <= 4;
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button == MouseButtons.Left && OnDivider(e.Location)) { _dragDivider = true; _dragged = false; Capture = true; }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (_dragDivider) { _dragDivider = false; Capture = false; }
+    }
+
     protected override void OnMouseClick(MouseEventArgs e)
     {
         base.OnMouseClick(e);
         if (e.Button != MouseButtons.Left) return;
+        if (_dragged) { _dragged = false; return; }
         if (_menuHandle.Contains(e.Location)) { MenuHandleClicked?.Invoke(); return; }
         foreach (var (r, v) in _hits)
             if (r.Contains(e.Location)) { ChannelClicked?.Invoke(v); return; }
@@ -392,6 +415,15 @@ public sealed class WaterfallPanel : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+        if (_dragDivider)
+        {
+            // drag the waterfall/callsign divider: rows follow the mouse
+            int rows = Math.Clamp((int)Math.Round((Height - e.Y - 8) / (double)RowH), 1, 12);
+            while (rows > 1 && Height - ScaleH - rows * RowH - 8 < 40) rows--;
+            if (rows != Rows || rows != MaxRows) { MaxRows = rows; _dragged = true; RowsChanged?.Invoke(rows); Invalidate(); }
+            return;
+        }
+        Cursor = OnDivider(e.Location) ? Cursors.HSplit : Cursors.Default;
         foreach (var (r, v) in _hits)
         {
             if (!r.Contains(e.Location)) continue;

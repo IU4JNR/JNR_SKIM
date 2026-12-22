@@ -173,8 +173,11 @@ public sealed class TciRadio : IRadioSource
 
     public void DeleteSpot(string label) => _c.Send($"spot_delete:{label};");
 
-    public void Tune(int vfo, double freqHz) =>
+    public void Tune(int vfo, double freqHz)
+    {
         _c.Send(string.Format(CultureInfo.InvariantCulture, "vfo:{0},{1},{2};", _rx, vfo, (long)Math.Round(freqHz)));
+        if (vfo == 0) VfoAHz = freqHz; else VfoBHz = freqHz;     // the VFO line moves at once, the radio confirms later
+    }
 
     public void Flush() => _c.Flush();
 

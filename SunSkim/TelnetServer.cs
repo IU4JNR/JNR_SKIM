@@ -17,6 +17,8 @@ namespace SunSkim;
 /// </summary>
 public sealed class TelnetServer : IDisposable
 {
+    /// <summary>Behave like CW Skimmer's telnet port, for the RBN Aggregator.</summary>
+    public bool AggregatorMode { get; set; }
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private readonly List<Client> _clients = new();
@@ -105,7 +107,9 @@ public sealed class TelnetServer : IDisposable
         {
             var stream = c.Tcp.GetStream();
             var writer = WriteLoop(c, stream, linked.Token);
-            await c.Out.Writer.WriteAsync("JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ", ct).ConfigureAwait(false);
+            // RBN Aggregator mode: greet like CW Skimmer does
+            string greet = AggregatorMode ? "Please enter your callsign: " : "JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ";
+            await c.Out.Writer.WriteAsync(greet, ct).ConfigureAwait(false);
 
             // log in after the first line, or automatically after 5 s
             var readTask = ReadLine(stream, linked.Token);

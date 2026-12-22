@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>JNR_SKM — User guide</title><style>
+body{font-family:Segoe UI,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 28px 60px;color:#1d2330;line-height:1.5;background:#fbfcfe}
+h1{color:#0b5394;border-bottom:3px solid #0b5394;padding-bottom:6px}
+h2{color:#0b5394;margin-top:34px;border-bottom:1px solid #d5dde8;padding-bottom:3px}
+code,pre{font-family:Consolas,monospace;background:#eef2f7;border-radius:4px}
+code{padding:1px 4px} pre{padding:10px;overflow:auto}
+table{border-collapse:collapse;margin:10px 0;width:100%}
+th,td{border:1px solid #cfd8e3;padding:6px 9px;vertical-align:top;text-align:left}
+th{background:#e7eef7}
+tr:nth-child(even) td{background:#f4f7fb}
+a{color:#0b5394}
+</style></head>
+<body>
+<h1 id="jnr_skm--user-guide">JNR_SKM — User guide</h1>
+<p><em>CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR) — by IU4JNR</em> · <a href="help_it.html">Italiano</a></p>
+<p>Press <strong>F1</strong> in the program to open this guide.</p>
+<h2 id="contents">Contents</h2>
+<ol>
+<li><a href="#getting-started">Getting started</a></li>
+<li><a href="#the-main-window">The main window</a></li>
+<li><a href="#toolbar-and-keys">Toolbar and keys</a></li>
+<li><a href="#decoding">Decoding</a></li>
+<li><a href="#operating-mode-dxped-or-test">Operating mode: DXPed or TEST</a></li>
+<li><a href="#split-dx-station-and-5nn">Split, DX station and 5NN</a></li>
+<li><a href="#spots-on-the-radio">Spots on the radio</a></li>
+<li><a href="#telnet-server-loggers">Telnet server (loggers)</a></li>
+<li><a href="#external-dx-cluster">External DX cluster</a></li>
+<li><a href="#rbn-output-reverse-beacon-network">RBN output (Reverse Beacon Network)</a></li>
+<li><a href="#country-filter-and-presets">Country filter and presets</a></li>
+<li><a href="#masterdta">MASTER.DTA</a></li>
+<li><a href="#updates">Updates</a></li>
+<li><a href="#several-sessions">Several sessions</a></li>
+<li><a href="#settings-reference">Settings reference</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ol>
+<h2 id="getting-started">Getting started</h2>
+<p><strong>SunSDR2 / ExpertSDR3 (TCI)</strong></p>
+<ol>
+<li>In ExpertSDR3 enable the TCI server (Options → TCI), port <strong>40001</strong>.</li>
+<li>Start JNR_SKM. It connects to <code>127.0.0.1:40001</code>; the dot turns green with <strong>TCI IQ</strong> when the IQ stream arrives.</li>
+<li>If stations appear mirrored compared with the ExpertSDR panorama, switch on <em>Swap I/Q</em> (Settings → Connection).</li>
+</ol>
+<p><strong>FlexRadio (SmartSDR)</strong></p>
+<ol>
+<li>Choose <strong>Flex</strong> in the toolbar (or Settings → Connection → SmartSDR). Leave the IP address empty to find the radio automatically.</li>
+<li>In SmartSDR assign the <strong>DAX IQ</strong> channel (default 1) to the panadapter to decode. If none is assigned, JNR_SKM assigns it
+   to the panadapter of the active slice.</li>
+<li>The installer adds the Windows firewall rule for the UDP stream; with the portable version allow JNR_SKM when Windows asks.</li>
+</ol>
+<h2 id="the-main-window">The main window</h2>
+<ul>
+<li>The window takes the full screen width and 1/4 of the height, at the <strong>top</strong> of the screen. Drag its edges to resize it;
+  right-click → <em>Reset size</em> restores the default.</li>
+<li><strong>Top strip</strong>: frequency scale in kHz.</li>
+<li><strong>Middle</strong>: falling waterfall (the newest line at the top).</li>
+<li><strong>Bottom</strong>: decoded stations. Each label shows the callsign (or the last characters) and the CW speed in WPM
+  ("RY" for RTTY). Labels that would overlap go to the next row.</li>
+<li><strong>More rows</strong>: drag the <strong>divider</strong> between waterfall and labels (the cursor becomes ↕) to choose 1 to 12 rows of
+  callsigns. Make the window taller to keep a large waterfall too. The setting is remembered.</li>
+<li><strong>Ctrl + mouse wheel</strong> makes text and labels larger or smaller.</li>
+<li><strong>Mouse wheel</strong> changes the decode width (split) or the span around VFO A.</li>
+<li><strong>Tooltip</strong> on a label: frequency, mode, SNR, speed, country and decoded text.</li>
+<li><strong>Colours</strong>: green = CW, light blue = RTTY, red/yellow flashing = 5NN, grey = not heard for a while,
+  <strong>white border</strong> = TEST mode, silent and about to be deleted.</li>
+<li><strong>Indicators</strong> over the waterfall: <code>TEST</code>, <code>● Cluster</code>, <code>CTY FLT ON</code>, <code>RBN</code>.</li>
+</ul>
+<p><strong>Clicking</strong></p>
+<ul>
+<li>Click a <strong>label</strong> to tune the radio to that station: VFO B with split on, VFO A otherwise. Without split the waterfall is
+  centred on the station and the VFO line moves with it; press <strong>Home</strong> (or right-click → <em>Waterfall on the decode window</em>)
+  to go back. With split on, the waterfall stays still and only the red TX line moves.</li>
+<li>Click the <strong>waterfall</strong> to tune to that frequency.</li>
+</ul>
+<h2 id="toolbar-and-keys">Toolbar and keys</h2>
+<p>The toolbar hides itself: move the mouse to the top edge or click the <strong>▾ menu</strong> tab. It holds connect/disconnect, TCI/Flex,
+mode (CW, RTTY, CW+RTTY), decode width, clear, settings, always on top, new session, the cluster and filter indicators
+and, when there is a new release, the green <strong>Update</strong> button.</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>This guide</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Clear all stations and delete JNR_SKM's spots</td>
+</tr>
+<tr>
+<td>Home</td>
+<td>Waterfall back on the decode window</td>
+</tr>
+<tr>
+<td>Ctrl + wheel</td>
+<td>Scale text and labels</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decoding">Decoding</h2>
+<ul>
+<li><strong>CW</strong>: adaptive, about 12–50 WPM. <strong>RTTY</strong>: 45.45 baud, 170 Hz shift. Mode CW, RTTY or CW+RTTY.</li>
+<li><strong>Callsign vote</strong>: each reading of a callsign is a vote and the most sensible copy wins. Busted or partial copies
+  (I8EYP or IZ8E for IZ8EYP) are pooled on the full call and do not become separate spots. MASTER.DTA and real cty.dat
+  prefixes help the vote. Words glued to a call are removed (EA5AAFK → EA5AAF, DF1XCDE → DF1XC).</li>
+<li><strong>Ghost filter</strong> (Settings → Decoding): filter width, minimum SNR per character, implausible words filter
+  (Off / Normal / Strong), band limits (CW only in CW segments, RTTY only in RTTY segments).</li>
+<li><strong>Duplicates</strong>: the same call on two signals within 200 Hz → only the strongest is kept.</li>
+<li>CW readings above 60 WPM are noise and are never spotted.</li>
+<li><strong>dB threshold</strong>: lower it for weaker signals, raise it if false signals appear.</li>
+</ul>
+<h2 id="operating-mode-dxped-or-test">Operating mode: DXPed or TEST</h2>
+<p>Settings → <em>Spot / Telnet</em> → <strong>Operating mode</strong>. The status line shows <code>TEST</code> when TEST mode is on.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>DXPed</strong></th>
+<th><strong>TEST</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Spotted</td>
+<td>every decoded call</td>
+<td>only stations calling <strong>CQ / TEST / QRZ</strong> (the word before or after the call: "TEST IU4JNR" or "IU4JNR TEST")</td>
+</tr>
+<tr>
+<td>Silence</td>
+<td>spot deleted after the set time (default 60 s)</td>
+<td>after <strong>30 s</strong> the label gets a <strong>white border</strong>; after <strong>10 s more</strong> label and spot are deleted</td>
+</tr>
+<tr>
+<td>Split / 5NN</td>
+<td>active</td>
+<td><strong>off</strong> (the whole band is decoded even if the radio is in split)</td>
+</tr>
+</tbody>
+</table>
+<p>The TEST times can be changed in the same tab.</p>
+<h2 id="split-dx-station-and-5nn">Split, DX station and 5NN</h2>
+<p>Only in <strong>DXPed</strong> mode.</p>
+<ul>
+<li>When the radio is in split, the decode window starts at <strong>VFO A + 500 Hz</strong> and is as wide as chosen
+  (500 Hz … 20 kHz). Only what is inside the window is decoded.</li>
+<li>The waterfall shows the DX (VFO A) and the decode window together and stays still. The area outside the window is dimmed.</li>
+<li><strong>Yellow line</strong> = the DX station (VFO A). Its <strong>callsign is red on white</strong>: read by a dedicated decoder on VFO A or,
+  until then, taken from the latest external cluster spot on that frequency ("(cluster)").</li>
+<li><strong>Red line</strong> = VFO B, your transmit frequency; it follows the radio.</li>
+<li><strong>5NN</strong>: when a station inside the window sends 5NN (or 599), its label flashes, an alert appears and a red spot goes to the
+  radio — in a pile-up this shows where the DX is listening. Optional beep.</li>
+<li><strong>Window markers</strong>: two spots (<code>[</code> and <code>]</code>) on the radio panadapter at the window edges, removed when split goes off.</li>
+<li><strong>FlexRadio</strong>: split means transmit on a slice after slice A of the same panadapter (the SPLIT button). VFO A = slice A,
+  VFO B = TX slice.</li>
+</ul>
+<h2 id="spots-on-the-radio">Spots on the radio</h2>
+<p>Settings → <em>Spot / Telnet</em>. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
+A spot stays while the station keeps transmitting and goes after the silence time of the current mode. When the vote
+corrects a call, the spot of the wrong copy is deleted. Only spots created by JNR_SKM are ever deleted.</p>
+<h2 id="telnet-server-loggers">Telnet server (loggers)</h2>
+<p>The telnet server (default port <strong>7300</strong>) sends spots in DX-cluster format, e.g.</p>
+<pre><code>DX de JNRSKM-#:  14026.4  IK2ABC       CW  29 dB  34 WPM CQ           1634Z
+</code></pre>
+<p>In Log4OM, N1MM+ and similar programs add a cluster node <code>127.0.0.1</code> with that port; any callsign is accepted at <code>login:</code>.
+External cluster spots are relayed through the same server (see below).</p>
+<h2 id="external-dx-cluster">External DX cluster</h2>
+<p>Settings → <strong>Cluster</strong>: host, port, login callsign, optional commands sent after login (separated by <code>;</code>, e.g. <code>set/skimmer</code>),
+and whether the country filter also applies to cluster spots.</p>
+<ul>
+<li>Cluster spots are relayed by the JNR_SKM telnet server together with the skimmer spots (the telnet server must be on).</li>
+<li><strong>● Cluster</strong> indicator: <strong>green</strong> = logged in, <strong>yellow</strong> = connecting or no data for 5 minutes,
+  <strong>red</strong> = error (retrying every 30 s), grey = off. The tooltip shows host, spots received and last spot.</li>
+<li><strong>Reconnect</strong> button: connects again at once with the values in the dialog.</li>
+<li>The cluster cannot be used while the RBN output is on.</li>
+</ul>
+<h2 id="rbn-output-reverse-beacon-network">RBN output (Reverse Beacon Network)</h2>
+<p>The RBN accepts spots only through the official <strong>RBN Aggregator</strong> program, which reads a skimmer's telnet port.</p>
+<ol>
+<li>Settings → <em>Spot / Telnet</em> → tick <strong>RBN Aggregator output</strong> and enter your <strong>node callsign</strong>. The spotter becomes
+   <code>CALL-#</code> (e.g. <code>IU4JNR-#</code>) and the telnet server greets like CW Skimmer.</li>
+<li>Keep the telnet server on (port 7300 or your choice).</li>
+<li>Install RBN Aggregator (reversebeacon.net, needs .NET Framework 4) and add a skimmer connection to <code>127.0.0.1</code> and that port.</li>
+<li>Check the <em>Status</em> page of Aggregator: your spots should appear there.</li>
+</ol>
+<p>Rules while the RBN output is on:</p>
+<ul>
+<li>only callsigns decoded by JNR_SKM and confirmed by the vote are sent (no 5NN markers, no cluster spots);</li>
+<li>optionally only calls found in MASTER.DTA;</li>
+<li>the external DX cluster is switched off and cannot be enabled;</li>
+<li>the <code>RBN</code> indicator is green when everything is set, red if the callsign or the telnet server is missing.</li>
+</ul>
+<p>Spots go out under your callsign: keep the PC clock synchronised (NTP) and the radio frequency calibrated.</p>
+<h2 id="country-filter-and-presets">Country filter and presets</h2>
+<p>Settings → <strong>Country</strong>.</p>
+<ul>
+<li>Tick one or more DXCC countries (use the search box). With <strong>Show and spot only stations from the selected countries</strong> on,
+  only those stations are shown, highlighted and spotted (radio, telnet, cluster relay). <code>CTY FLT ON</code> is shown.</li>
+<li><em>Also show stations without a callsign</em>: keeps partial decodes on the map.</li>
+<li><strong>Presets</strong>: type a name and press <strong>Save preset</strong> to store the ticked countries (same name = update it); pick a name to
+  recall it; <strong>Delete</strong> removes it. Presets are shared by all sessions.</li>
+<li>The country comes from AD1C's <strong>cty.dat</strong>. A copy is built in; <strong>Download now</strong>, the URL and the automatic update keep it
+  current, or <strong>Load file…</strong> uses a local copy.</li>
+</ul>
+<h2 id="masterdta">MASTER.DTA</h2>
+<p>Settings → <strong>MASTER.DTA</strong>: download it with one click from supercheckpartial.com or load the file used by N1MM/Log4OM.
+A call in MASTER.DTA is confirmed at the first copy and wins the vote. <em>Spot only calls listed in MASTER.DTA</em> limits spots to known calls.</p>
+<h2 id="updates">Updates</h2>
+<p>At start-up and every 12 hours JNR_SKM checks for newer MASTER.DTA and cty.dat files and downloads them, and checks GitHub
+for a new release. When one is out, a green <strong>⬆ Update to Vx.y</strong> button appears in the toolbar: it downloads the installer,
+installs it silently and restarts the program. Settings → <strong>Updates</strong> has the options and <strong>Check now</strong>.</p>
+<h2 id="several-sessions">Several sessions</h2>
+<p>Up to 9 sessions can run together (<strong>+</strong> button, right-click → <em>Open new session</em>, or start the program again), each with its
+own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Command line: <code>JNR_SKM.exe --sessione 2</code>.</p>
+<h2 id="settings-reference">Settings reference</h2>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>What is there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decoding</td>
+<td>mode, dB threshold, minimum SNR, filter widths, ghost filter, band limits, duplicates, channels, linger</td>
+</tr>
+<tr>
+<td>Spot / Telnet</td>
+<td>operating mode (DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, telnet server, RBN output</td>
+</tr>
+<tr>
+<td>Country</td>
+<td>country filter, presets, cty.dat</td>
+</tr>
+<tr>
+<td>Cluster</td>
+<td>external DX cluster, reconnect</td>
+</tr>
+<tr>
+<td>MASTER.DTA</td>
+<td>download, file, automatic update, only known calls</td>
+</tr>
+<tr>
+<td>Connection</td>
+<td>TCI or SmartSDR, host/port, receiver, IQ rate, swap I/Q, DAX IQ channel</td>
+</tr>
+<tr>
+<td>Display</td>
+<td>colours, font, language, 5NN beep</td>
+</tr>
+<tr>
+<td>Updates</td>
+<td>data and program update checks</td>
+</tr>
+</tbody>
+</table>
+<p>Settings are stored in <code>%APPDATA%\JNR_SKM</code> (<code>settings.json</code>, <code>settings_2.json</code>…).</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No IQ / dot not green</td>
+<td>TCI enabled in ExpertSDR (port 40001); for Flex the DAX IQ channel on the panadapter and the firewall</td>
+</tr>
+<tr>
+<td>Mirrored stations</td>
+<td>Settings → Connection → Swap I/Q</td>
+</tr>
+<tr>
+<td>Too many false characters</td>
+<td>raise the dB threshold or the minimum SNR, ghost filter Strong, band limits on</td>
+</tr>
+<tr>
+<td>Weak stations missed</td>
+<td>lower the dB threshold, widen the CW filter a little</td>
+</tr>
+<tr>
+<td>No spots on the radio</td>
+<td><em>Send spots to the radio</em> on; for Flex also <em>Send spots to the SmartSDR panadapter</em></td>
+</tr>
+<tr>
+<td>In TEST mode a station is not spotted</td>
+<td>it has not been heard calling CQ / TEST / QRZ yet</td>
+</tr>
+<tr>
+<td>Split ignored</td>
+<td>TEST mode is on (split and 5NN are off in TEST)</td>
+</tr>
+<tr>
+<td>Logger gets no spots</td>
+<td>telnet server on, same port in the logger, firewall</td>
+</tr>
+<tr>
+<td>Cluster red</td>
+<td>host/port/callsign; press Reconnect; the tooltip shows the error</td>
+</tr>
+<tr>
+<td>Cluster cannot be enabled</td>
+<td>the RBN output is on</td>
+</tr>
+<tr>
+<td>RBN indicator red</td>
+<td>enter the node callsign and turn on the telnet server</td>
+</tr>
+<tr>
+<td>Flex: lost packets</td>
+<td>network load; a wired connection is best</td>
+</tr>
+<tr>
+<td>SmartSDR log</td>
+<td>right-click → Open SmartSDR log (<code>%APPDATA%\JNR_SKM\smartsdr.log</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>73 de IU4JNR</p>
+</body></html>

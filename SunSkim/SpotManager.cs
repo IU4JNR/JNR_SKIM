@@ -45,6 +45,17 @@ public sealed class SpotManager
     }
 
     public bool MarkersShown => _markersShown;
+    /// <summary>MASTER.DTA lookup (RBN option "only calls in MASTER.DTA").</summary>
+    public Func<string, bool>? IsKnown { get; set; }
+
+    /// <summary>"iu4jnr" → "IU4JNR-#", the spotter name RBN expects from a skimmer node.</summary>
+    public static string RbnSpotter(string call)
+    {
+        string c = call.Trim().ToUpperInvariant();
+        int i = c.IndexOf('-');
+        if (i > 0) c = c[..i];
+        return c + "-#";
+    }
 
     public void Spot(string label, double freqHz, SigMode mode, bool fiveNn, double snrDb, double wpm, bool cq = false)
     {
@@ -84,12 +95,15 @@ public sealed class SpotManager
             radio.SendSpot(label, freqHz, m, argb, text);
         }
 
-        if (_telnet != null && s.TelnetEnabled && label != "5NN")
+        bool rbnOk = !s.RbnEnabled || (label != "5NN" && (!s.RbnOnlyMaster || (IsKnown?.Invoke(label) ?? false)));
+        if (_telnet != null && s.TelnetEnabled && label != "5NN" && rbnOk)
         {
             string comment = mode == SigMode.Cw
                 ? string.Format(CultureInfo.InvariantCulture, "CW {0,3:0} dB {1,3:0} WPM {2}", snrDb, wpm, fiveNn ? "5NN" : cq ? "CQ" : "")
                 : string.Format(CultureInfo.InvariantCulture, "RTTY {0,3:0} dB 45 BPS {1}", snrDb, fiveNn ? "599" : cq ? "CQ" : "");
-            string spotter = string.IsNullOrWhiteSpace(s.TelnetSpotter) ? "JNRSKM-#" : s.TelnetSpotter.Trim().ToUpperInvariant();
+            string spotter = s.RbnEnabled && !string.IsNullOrWhiteSpace(s.RbnCall)
+                ? RbnSpotter(s.RbnCall)
+                : string.IsNullOrWhiteSpace(s.TelnetSpotter) ? "JNRSKM-#" : s.TelnetSpotter.Trim().ToUpperInvariant();
             _telnet.Broadcast(TelnetServer.FormatSpot(spotter, freqHz, label, comment.TrimEnd(), now));
         }
     }
@@ -114,13 +128,14 @@ public sealed class SpotManager
     {
         var s = _settings();
         var life = TimeSpan.FromMinutes(Math.Max(1, s.SpotLifetimeMin));
-        var silence = TimeSpan.FromSeconds(s.SpotSilenceSec);
+        int silenceSec = s.EffectiveSilenceSec;
+        var silence = TimeSpan.FromSeconds(silenceSec);
         var now = DateTime.UtcNow;
         List<string> old;
         lock (_lock)
         {
             // with the silence rule on, a spot lives as long as its station keeps transmitting
-            old = _sent.Where(kv => s.SpotSilenceSec > 0 ? now - kv.Value.heard > silence : now - kv.Value.sent > life)
+            old = _sent.Where(kv => silenceSec > 0 ? now - kv.Value.heard > silence : now - kv.Value.sent > life)
                 .Select(kv => kv.Key).ToList();
             foreach (var k in old) _sent.Remove(k);
         }

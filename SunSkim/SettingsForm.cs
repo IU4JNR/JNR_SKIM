@@ -27,6 +27,19 @@ public sealed class SettingsForm : Form
     private readonly Button _cBrowse = new() { Text = L.T("Carica file…"), AutoSize = true };
     private readonly Button _cNone = new() { Text = L.T("Nessuno"), AutoSize = true };
     private bool _filling;
+    // operating mode
+    private readonly RadioButton _modeDx = new() { Text = L.T("DXPed — spot cancellato dopo il silenzio impostato sotto; Split e 5NN attivi"), AutoSize = true };
+    private readonly RadioButton _modeTest = new() { Text = L.T("TEST — solo chi chiama TEST / CQ / QRZ; Split e 5NN disattivati"), AutoSize = true };
+    private readonly NumericUpDown _testWarn = Num(5, 600);
+    private readonly NumericUpDown _testDel = Num(1, 600);
+    // RBN
+    private readonly CheckBox _rbnOn = Chk(L.T("Uscita per RBN Aggregator (il server telnet si comporta come CW Skimmer)"));
+    private readonly TextBox _rbnCall = new() { Width = 120, CharacterCasing = CharacterCasing.Upper };
+    private readonly CheckBox _rbnMaster = Chk(L.T("Invia a RBN solo i nominativi presenti in MASTER.DTA"));
+    private readonly Button _clReconnect = new() { Text = L.T("Riconnetti"), AutoSize = true };
+    private readonly Label _clNote = new() { AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.Firebrick };
+    /// <summary>Called by "Riconnetti" with the values in the dialog (host, port, login, commands).</summary>
+    public Action<string, int, string, string>? ReconnectCluster { get; set; }
     private readonly ComboBox _cPreset = new() { DropDownStyle = ComboBoxStyle.DropDown, Width = 230 };
     private readonly Button _cLoad = new() { Text = L.T("Richiama"), AutoSize = true };
     private readonly Button _cSave = new() { Text = L.T("Salva preset"), AutoSize = true };
@@ -155,13 +168,18 @@ public sealed class SettingsForm : Form
         }));
         tabs.TabPages.Add(Page("Spot / Telnet", t =>
         {
+            Header(t, L.T("Modalità operativa"));
+            Full(t, _modeDx);
+            Full(t, _modeTest);
+            Row(t, L.T("TEST: bordo bianco dopo (s di silenzio)"), _testWarn);
+            Row(t, L.T("TEST: cancella dopo altri (s)"), _testDel);
             Header(t, L.T("Spot sulla radio"));
             _spots.Text = L.T("Invia spot alla radio (SunSDR2 via TCI / FlexRadio)");
             Full(t, _spots);
             Full(t, _flexSpots);
             Full(t, _spot5);
             Row(t, L.T("Durata massima spot (minuti)"), _life);
-            Row(t, L.T("Cancella spot se il nominativo tace da (s, 0 = mai)"), _silence);
+            Row(t, L.T("DXPed: cancella spot se il nominativo tace da (s, 0 = mai)"), _silence);
             Header(t, L.T("Finestra split sul panadapter"));
             Full(t, _markers);
             var mk = new FlowLayoutPanel { AutoSize = true };
@@ -178,6 +196,15 @@ public sealed class SettingsForm : Form
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Log4OM: Cluster → aggiungi un nodo con indirizzo 127.0.0.1 e la porta indicata. ") +
                        L.T("Il server chiede 'login:' e accetta qualsiasi nominativo.")
+            });
+            Header(t, "RBN (Reverse Beacon Network)");
+            Full(t, _rbnOn);
+            Row(t, L.T("Nominativo del nodo RBN"), _rbnCall);
+            Full(t, _rbnMaster);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
+                Text = L.T("Installare RBN Aggregator e collegarlo a 127.0.0.1 sulla porta telnet indicata sopra. Vengono inviati solo i nominativi decodificati e confermati, con spotter NOMINATIVO-#. Con RBN attivo il DX cluster esterno è disattivato. Servono orologio del PC sincronizzato e radio calibrata.")
             });
         }));
         tabs.TabPages.Add(Page("Country", t =>
@@ -209,6 +236,8 @@ public sealed class SettingsForm : Form
             Row(t, L.T("Nominativo di login"), _clLogin);
             Row(t, L.T("Comandi dopo il login (separati da ;)"), _clCmds);
             Full(t, _clFilter);
+            Full(t, _clReconnect);
+            Full(t, _clNote);
             Full(t, new Label
             {
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
@@ -344,6 +373,30 @@ public sealed class SettingsForm : Form
         _clOn.Checked = s.ClusterEnabled; _clHost.Text = s.ClusterHost; _clPort.Value = Clamp(s.ClusterPort, _clPort);
         _clLogin.Text = s.ClusterLogin; _clCmds.Text = s.ClusterCommands; _clFilter.Checked = s.ClusterUseCountryFilter;
         _upData.Checked = s.CheckDataUpdates; _upProg.Checked = s.CheckProgramUpdates;
+        _modeTest.Checked = s.IsTest; _modeDx.Checked = !s.IsTest;
+        _testWarn.Value = Clamp(s.TestWarnSec, _testWarn); _testDel.Value = Clamp(s.TestDeleteSec, _testDel);
+        _rbnOn.Checked = s.RbnEnabled; _rbnCall.Text = s.RbnCall; _rbnMaster.Checked = s.RbnOnlyMaster;
+        void RbnLock()
+        {
+            // with RBN on, the external cluster cannot be used
+            bool rbn = _rbnOn.Checked;
+            if (rbn) _clOn.Checked = false;
+            _clOn.Enabled = !rbn; _clReconnect.Enabled = !rbn;
+            _clNote.Text = rbn ? L.T("Con l'uscita RBN attiva il DX cluster esterno non è disponibile.") : "";
+            _rbnCall.Enabled = rbn; _rbnMaster.Enabled = rbn;
+        }
+        RbnLock();
+        _rbnOn.CheckedChanged += (_, _) => RbnLock();
+        void ModeLock() { _testWarn.Enabled = _testDel.Enabled = _modeTest.Checked; _silence.Enabled = _modeDx.Checked; }
+        ModeLock();
+        _modeTest.CheckedChanged += (_, _) => ModeLock();
+        _clReconnect.Click += (_, _) =>
+        {
+            if (_clHost.Text.Trim().Length == 0 || _clLogin.Text.Trim().Length == 0) { _clNote.Text = L.T("Inserire host e nominativo di login."); return; }
+            _clOn.Checked = true;
+            ReconnectCluster?.Invoke(_clHost.Text.Trim(), (int)_clPort.Value, _clLogin.Text.Trim(), _clCmds.Text.Trim());
+            _clNote.Text = L.F("Riconnessione a {0}:{1} …", _clHost.Text.Trim(), (int)_clPort.Value);
+        };
         _upNow.Click += async (_, _) => await CheckNow();
         foreach (var c in s.AllowedCountries) _allowed.Add(c);
         FillCountries();
@@ -405,6 +458,10 @@ public sealed class SettingsForm : Form
         s.ClusterEnabled = _clOn.Checked; s.ClusterHost = _clHost.Text.Trim(); s.ClusterPort = (int)_clPort.Value;
         s.ClusterLogin = _clLogin.Text.Trim(); s.ClusterCommands = _clCmds.Text.Trim(); s.ClusterUseCountryFilter = _clFilter.Checked;
         s.CheckDataUpdates = _upData.Checked; s.CheckProgramUpdates = _upProg.Checked;
+        s.OperatingMode = _modeTest.Checked ? "TEST" : "DXPED";
+        s.TestWarnSec = (int)_testWarn.Value; s.TestDeleteSec = (int)_testDel.Value;
+        s.RbnEnabled = _rbnOn.Checked; s.RbnCall = _rbnCall.Text.Trim().ToUpperInvariant(); s.RbnOnlyMaster = _rbnMaster.Checked;
+        if (s.RbnEnabled) s.ClusterEnabled = false;
         string newLang = _lang.SelectedIndex == 1 ? "it" : _lang.SelectedIndex == 2 ? "en" : "";
         if (newLang != s.Language)
         {

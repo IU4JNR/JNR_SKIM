@@ -86,6 +86,22 @@ public sealed class AppSettings
     public bool SendSpots { get; set; } = true;
     public bool Spot5nn { get; set; } = true;
     public bool FlexSendSpots { get; set; } = true;       // spots on the SmartSDR panadapter
+    /// <summary>"DXPED" (spots deleted after SpotSilenceSec of silence, split/5NN on) or "TEST" (contest: only stations calling
+    /// CQ/TEST/QRZ are spotted, white border after TestWarnSec of silence, deleted TestDeleteSec later, split/5NN off).</summary>
+    public string OperatingMode { get; set; } = "DXPED";
+    public int TestWarnSec { get; set; } = 30;
+    public int TestDeleteSec { get; set; } = 10;
+    public bool IsTest => string.Equals(OperatingMode, "TEST", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Seconds of silence after which a spot goes, for the current mode (0 = never).</summary>
+    public int EffectiveSilenceSec => IsTest ? TestWarnSec + TestDeleteSec : SpotSilenceSec;
+
+    // RBN Aggregator output (telnet server behaves like CW Skimmer; excludes the external cluster)
+    public bool RbnEnabled { get; set; } = false;
+    public string RbnCall { get; set; } = "";
+    public bool RbnOnlyMaster { get; set; } = false;
+
+    /// <summary>Rows of callsigns under the waterfall (1–12).</summary>
+    public int LabelRows { get; set; } = 3;
     public int SpotSilenceSec { get; set; } = 60;         // delete the spot when the call is silent this long (0 = off)
     public int SpotLifetimeMin { get; set; } = 10;
 

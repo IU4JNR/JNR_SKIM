@@ -3,6 +3,17 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.3
+
+- Operating mode in Settings → Spot / Telnet:
+  - **TEST**: only stations calling CQ / TEST / QRZ are spotted (the word before or after the call); after 30 s of silence the label gets a white border, 10 s later label and spot are deleted; split and 5NN are off.
+  - **DXPed**: spots are deleted after 60 s of silence (as before); split and 5NN work as before.
+- **RBN Aggregator output** (can be switched on and off): the telnet server greets like CW Skimmer and spots go out as CALL-#, only decoded and confirmed calls (optionally only calls in MASTER.DTA), never 5NN or cluster spots. While it is on, the external DX cluster is off and cannot be enabled.
+- Callsign rows: drag the divider between waterfall and callsigns to show 1 to 12 rows.
+- Cluster tab: **Reconnect** button.
+- User guide in English and Italian (HTML), opened with F1, the "?" button or the right-click menu; also in the repository (docs/HELP.md, docs/HELP_IT.md).
+- Clicking a callsign now moves the VFO line at once (SmartSDR does not always report our own tune back).
+
 ## 1.2.1
 
 - Split (5NN function on): the waterfall shows the DX station (VFO A) and the decode window together and stays still.

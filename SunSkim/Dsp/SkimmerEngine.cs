@@ -32,11 +32,13 @@ public sealed class SkimChannel
     public string? Callsign => Ta.Callsign;
     public string? PreviousCallsign => Ta.PreviousCallsign;
     public double Wpm => Cw?.Wpm ?? 45.45;
+    /// <summary>The call last seen calling CQ / TEST / QRZ on this channel (sticky).</summary>
+    internal string? CqCall;
 }
 
 public readonly record struct ChannelView(
     int Id, SigMode Mode, double FreqHz, double SnrDb, double Wpm, string Text, string? Callsign,
-    double FiveNnAgo, double LastCharAgo, bool Visible);
+    double FiveNnAgo, double LastCharAgo, bool Visible, bool Cq = false);
 
 public sealed class SpectrumFrame
 {
@@ -78,6 +80,47 @@ public sealed class SkimmerEngine
     public Func<string, bool>? IsValidPrefix { get; set; }
     /// <summary>CW copies faster than this are noise, not a station: no spot.</summary>
     public double MaxSpotWpm { get; set; } = 60;
+    /// <summary>TEST mode: a call silent longer than this is hidden (0 = off).</summary>
+    public double HideSilentSec { get; set; }
+
+    private static readonly HashSet<string> CallingWords = new(StringComparer.Ordinal) { "CQ", "TEST", "QRZ", "CQTEST", "QRZ?" };
+
+    /// <summary>
+    /// Does the station call CQ / TEST / QRZ? The word may come before the call ("CQ TEST DE IU4JNR",
+    /// "TEST IU4JNR") or after it ("IU4JNR TEST"). Once seen it stays true for that call.
+    /// </summary>
+    public static bool CallsCq(string text, string call)
+    {
+        var t = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        for (int i = 0; i < t.Length; i++)
+        {
+            if (t[i] != call) continue;
+            // before: "CQ CQ DE IU4JNR", "TEST IU4JNR" (only CQ/TEST/QRZ/DE or the call itself in between)
+            for (int j = i - 1; j >= Math.Max(0, i - 4); j--)
+            {
+                if (CallingWords.Contains(t[j])) return true;
+                if (t[j] != "DE" && t[j] != call) break;
+            }
+            // after: "IU4JNR TEST", "IU4JNR IU4JNR CQ"
+            for (int j = i + 1; j <= Math.Min(t.Length - 1, i + 3); j++)
+            {
+                if (CallingWords.Contains(t[j])) return true;
+                if (t[j] != call) break;
+            }
+        }
+        return false;
+    }
+
+    internal bool IsCalling(SkimChannel c)
+    {
+        if (c.Callsign == null) return false;
+        if (c.CqCall == c.Callsign) return true;
+        if (CallsCq(c.Text.ToString(), c.Callsign)) { c.CqCall = c.Callsign; return true; }
+        return false;
+    }
+
+    /// <summary>Thread-safe check for one channel (used when the call is first found).</summary>
+    public bool IsCallingCq(SkimChannel c) { lock (_lock) return IsCalling(c); }
     public double DuplicateCallHz { get; set; } = 200;
     /// <summary>Country filter: null = off; otherwise only calls it accepts are shown and spotted.</summary>
     public Func<string, bool>? CallAllowed { get; set; }
@@ -149,8 +192,10 @@ public sealed class SkimmerEngine
                 if (GhostFilter >= 2 && c.Callsign == null) visible = false;
                 if (visible && !Allowed(c)) visible = false;
                 double fiveAgo = FiveNnAllowed(c.FreqHz) ? _time - c.FiveNnAt : double.PositiveInfinity;
+                double charAgo = c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar;
+                if (HideSilentSec > 0 && c.Callsign != null && charAgo > HideSilentSec) visible = false;
                 list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
-                    fiveAgo, c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar, visible));
+                    fiveAgo, charAgo, visible, IsCalling(c)));
             }
             return list;
         }

@@ -590,7 +590,7 @@ public sealed class FlexRadio : IRadioSource
         DeleteSpot(label);
         // with the silence rule JNR_SKM removes the spot itself: the radio must not drop it first
         int life = Math.Max(1, _s().SpotLifetimeMin) * 60;
-        if (_s().SpotSilenceSec > 0) life = Math.Max(life, 7200);
+        if (_s().EffectiveSilenceSec > 0) life = Math.Max(life, 7200);
         string cmd = string.Format(CultureInfo.InvariantCulture,
             "spot add rx_freq={0:F6} callsign={1} mode={2} color=#{3:X8} source=JNR_SKM spotter_callsign={6} timestamp={7} lifetime_seconds={4} comment={5}",
             freqHz / 1e6, Enc(label), mode.ToUpperInvariant(), unchecked((uint)argb), life, Enc(text),
@@ -618,6 +618,10 @@ public sealed class FlexRadio : IRadioSource
         int slice = vfo == 1 ? _txSlice : _rxSlice;
         if (slice < 0) return;
         Command(string.Format(CultureInfo.InvariantCulture, "slice tune {0} {1:F6}", slice, freqHz / 1e6));
+        // the radio does not always echo our own tune back: move the VFO line at once
+        if (_slices.TryGetValue(slice, out var sl)) sl.FreqMHz = freqHz / 1e6;
+        if (vfo == 1 && Split) VfoBHz = freqHz;
+        else { VfoAHz = freqHz; if (!Split) VfoBHz = freqHz; }
     }
 
     public void Dispose() => Stop();

@@ -54,6 +54,7 @@ public sealed class MainForm : Form
     private readonly Button _btnClear = new() { Text = L.T("Pulisci"), AutoSize = true };
     private readonly Button _btnSettings = new() { Text = "⚙", Width = 30 };
     private readonly Button _btnNew = new() { Text = "+", Width = 30 };
+    private readonly Button _btnHelp = new() { Text = "?", Width = 30 };
     private readonly Button _btnConnect = new() { Text = L.T("Connetti"), AutoSize = true };
     private string _alertText = "";
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 60 };
@@ -231,6 +232,26 @@ public sealed class MainForm : Form
     }
 
     private readonly ToolTip _tipBar = new();
+
+    /// <summary>Opens the user guide in the browser, in the program's language (installed copy, else the built-in one).</summary>
+    private void OpenHelp()
+    {
+        string name = L.En ? "help_en.html" : "help_it.html";
+        try
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "help", name);
+            if (!File.Exists(path))
+            {
+                path = Path.Combine(Path.GetTempPath(), "JNR_SKM_" + name);
+                using var src = typeof(MainForm).Assembly.GetManifestResourceStream(name);
+                if (src == null) throw new FileNotFoundException(name);
+                using var dst = File.Create(path);
+                src.CopyTo(dst);
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) { _alerts.Enqueue(L.T("Guida non disponibile: ") + ex.Message); }
+    }
     private readonly List<(string call, double f, DateTime t)> _clusterSpots = new();
 
     /// <summary>Callsign of the DX station on VFO A: decoded there, otherwise the latest cluster spot on that frequency.</summary>
@@ -274,7 +295,8 @@ public sealed class MainForm : Form
 
         private void ApplyCluster()
     {
-        string key = _s.ClusterEnabled ? $"{_s.ClusterHost}|{_s.ClusterPort}|{_s.ClusterLogin}|{_s.ClusterCommands}" : "";
+        // the external cluster is excluded while the RBN Aggregator output is on
+        string key = _s.ClusterEnabled && !_s.RbnEnabled ? $"{_s.ClusterHost}|{_s.ClusterPort}|{_s.ClusterLogin}|{_s.ClusterCommands}" : "";
         if (key == _clusterKey) return;
         _clusterKey = key;
         if (key.Length == 0) _cluster.Stop();
@@ -317,7 +339,7 @@ public sealed class MainForm : Form
         {
             c.BackColor = Color.FromArgb(34, 38, 48); c.ForeColor = Color.Gainsboro;
         }
-        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew, _btnUpdate })
+        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew, _btnHelp, _btnUpdate })
         {
             b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(40, 46, 60); b.ForeColor = Color.Gainsboro;
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 100);
@@ -334,6 +356,8 @@ public sealed class MainForm : Form
         tip.SetToolTip(_btnNew, L.T("Apri una nuova sessione (impostazioni separate)"));
         tip.SetToolTip(_btnUpdate, L.T("È disponibile una nuova release su GitHub: clic per scaricarla e installarla"));
         _btnUpdate.Click += (_, _) => StartUpdate();
+        _btnHelp.Click += (_, _) => OpenHelp();
+        tip.SetToolTip(_btnHelp, L.T("Guida (F1)"));
         tip.SetToolTip(_btnClear, L.T("Cancella le stazioni decodificate"));
 
         bar.Controls.Add(_lblConn);
@@ -350,6 +374,7 @@ public sealed class MainForm : Form
         bar.Controls.Add(_chkTop);
         bar.Controls.Add(_btnSettings);
         bar.Controls.Add(_btnNew);
+        bar.Controls.Add(_btnHelp);
         bar.Controls.Add(_btnUpdate);
 
         Controls.Add(_map);
@@ -459,7 +484,13 @@ public sealed class MainForm : Form
         _eng.SpanHz = _s.SpanHz;
         _eng.ThresholdDb = _s.ThresholdDb;
         _eng.MaxChannels = _s.MaxChannels;
-        _eng.LingerSec = _s.LingerSec;
+        // TEST: a label stays until its spot goes (white border at TestWarnSec, gone TestDeleteSec later)
+        _eng.LingerSec = _s.IsTest ? Math.Max(_s.LingerSec, _s.TestWarnSec + _s.TestDeleteSec + 5) : _s.LingerSec;
+        _eng.HideSilentSec = _s.IsTest ? _s.TestWarnSec + _s.TestDeleteSec : 0;
+        _map.SilentBorderSec = _s.IsTest ? _s.TestWarnSec : 0;
+        _map.MaxRows = Math.Clamp(_s.LabelRows, 1, 12);
+        _telnet.AggregatorMode = _s.RbnEnabled;
+        _spots.IsKnown = c => _master?.Contains(c) ?? false;
         _eng.RttyReverse = _s.RttyReverse;
         _eng.CallRepeats = _s.CallRepeats;
         _eng.DuplicateCallHz = _s.DuplicateCallHz;
@@ -514,6 +545,7 @@ public sealed class MainForm : Form
         _btnNew.Click += (_, _) => OpenNewSession();
 
         var menu = new ContextMenuStrip();
+        menu.Items.Add(L.T("Guida (F1)"), null, (_, _) => OpenHelp());
         menu.Items.Add(L.T("Waterfall sulla finestra di decodifica (Home)"), null, (_, _) => _viewCenter = null);
         menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
         menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
@@ -537,6 +569,7 @@ public sealed class MainForm : Form
         {
             if (_radio.IsConnected) _radio.Tune(_eng.Split ? 1 : 0, f);
         };
+        _map.RowsChanged += r => { _s.LabelRows = r; try { _s.Save(); } catch { } };
         _map.ChannelClicked += v =>
         {
             // centre the waterfall on the spot; in split it stays still and only the red TX line moves
@@ -573,13 +606,17 @@ public sealed class MainForm : Form
         {
             bool five = _eng.Now - ch.FiveNnAt < _s.FiveNnHoldSec;
             string tail = ch.Text.Length > 60 ? ch.Text.ToString(ch.Text.Length - 60, 60) : ch.Text.ToString();
-            bool cq = tail.Contains("CQ") || tail.Contains("TEST");
+            bool cq = tail.Contains("CQ") || tail.Contains("TEST") || tail.Contains("QRZ");
+            bool calling = _eng.IsCallingCq(ch);
             // the vote replaced a partial/busted copy: its spot goes away at once
             if (ch.PreviousCallsign is { } prev && TextAnalyzer.Related(prev, ch.Callsign!)) _spots.Remove(prev, ch.FreqHz);
-            _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq);
+            // TEST mode: only stations calling CQ / TEST / QRZ are spotted (the rest is picked up once they call)
+            if (_s.IsTest && !calling) return;
+            _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq || calling);
         };
         _eng.FiveNnFound += ch =>
         {
+            if (_s.IsTest) return;                         // no 5NN function in TEST mode
             string label = ch.Callsign ?? "5NN";
             _spots.Spot(label, ch.FreqHz, ch.Mode, true, ch.SnrDb, ch.Wpm);
             _alerts.Enqueue($"5NN  {ch.FreqHz / 1000.0:F2}  {ch.Callsign ?? ""}".Trim());
@@ -590,12 +627,18 @@ public sealed class MainForm : Form
         {
             if (e.KeyCode == Keys.Escape) { _eng.Clear(); _spots.DeleteAll(); }
             if (e.KeyCode == Keys.Home) _viewCenter = null;
+            if (e.KeyCode == Keys.F1) { OpenHelp(); e.Handled = true; }
         };
     }
 
     private void OpenSettings()
     {
         using var f = new SettingsForm(_s, () => _master, () => _cty);
+        f.ReconnectCluster = (h, p, l, c) =>
+        {
+            _clusterKey = $"{h}|{p}|{l}|{c}";
+            _cluster.Start(h, p, l.Length > 0 ? l : "NOCALL", c);
+        };
         bool top = TopMost;
         TopMost = false;
         var res = f.ShowDialog(this);
@@ -649,7 +692,7 @@ public sealed class MainForm : Form
     private void OnRadioIq(float[] iq, int n, int fs)
     {
         var r = _radio;
-        _eng.DdsHz = r.DdsHz; _eng.VfoAHz = r.VfoAHz; _eng.VfoBHz = r.VfoBHz; _eng.Split = r.Split;
+        _eng.DdsHz = r.DdsHz; _eng.VfoAHz = r.VfoAHz; _eng.VfoBHz = r.VfoBHz; _eng.Split = r.Split && !_s.IsTest;
         Interlocked.Increment(ref _iqBlocks);
         try { if (!_iqQueue.TryAdd((iq, n, fs))) Interlocked.Increment(ref _dspDrops); } catch (InvalidOperationException) { }
     }
@@ -691,7 +734,7 @@ public sealed class MainForm : Form
         var radio = _radio;
         bool up = radio.IsConnected;
         bool iqOn = radio.IqRunning;
-        _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split;
+        _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split && !_s.IsTest;
         _lblConn.Text = "● " + radio.Kind + (up && iqOn ? " IQ" : "");
         _lblConn.ForeColor = up ? (iqOn ? Color.LimeGreen : Color.Gold) : Color.IndianRed;
         _btnConnect.Text = up ? L.T("Disconnetti") : L.T("Connetti");
@@ -766,7 +809,6 @@ public sealed class MainForm : Form
         string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
         // cluster link indicator: green = logged in, yellow = connecting, red = error (retrying)
         var (cluText, cluCol, cluTip) = ClusterIndicator();
-        _lblCluster.Visible = _s.ClusterEnabled;
         _lblCluster.Text = "● " + cluText; _lblCluster.ForeColor = cluCol;
         if (_tipBar.GetToolTip(_lblCluster) != cluTip) _tipBar.SetToolTip(_lblCluster, cluTip);
         bool ctyOn = _callAllowed != null;
@@ -777,7 +819,16 @@ public sealed class MainForm : Form
                           (_s.CountryPresetName.Length > 0 ? L.F("\nPreset: {0}", _s.CountryPresetName) : "");
             if (_tipBar.GetToolTip(_lblCty) != ctip) _tipBar.SetToolTip(_lblCty, ctip);
         }
-        _map.Badges = new[] { (_s.ClusterEnabled ? "● " + cluText : "", cluCol), (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)) };
+        bool cluOn = _s.ClusterEnabled && !_s.RbnEnabled;
+        _lblCluster.Visible = cluOn;
+        string rbn = !_s.RbnEnabled ? "" : _s.TelnetEnabled && _s.RbnCall.Length > 0 ? $"RBN {SpotManager.RbnSpotter(_s.RbnCall)} · {_telnet.ClientCount}" : L.T("RBN: manca nominativo/telnet");
+        _map.Badges = new[]
+        {
+            (_s.IsTest ? "TEST" : "", Color.Orange),
+            (cluOn ? "● " + cluText : "", cluCol),
+            (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)),
+            (rbn, _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed),
+        };
         string clu = "", flt = "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
@@ -797,7 +848,8 @@ public sealed class MainForm : Form
                 if (c.Callsign != null)
                 {
                     if (_spots.Has(c.Callsign)) _spots.Touch(c.Callsign, c.FreqHz);
-                    else if (c.Visible) _spots.Spot(c.Callsign, c.FreqHz, c.Mode, c.FiveNnAgo < _s.FiveNnHoldSec, c.SnrDb, c.Wpm);   // back on the air
+                    else if (c.Visible && (!_s.IsTest || c.Cq))   // back on the air (TEST: once it calls CQ/TEST/QRZ)
+                        _spots.Spot(c.Callsign, c.FreqHz, c.Mode, !_s.IsTest && c.FiveNnAgo < _s.FiveNnHoldSec, c.SnrDb, c.Wpm, c.Cq);
                 }
                 _spots.Touch("5NN", c.FreqHz);
             }

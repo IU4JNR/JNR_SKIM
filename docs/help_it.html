@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><title>JNR_SKM — Guida all'uso</title><style>
+body{font-family:Segoe UI,Arial,sans-serif;max-width:980px;margin:0 auto;padding:24px 28px 60px;color:#1d2330;line-height:1.5;background:#fbfcfe}
+h1{color:#0b5394;border-bottom:3px solid #0b5394;padding-bottom:6px}
+h2{color:#0b5394;margin-top:34px;border-bottom:1px solid #d5dde8;padding-bottom:3px}
+code,pre{font-family:Consolas,monospace;background:#eef2f7;border-radius:4px}
+code{padding:1px 4px} pre{padding:10px;overflow:auto}
+table{border-collapse:collapse;margin:10px 0;width:100%}
+th,td{border:1px solid #cfd8e3;padding:6px 9px;vertical-align:top;text-align:left}
+th{background:#e7eef7}
+tr:nth-child(even) td{background:#f4f7fb}
+a{color:#0b5394}
+</style></head>
+<body>
+<h1 id="jnr_skm--guida-alluso">JNR_SKM — Guida all'uso</h1>
+<p><em>Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR) — di IU4JNR</em> · <a href="help_en.html">English</a></p>
+<p>Premi <strong>F1</strong> nel programma per aprire questa guida.</p>
+<h2 id="indice">Indice</h2>
+<ol>
+<li><a href="#primi-passi">Primi passi</a></li>
+<li><a href="#la-finestra-principale">La finestra principale</a></li>
+<li><a href="#barra-comandi-e-tasti">Barra comandi e tasti</a></li>
+<li><a href="#decodifica">Decodifica</a></li>
+<li><a href="#modalità-operativa-dxped-o-test">Modalità operativa: DXPed o TEST</a></li>
+<li><a href="#split-stazione-dx-e-5nn">Split, stazione DX e 5NN</a></li>
+<li><a href="#spot-sulla-radio">Spot sulla radio</a></li>
+<li><a href="#server-telnet-log">Server telnet (log)</a></li>
+<li><a href="#dx-cluster-esterno">DX cluster esterno</a></li>
+<li><a href="#uscita-rbn-reverse-beacon-network">Uscita RBN (Reverse Beacon Network)</a></li>
+<li><a href="#filtro-country-e-preset">Filtro country e preset</a></li>
+<li><a href="#masterdta">MASTER.DTA</a></li>
+<li><a href="#aggiornamenti">Aggiornamenti</a></li>
+<li><a href="#più-sessioni">Più sessioni</a></li>
+<li><a href="#impostazioni-in-breve">Impostazioni in breve</a></li>
+<li><a href="#risoluzione-dei-problemi">Risoluzione dei problemi</a></li>
+</ol>
+<h2 id="primi-passi">Primi passi</h2>
+<p><strong>SunSDR2 / ExpertSDR3 (TCI)</strong></p>
+<ol>
+<li>In ExpertSDR3 abilita il server TCI (Options → TCI), porta <strong>40001</strong>.</li>
+<li>Avvia JNR_SKM: si collega a <code>127.0.0.1:40001</code>; il pallino diventa verde con <strong>TCI IQ</strong> quando arriva il flusso IQ.</li>
+<li>Se le stazioni appaiono specchiate rispetto al panorama di ExpertSDR, attiva <em>Inverti I/Q</em> (Impostazioni → Connessione).</li>
+</ol>
+<p><strong>FlexRadio (SmartSDR)</strong></p>
+<ol>
+<li>Scegli <strong>Flex</strong> nella barra (o Impostazioni → Connessione → SmartSDR). Lascia vuoto l'indirizzo IP per la ricerca automatica.</li>
+<li>In SmartSDR assegna il canale <strong>DAX IQ</strong> (predefinito 1) al panadapter da decodificare. Se non è assegnato, JNR_SKM lo
+   assegna al panadapter della slice attiva.</li>
+<li>L'installer aggiunge la regola del firewall per il flusso UDP; con la versione portatile consenti JNR_SKM quando Windows lo chiede.</li>
+</ol>
+<h2 id="la-finestra-principale">La finestra principale</h2>
+<ul>
+<li>La finestra occupa tutta la larghezza e 1/4 dell'altezza dello schermo, in <strong>alto</strong>. Trascina i bordi per ridimensionarla;
+  tasto destro → <em>Ripristina dimensioni</em> torna alla misura predefinita.</li>
+<li><strong>In alto</strong>: scala delle frequenze in kHz.</li>
+<li><strong>Al centro</strong>: waterfall a caduta (la riga più recente in alto).</li>
+<li><strong>In basso</strong>: le stazioni decodificate. Ogni etichetta mostra il nominativo (o gli ultimi caratteri) e la velocità CW in WPM
+  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva.</li>
+<li><strong>Più righe</strong>: trascina il <strong>divisore</strong> fra waterfall ed etichette (il cursore diventa ↕) per scegliere da 1 a 12 righe di
+  nominativi. Allunga la finestra per tenere anche un waterfall grande. L'impostazione viene ricordata.</li>
+<li><strong>Ctrl + rotella</strong> ingrandisce o riduce testo ed etichette.</li>
+<li><strong>Rotella</strong> cambia la larghezza di decodifica (split) o l'intervallo attorno al VFO A.</li>
+<li><strong>Tooltip</strong> sull'etichetta: frequenza, modo, SNR, velocità, country e testo decodificato.</li>
+<li><strong>Colori</strong>: verde = CW, azzurro = RTTY, rosso/giallo lampeggiante = 5NN, grigio = non sentita da un po',
+  <strong>bordo bianco</strong> = modalità TEST, in silenzio e prossima alla cancellazione.</li>
+<li><strong>Indicatori</strong> sopra il waterfall: <code>TEST</code>, <code>● Cluster</code>, <code>CTY FLT ON</code>, <code>RBN</code>.</li>
+</ul>
+<p><strong>Clic</strong></p>
+<ul>
+<li>Clic su un'<strong>etichetta</strong>: sintonizza la radio su quella stazione (VFO B con split, altrimenti VFO A). Senza split il waterfall
+  si centra sulla stazione e la linea del VFO si sposta con lui; <strong>Home</strong> (o tasto destro → <em>Waterfall sulla finestra di
+  decodifica</em>) torna indietro. Con lo split il waterfall resta fermo e si sposta solo la linea rossa TX.</li>
+<li>Clic sul <strong>waterfall</strong>: sintonizza su quella frequenza.</li>
+</ul>
+<h2 id="barra-comandi-e-tasti">Barra comandi e tasti</h2>
+<p>La barra si nasconde da sola: porta il mouse sul bordo alto o clicca la linguetta <strong>▾ menu</strong>. Contiene collega/scollega,
+TCI/Flex, modo (CW, RTTY, CW+RTTY), larghezza di decodifica, cancella, impostazioni, sempre in primo piano, nuova sessione,
+gli indicatori di cluster e filtro e, quando esce una nuova versione, il pulsante verde <strong>Aggiorna</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Tasto</th>
+<th>Azione</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>F1</td>
+<td>Questa guida</td>
+</tr>
+<tr>
+<td>Esc</td>
+<td>Cancella tutte le stazioni e gli spot di JNR_SKM</td>
+</tr>
+<tr>
+<td>Home</td>
+<td>Waterfall di nuovo sulla finestra di decodifica</td>
+</tr>
+<tr>
+<td>Ctrl + rotella</td>
+<td>Ingrandisce testo ed etichette</td>
+</tr>
+</tbody>
+</table>
+<h2 id="decodifica">Decodifica</h2>
+<ul>
+<li><strong>CW</strong>: adattivo, circa 12–50 WPM. <strong>RTTY</strong>: 45,45 baud, shift 170 Hz. Modo CW, RTTY o CW+RTTY.</li>
+<li><strong>Voto sui nominativi</strong>: ogni lettura di un nominativo è un voto e vince la copia più sensata. Le copie sbagliate o parziali
+  (I8EYP o IZ8E per IZ8EYP) si sommano al nominativo completo e non diventano spot separati. Aiutano MASTER.DTA e i prefissi
+  reali del cty.dat. Le parole attaccate vengono tolte (EA5AAFK → EA5AAF, DF1XCDE → DF1XC).</li>
+<li><strong>Anti-fantasma</strong> (Impostazioni → Decodifica): larghezza filtri, SNR minimo per carattere, filtro parole implausibili
+  (Off / Normale / Forte), limiti di banda (CW solo nei segmenti CW, RTTY solo nei segmenti RTTY).</li>
+<li><strong>Doppioni</strong>: stesso nominativo su due segnali entro 200 Hz → resta solo il più forte.</li>
+<li>Le letture CW sopra i 60 WPM sono rumore e non vengono mai spottate.</li>
+<li><strong>Soglia dB</strong>: abbassala per i segnali deboli, alzala se compaiono falsi segnali.</li>
+</ul>
+<h2 id="modalità-operativa-dxped-o-test">Modalità operativa: DXPed o TEST</h2>
+<p>Impostazioni → <em>Spot / Telnet</em> → <strong>Modalità operativa</strong>. Con la modalità TEST compare l'indicatore <code>TEST</code>.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><strong>DXPed</strong></th>
+<th><strong>TEST</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cosa viene spottato</td>
+<td>ogni nominativo decodificato</td>
+<td>solo chi chiama <strong>CQ / TEST / QRZ</strong> (parola prima o dopo il nominativo: "TEST IU4JNR" o "IU4JNR TEST")</td>
+</tr>
+<tr>
+<td>Silenzio</td>
+<td>spot cancellato dopo il tempo impostato (predefinito 60 s)</td>
+<td>dopo <strong>30 s</strong> l'etichetta ha il <strong>bordo bianco</strong>; dopo altri <strong>10 s</strong> etichetta e spot vengono cancellati</td>
+</tr>
+<tr>
+<td>Split / 5NN</td>
+<td>attivi</td>
+<td><strong>disattivati</strong> (si decodifica tutta la banda anche se la radio è in split)</td>
+</tr>
+</tbody>
+</table>
+<p>I tempi della modalità TEST si cambiano nella stessa scheda.</p>
+<h2 id="split-stazione-dx-e-5nn">Split, stazione DX e 5NN</h2>
+<p>Solo in modalità <strong>DXPed</strong>.</p>
+<ul>
+<li>Con la radio in split la finestra di decodifica parte da <strong>VFO A + 500 Hz</strong> con la larghezza scelta (500 Hz … 20 kHz).
+  Si decodifica solo ciò che cade nella finestra.</li>
+<li>Il waterfall mostra insieme il DX (VFO A) e la finestra, e resta fermo. Fuori dalla finestra è scurito.</li>
+<li><strong>Linea gialla</strong> = stazione DX (VFO A). Il suo <strong>nominativo è rosso su bianco</strong>: letto da un decoder dedicato sul VFO A o,
+  finché non è letto, preso dall'ultimo spot del cluster esterno su quella frequenza ("(cluster)").</li>
+<li><strong>Linea rossa</strong> = VFO B, la tua frequenza di trasmissione; segue la radio.</li>
+<li><strong>5NN</strong>: quando una stazione nella finestra trasmette 5NN (o 599) l'etichetta lampeggia, compare un avviso e parte uno spot
+  rosso alla radio — in un pile-up indica dove ascolta il DX. Avviso sonoro facoltativo.</li>
+<li><strong>Marcatori</strong>: due spot (<code>[</code> e <code>]</code>) sul panadapter ai bordi della finestra, cancellati quando lo split si spegne.</li>
+<li><strong>FlexRadio</strong>: split = trasmissione su una slice successiva alla A dello stesso panadapter (tasto SPLIT). VFO A = slice A,
+  VFO B = slice TX.</li>
+</ul>
+<h2 id="spot-sulla-radio">Spot sulla radio</h2>
+<p>Impostazioni → <em>Spot / Telnet</em>. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.
+Uno spot resta finché la stazione trasmette e viene cancellato dopo il tempo di silenzio della modalità attiva. Quando il voto
+corregge un nominativo, lo spot della copia sbagliata viene cancellato. JNR_SKM cancella solo gli spot creati da lui.</p>
+<h2 id="server-telnet-log">Server telnet (log)</h2>
+<p>Il server telnet (porta predefinita <strong>7300</strong>) invia gli spot in formato DX cluster, per esempio</p>
+<pre><code>DX de JNRSKM-#:  14026.4  IK2ABC       CW  29 dB  34 WPM CQ           1634Z
+</code></pre>
+<p>In Log4OM, N1MM+ e programmi simili aggiungi un nodo cluster <code>127.0.0.1</code> con quella porta; al <code>login:</code> va bene qualsiasi
+nominativo. Dallo stesso server passano anche gli spot del cluster esterno (vedi sotto).</p>
+<h2 id="dx-cluster-esterno">DX cluster esterno</h2>
+<p>Impostazioni → <strong>Cluster</strong>: host, porta, nominativo di login, comandi facoltativi dopo il login (separati da <code>;</code>, es.
+<code>set/skimmer</code>) e se applicare il filtro country anche agli spot del cluster.</p>
+<ul>
+<li>Gli spot del cluster vengono inoltrati dal server telnet di JNR_SKM insieme a quelli dello skimmer (il server telnet deve essere attivo).</li>
+<li>Indicatore <strong>● Cluster</strong>: <strong>verde</strong> = collegato, <strong>giallo</strong> = collegamento in corso o nessun dato da 5 minuti,
+  <strong>rosso</strong> = errore (nuovo tentativo ogni 30 s), grigio = spento. Il tooltip mostra host, spot ricevuti e ultimo spot.</li>
+<li>Pulsante <strong>Riconnetti</strong>: si ricollega subito con i valori della finestra.</li>
+<li>Il cluster non si può usare mentre l'uscita RBN è attiva.</li>
+</ul>
+<h2 id="uscita-rbn-reverse-beacon-network">Uscita RBN (Reverse Beacon Network)</h2>
+<p>RBN accetta spot solo tramite il programma ufficiale <strong>RBN Aggregator</strong>, che legge la porta telnet di uno skimmer.</p>
+<ol>
+<li>Impostazioni → <em>Spot / Telnet</em> → spunta <strong>Uscita per RBN Aggregator</strong> e scrivi il <strong>nominativo del nodo</strong>. Lo spotter
+   diventa <code>NOMINATIVO-#</code> (es. <code>IU4JNR-#</code>) e il server telnet si presenta come CW Skimmer.</li>
+<li>Tieni acceso il server telnet (porta 7300 o quella scelta).</li>
+<li>Installa RBN Aggregator (reversebeacon.net, serve .NET Framework 4) e aggiungi uno skimmer su <code>127.0.0.1</code> con quella porta.</li>
+<li>Controlla la pagina <em>Status</em> di Aggregator: devono comparire i tuoi spot.</li>
+</ol>
+<p>Regole con l'uscita RBN attiva:</p>
+<ul>
+<li>partono solo i nominativi decodificati da JNR_SKM e confermati dal voto (niente 5NN, niente spot del cluster);</li>
+<li>facoltativamente solo i nominativi presenti in MASTER.DTA;</li>
+<li>il DX cluster esterno viene spento e non si può attivare;</li>
+<li>l'indicatore <code>RBN</code> è verde se tutto è impostato, rosso se manca il nominativo o il server telnet.</li>
+</ul>
+<p>Gli spot escono a tuo nome: tieni l'orologio del PC sincronizzato (NTP) e la radio calibrata in frequenza.</p>
+<h2 id="filtro-country-e-preset">Filtro country e preset</h2>
+<p>Impostazioni → <strong>Country</strong>.</p>
+<ul>
+<li>Spunta uno o più country DXCC (usa la casella di ricerca). Con <strong>Mostra e invia solo le stazioni dei country selezionati</strong>
+  vengono mostrate, evidenziate e spottate solo quelle stazioni (radio, telnet, inoltro del cluster). Compare <code>CTY FLT ON</code>.</li>
+<li><em>Mostra anche le stazioni senza nominativo</em>: lascia sulla mappa le decodifiche parziali.</li>
+<li><strong>Preset</strong>: scrivi un nome e premi <strong>Salva preset</strong> per salvare i country spuntati (stesso nome = modifica); scegli un nome
+  per richiamarlo; <strong>Elimina</strong> lo cancella. I preset valgono per tutte le sessioni.</li>
+<li>Il country viene dal <strong>cty.dat</strong> di AD1C. Una copia è inclusa; <strong>Scarica ora</strong>, l'URL e l'aggiornamento automatico lo
+  tengono aggiornato, oppure <strong>Carica file…</strong> usa una copia locale.</li>
+</ul>
+<h2 id="masterdta">MASTER.DTA</h2>
+<p>Impostazioni → <strong>MASTER.DTA</strong>: scaricalo con un clic da supercheckpartial.com o carica il file di N1MM/Log4OM.
+Un nominativo presente in MASTER.DTA è confermato alla prima copia e vince il voto. <em>Spot solo per nominativi presenti in MASTER.DTA</em> limita gli spot
+ai nominativi noti.</p>
+<h2 id="aggiornamenti">Aggiornamenti</h2>
+<p>All'avvio e ogni 12 ore JNR_SKM controlla nuove versioni di MASTER.DTA e cty.dat e le scarica, e controlla su GitHub se c'è
+una nuova release. In quel caso nella barra compare il pulsante verde <strong>⬆ Aggiorna a Vx.y</strong>: scarica l'installer, lo
+installa in modalità silenziosa e riapre il programma. Impostazioni → <strong>Aggiornamenti</strong> ha le opzioni e <strong>Verifica ora</strong>.</p>
+<h2 id="più-sessioni">Più sessioni</h2>
+<p>Si possono aprire fino a 9 sessioni (pulsante <strong>+</strong>, tasto destro → <em>Apri nuova sessione</em>, o avviando di nuovo il programma),
+ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori propri. Da riga di comando:
+<code>JNR_SKM.exe --sessione 2</code>.</p>
+<h2 id="impostazioni-in-breve">Impostazioni in breve</h2>
+<table>
+<thead>
+<tr>
+<th>Scheda</th>
+<th>Contenuto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Decodifica</td>
+<td>modo, soglia dB, SNR minimo, larghezza filtri, anti-fantasma, limiti di banda, doppioni, canali, persistenza</td>
+</tr>
+<tr>
+<td>Spot / Telnet</td>
+<td>modalità operativa (DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, server telnet, uscita RBN</td>
+</tr>
+<tr>
+<td>Country</td>
+<td>filtro country, preset, cty.dat</td>
+</tr>
+<tr>
+<td>Cluster</td>
+<td>DX cluster esterno, riconnessione</td>
+</tr>
+<tr>
+<td>MASTER.DTA</td>
+<td>download, file, aggiornamento automatico, solo nominativi noti</td>
+</tr>
+<tr>
+<td>Connessione</td>
+<td>TCI o SmartSDR, host/porta, ricevitore, frequenza IQ, inverti I/Q, canale DAX IQ</td>
+</tr>
+<tr>
+<td>Visualizzazione</td>
+<td>colori, carattere, lingua, avviso sonoro 5NN</td>
+</tr>
+<tr>
+<td>Aggiornamenti</td>
+<td>verifica aggiornamenti dei dati e del programma</td>
+</tr>
+</tbody>
+</table>
+<p>Le impostazioni sono in <code>%APPDATA%\JNR_SKM</code> (<code>settings.json</code>, <code>settings_2.json</code>…).</p>
+<h2 id="risoluzione-dei-problemi">Risoluzione dei problemi</h2>
+<table>
+<thead>
+<tr>
+<th>Problema</th>
+<th>Cosa controllare</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Niente IQ / pallino non verde</td>
+<td>TCI attivo in ExpertSDR (porta 40001); per Flex il canale DAX IQ sul panadapter e il firewall</td>
+</tr>
+<tr>
+<td>Stazioni specchiate</td>
+<td>Impostazioni → Connessione → Inverti I/Q</td>
+</tr>
+<tr>
+<td>Troppi caratteri falsi</td>
+<td>alza la soglia dB o l'SNR minimo, anti-fantasma Forte, limiti di banda attivi</td>
+</tr>
+<tr>
+<td>Stazioni deboli perse</td>
+<td>abbassa la soglia dB, allarga un po' il filtro CW</td>
+</tr>
+<tr>
+<td>Nessuno spot sulla radio</td>
+<td><em>Invia spot alla radio</em> attivo; per Flex anche <em>Invia spot al panadapter SmartSDR</em></td>
+</tr>
+<tr>
+<td>In TEST una stazione non viene spottata</td>
+<td>non è ancora stata sentita chiamare CQ / TEST / QRZ</td>
+</tr>
+<tr>
+<td>Lo split viene ignorato</td>
+<td>è attiva la modalità TEST (in TEST split e 5NN sono spenti)</td>
+</tr>
+<tr>
+<td>Il log non riceve spot</td>
+<td>server telnet attivo, stessa porta nel log, firewall</td>
+</tr>
+<tr>
+<td>Cluster rosso</td>
+<td>host/porta/nominativo; premi Riconnetti; il tooltip mostra l'errore</td>
+</tr>
+<tr>
+<td>Il cluster non si attiva</td>
+<td>è attiva l'uscita RBN</td>
+</tr>
+<tr>
+<td>Indicatore RBN rosso</td>
+<td>inserisci il nominativo del nodo e attiva il server telnet</td>
+</tr>
+<tr>
+<td>Flex: pacchetti persi</td>
+<td>rete carica; meglio il cavo</td>
+</tr>
+<tr>
+<td>Log SmartSDR</td>
+<td>tasto destro → Apri log SmartSDR (<code>%APPDATA%\JNR_SKM\smartsdr.log</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>73 de IU4JNR</p>
+</body></html>

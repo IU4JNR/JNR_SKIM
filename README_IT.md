@@ -1,6 +1,6 @@
 # JNR_SKM by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
 
-*(ex SunSkim)* · [English](README.md)
+*(ex SunSkim)* · [English](README.md) · **[Guida all'uso](docs/HELP_IT.md)**
 
 JNR_SKM è uno skimmer CW e RTTY multicanale per **SunSDR2 / ExpertSDR3** (via **TCI**) e **FlexRadio** (via API SmartSDR e
 **DAX IQ**). Preleva il flusso IQ, decodifica tutte le stazioni nella finestra di decodifica e invia gli spot al panadapter
@@ -22,7 +22,8 @@ Impostazioni, MASTER.DTA, cty.dat e preset dei country sono in `%APPDATA%\JNR_SK
 - **Orizzontale**: tutta la larghezza dello schermo, 1/4 dell'altezza, aperta in **alto** (le altre sessioni sotto).
   Ridimensionabile, posizione ricordata (tasto destro → *Ripristina dimensioni*). **Ctrl + rotella** ingrandisce testo
   ed etichette. *Sempre in primo piano* attivabile dalla barra o dal tasto destro.
-- **Waterfall a caduta** con la scala in alto e i nominativi sotto, su un massimo di **3 righe** se si sovrappongono.
+- **Waterfall a caduta** con la scala in alto e i nominativi sotto, su **1–12 righe** se si sovrappongono.
+  Le righe di nominativi vanno da 1 a 12: trascina il divisore fra waterfall ed etichette.
   Accanto al nominativo: velocità CW in WPM (o "RY" per l'RTTY). Il tooltip mostra frequenza, SNR, velocità, country e testo.
 - **Barra comandi minimale a scomparsa**: mouse sul bordo alto o clic sulla linguetta "▾ menu".
 - **Clic su una stazione** = sintonizza la radio (VFO B con split, altrimenti VFO A). Senza split il waterfall si centra
@@ -37,6 +38,18 @@ Impostazioni, MASTER.DTA, cty.dat e preset dei country sono in `%APPDATA%\JNR_SK
 - **Anti-fantasma**: larghezza filtri, SNR minimo per carattere, filtro parole implausibili, limiti di banda CW/RTTY.
 - **Doppioni**: stesso nominativo (o copia simile) entro 200 Hz → resta solo il segnale più forte.
 - Le letture CW sopra i 60 WPM sono considerate rumore e non vengono spottate.
+
+## Modalità DXPed o TEST
+
+- **DXPed**: si spotta ogni nominativo; lo spot va via dopo 60 s di silenzio; split e 5NN attivi.
+- **TEST** (contest): si spotta solo chi chiama **CQ / TEST / QRZ**; dopo **30 s** di silenzio bordo bianco, dopo altri
+  **10 s** etichetta e spot cancellati; split e 5NN disattivati.
+
+## Uscita RBN
+
+L'**uscita per RBN Aggregator** (attivabile/disattivabile) fa comportare il server telnet come CW Skimmer, così RBN Aggregator
+inoltra gli spot alla Reverse Beacon Network come `NOMINATIVO-#`. Partono solo i nominativi decodificati e confermati
+(facoltativamente solo quelli in MASTER.DTA). Con l'uscita attiva il DX cluster esterno è disattivato.
 
 ## Split, stazione DX e 5NN
 
