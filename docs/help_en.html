@@ -21,7 +21,7 @@ a{color:#0b5394}
 <li><a href="#the-main-window">The main window</a></li>
 <li><a href="#toolbar-and-keys">Toolbar and keys</a></li>
 <li><a href="#decoding">Decoding</a></li>
-<li><a href="#operating-mode-dxped-or-test">Operating mode: DXPed or TEST</a></li>
+<li><a href="#operating-mode-nordxped-or-test">Operating mode: Nor/DXPed or TEST</a></li>
 <li><a href="#split-dx-station-and-5nn">Split, DX station and 5NN</a></li>
 <li><a href="#spots-on-the-radio">Spots on the radio</a></li>
 <li><a href="#telnet-server-loggers">Telnet server (loggers)</a></li>
@@ -58,7 +58,7 @@ a{color:#0b5394}
   ("RY" for RTTY). Labels that would overlap go to the next row.</li>
 <li><strong>More rows</strong>: drag the <strong>divider</strong> between waterfall and labels (the cursor becomes ↕) to choose 1 to 12 rows of
   callsigns. Make the window taller to keep a large waterfall too. The setting is remembered.</li>
-<li><strong>Ctrl + mouse wheel</strong> makes text and labels larger or smaller.</li>
+<li><strong>Ctrl + mouse wheel</strong> makes text and labels larger or smaller. Labels never disappear: each one keeps its row while it stays visible.</li>
 <li><strong>Mouse wheel</strong> changes the decode width (split) or the span around VFO A.</li>
 <li><strong>Tooltip</strong> on a label: frequency, mode, SNR, speed, country and decoded text.</li>
 <li><strong>Colours</strong>: green = CW, light blue = RTTY, red/yellow flashing = 5NN, grey = not heard for a while,
@@ -111,16 +111,16 @@ and, when there is a new release, the green <strong>Update</strong> button.</p>
 <li><strong>Ghost filter</strong> (Settings → Decoding): filter width, minimum SNR per character, implausible words filter
   (Off / Normal / Strong), band limits (CW only in CW segments, RTTY only in RTTY segments).</li>
 <li><strong>Duplicates</strong>: the same call on two signals within 200 Hz → only the strongest is kept.</li>
-<li>CW readings above 60 WPM are noise and are never spotted.</li>
+<li>CW readings above <strong>44 WPM</strong> are noise: they are never spotted, and a spot already sent is deleted.</li>
 <li><strong>dB threshold</strong>: lower it for weaker signals, raise it if false signals appear.</li>
 </ul>
-<h2 id="operating-mode-dxped-or-test">Operating mode: DXPed or TEST</h2>
+<h2 id="operating-mode-nordxped-or-test">Operating mode: Nor/DXPed or TEST</h2>
 <p>Settings → <em>Spot / Telnet</em> → <strong>Operating mode</strong>. The status line shows <code>TEST</code> when TEST mode is on.</p>
 <table>
 <thead>
 <tr>
 <th></th>
-<th><strong>DXPed</strong></th>
+<th><strong>Nor/DXPed</strong></th>
 <th><strong>TEST</strong></th>
 </tr>
 </thead>
@@ -144,7 +144,7 @@ and, when there is a new release, the green <strong>Update</strong> button.</p>
 </table>
 <p>The TEST times can be changed in the same tab.</p>
 <h2 id="split-dx-station-and-5nn">Split, DX station and 5NN</h2>
-<p>Only in <strong>DXPed</strong> mode.</p>
+<p>Only in <strong>Nor/DXPed</strong> mode.</p>
 <ul>
 <li>When the radio is in split, the decode window starts at <strong>VFO A + 500 Hz</strong> and is as wide as chosen
   (500 Hz … 20 kHz). Only what is inside the window is decoded.</li>
@@ -231,7 +231,7 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 </tr>
 <tr>
 <td>Spot / Telnet</td>
-<td>operating mode (DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, telnet server, RBN output</td>
+<td>operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, telnet server, RBN output</td>
 </tr>
 <tr>
 <td>Country</td>

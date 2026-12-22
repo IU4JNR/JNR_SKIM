@@ -10,7 +10,7 @@ Premi **F1** nel programma per aprire questa guida.
 2. [La finestra principale](#la-finestra-principale)
 3. [Barra comandi e tasti](#barra-comandi-e-tasti)
 4. [Decodifica](#decodifica)
-5. [Modalità operativa: DXPed o TEST](#modalità-operativa-dxped-o-test)
+5. [Modalità operativa: Nor/DXPed o TEST](#modalità-operativa-nordxped-o-test)
 6. [Split, stazione DX e 5NN](#split-stazione-dx-e-5nn)
 7. [Spot sulla radio](#spot-sulla-radio)
 8. [Server telnet (log)](#server-telnet-log)
@@ -48,7 +48,7 @@ Premi **F1** nel programma per aprire questa guida.
   ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva.
 - **Più righe**: trascina il **divisore** fra waterfall ed etichette (il cursore diventa ↕) per scegliere da 1 a 12 righe di
   nominativi. Allunga la finestra per tenere anche un waterfall grande. L'impostazione viene ricordata.
-- **Ctrl + rotella** ingrandisce o riduce testo ed etichette.
+- **Ctrl + rotella** ingrandisce o riduce testo ed etichette. Le etichette non spariscono mai: ognuna mantiene la sua riga finché resta visibile.
 - **Rotella** cambia la larghezza di decodifica (split) o l'intervallo attorno al VFO A.
 - **Tooltip** sull'etichetta: frequenza, modo, SNR, velocità, country e testo decodificato.
 - **Colori**: verde = CW, azzurro = RTTY, rosso/giallo lampeggiante = 5NN, grigio = non sentita da un po',
@@ -84,14 +84,14 @@ gli indicatori di cluster e filtro e, quando esce una nuova versione, il pulsant
 - **Anti-fantasma** (Impostazioni → Decodifica): larghezza filtri, SNR minimo per carattere, filtro parole implausibili
   (Off / Normale / Forte), limiti di banda (CW solo nei segmenti CW, RTTY solo nei segmenti RTTY).
 - **Doppioni**: stesso nominativo su due segnali entro 200 Hz → resta solo il più forte.
-- Le letture CW sopra i 60 WPM sono rumore e non vengono mai spottate.
+- Le letture CW sopra i **44 WPM** sono rumore: non vengono spottate e lo spot già inviato viene cancellato.
 - **Soglia dB**: abbassala per i segnali deboli, alzala se compaiono falsi segnali.
 
-## Modalità operativa: DXPed o TEST
+## Modalità operativa: Nor/DXPed o TEST
 
 Impostazioni → *Spot / Telnet* → **Modalità operativa**. Con la modalità TEST compare l'indicatore `TEST`.
 
-| | **DXPed** | **TEST** |
+| | **Nor/DXPed** | **TEST** |
 |---|---|---|
 | Cosa viene spottato | ogni nominativo decodificato | solo chi chiama **CQ / TEST / QRZ** (parola prima o dopo il nominativo: "TEST IU4JNR" o "IU4JNR TEST") |
 | Silenzio | spot cancellato dopo il tempo impostato (predefinito 60 s) | dopo **30 s** l'etichetta ha il **bordo bianco**; dopo altri **10 s** etichetta e spot vengono cancellati |
@@ -101,7 +101,7 @@ I tempi della modalità TEST si cambiano nella stessa scheda.
 
 ## Split, stazione DX e 5NN
 
-Solo in modalità **DXPed**.
+Solo in modalità **Nor/DXPed**.
 
 - Con la radio in split la finestra di decodifica parte da **VFO A + 500 Hz** con la larghezza scelta (500 Hz … 20 kHz).
   Si decodifica solo ciò che cade nella finestra.
@@ -197,7 +197,7 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 | Scheda | Contenuto |
 |---|---|
 | Decodifica | modo, soglia dB, SNR minimo, larghezza filtri, anti-fantasma, limiti di banda, doppioni, canali, persistenza |
-| Spot / Telnet | modalità operativa (DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, server telnet, uscita RBN |
+| Spot / Telnet | modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, server telnet, uscita RBN |
 | Country | filtro country, preset, cty.dat |
 | Cluster | DX cluster esterno, riconnessione |
 | MASTER.DTA | download, file, aggiornamento automatico, solo nominativi noti |

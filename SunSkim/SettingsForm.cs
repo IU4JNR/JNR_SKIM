@@ -28,7 +28,7 @@ public sealed class SettingsForm : Form
     private readonly Button _cNone = new() { Text = L.T("Nessuno"), AutoSize = true };
     private bool _filling;
     // operating mode
-    private readonly RadioButton _modeDx = new() { Text = L.T("DXPed — spot cancellato dopo il silenzio impostato sotto; Split e 5NN attivi"), AutoSize = true };
+    private readonly RadioButton _modeDx = new() { Text = L.T("Nor/DXPed — spot cancellato dopo il silenzio impostato sotto; Split e 5NN attivi"), AutoSize = true };
     private readonly RadioButton _modeTest = new() { Text = L.T("TEST — solo chi chiama TEST / CQ / QRZ; Split e 5NN disattivati"), AutoSize = true };
     private readonly NumericUpDown _testWarn = Num(5, 600);
     private readonly NumericUpDown _testDel = Num(1, 600);
@@ -179,7 +179,7 @@ public sealed class SettingsForm : Form
             Full(t, _flexSpots);
             Full(t, _spot5);
             Row(t, L.T("Durata massima spot (minuti)"), _life);
-            Row(t, L.T("DXPed: cancella spot se il nominativo tace da (s, 0 = mai)"), _silence);
+            Row(t, L.T("Nor/DXPed: cancella spot se il nominativo tace da (s, 0 = mai)"), _silence);
             Header(t, L.T("Finestra split sul panadapter"));
             Full(t, _markers);
             var mk = new FlowLayoutPanel { AutoSize = true };

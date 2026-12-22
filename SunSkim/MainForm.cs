@@ -344,6 +344,8 @@ public sealed class MainForm : Form
             b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(40, 46, 60); b.ForeColor = Color.Gainsboro;
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 100);
         }
+        foreach (var b in new[] { _btnClear, _btnConnect, _btnUpdate }) b.TextChanged += (_, _) => FitButtons();
+        FitButtons();
         _btnUpdate.BackColor = Color.FromArgb(30, 110, 50); _btnUpdate.ForeColor = Color.White;
         _btnUpdate.FlatAppearance.BorderColor = Color.FromArgb(80, 200, 110);
         var tip = new ToolTip();
@@ -433,11 +435,26 @@ public sealed class MainForm : Form
         else if (_bar.Visible && DateTime.UtcNow > _barHideAt) _bar.Visible = false;
     }
 
+    /// <summary>Toolbar buttons as tall as the drop-down lists next to them (not the taller default button height).</summary>
+    private void FitButtons()
+    {
+        int h = Math.Max(18, _cmbMode.Height);
+        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew, _btnHelp, _btnUpdate })
+        {
+            b.AutoSize = false;
+            b.Padding = Padding.Empty;
+            b.Margin = new Padding(3, _cmbMode.Margin.Top, 3, _cmbMode.Margin.Bottom);
+            b.Height = h;
+            b.Width = b.Text.Length <= 2 ? h + 6 : TextRenderer.MeasureText(b.Text, b.Font).Width + 16;
+        }
+    }
+
     private void ScaleUi(int step)
     {
         _s.FontSize = (float)Math.Clamp(Math.Round((_s.FontSize + step) * 2) / 2, 7, 24);
         Font = new Font("Segoe UI", _s.FontSize);
         _map.Font = new Font("Consolas", _s.FontSize);
+        FitButtons();
         _map.Invalidate();
     }
 
@@ -458,6 +475,7 @@ public sealed class MainForm : Form
         TopMost = _s.AlwaysOnTop;
         Font = new Font("Segoe UI", _s.FontSize);
         _map.Font = new Font("Consolas", _s.FontSize);
+        FitButtons();
         _map.CwColor = Color.FromArgb(_s.ColorCw);
         _map.RttyColor = Color.FromArgb(_s.ColorRtty);
         _map.FiveNnColor = Color.FromArgb(_s.Color5nn);
@@ -844,6 +862,8 @@ public sealed class MainForm : Form
             // stations still transmitting keep their spot alive
             foreach (var c in snap)
             {
+                // a reading faster than 44 WPM is noise: its spot goes
+                if (c.Mode == SigMode.Cw && c.Callsign != null && c.Wpm > _eng.MaxSpotWpm && _spots.Has(c.Callsign)) { _spots.Remove(c.Callsign, c.FreqHz); continue; }
                 if (c.LastCharAgo > 5) continue;
                 if (c.Callsign != null)
                 {

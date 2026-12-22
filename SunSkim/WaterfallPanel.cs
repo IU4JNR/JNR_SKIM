@@ -49,6 +49,7 @@ public sealed class WaterfallPanel : Control
     /// <summary>TEST mode: labels silent this long get a white border (0 = off).</summary>
     public double SilentBorderSec { get; set; }
     private bool _dragDivider;
+    private readonly Dictionary<int, (int Row, DateTime Seen)> _rowOf = new();   // row kept per station
     private bool _dragged;
 
     private Bitmap? _wf;
@@ -319,7 +320,13 @@ public sealed class WaterfallPanel : Control
             double prio = (five ? 1000 : 0) + (c.Callsign != null ? 100 : 0) + c.SnrDb;
             layoutItems.Add(new LabelLayout.Item(XOf(c.FreqHz), tw, prio));
         }
-        var places = LabelLayout.Assign(layoutItems, w, Rows);
+        // each label keeps the row it had, as long as it still fits there; none is hidden for lack of room
+        var pref = items.Select(c => _rowOf.TryGetValue(c.Id, out var r) ? r.Row : -1).ToList();
+        var places = LabelLayout.Assign(layoutItems, w, Rows, preferred: pref, neverHide: true);
+        var now = DateTime.UtcNow;
+        for (int i = 0; i < items.Count; i++) _rowOf[items[i].Id] = (places[i].Row, now);
+        // a label out of view for a while (zoom, filter) still gets its row back when it returns
+        foreach (var id in _rowOf.Where(kv => (now - kv.Value.Seen).TotalSeconds > 120).Select(kv => kv.Key).ToList()) _rowOf.Remove(id);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         for (int i = 0; i < items.Count; i++)
         {

@@ -3,6 +3,14 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.3.1
+
+- Callsign labels are stable: each keeps its row while it stays visible, and none disappears when zooming (Ctrl + wheel) or when rows are full.
+- Zooming in on the decode range no longer throws stations away: those out of view are paused and come back with their callsign when you zoom out again (within 30 s).
+- CW readings faster than 44 WPM are treated as noise: never spotted, and a spot already sent is deleted.
+- Connect/Disconnect, Clear and the other toolbar buttons are as low as the drop-down lists.
+- The DXPed operating mode is now called Nor/DXPed (settings are kept).
+
 ## 1.3
 
 - Operating mode in Settings → Spot / Telnet:

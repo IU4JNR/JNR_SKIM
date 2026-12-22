@@ -45,14 +45,14 @@ New releases are offered inside the program (see *Updates*).
   dropped (Off / Normal / Strong), RTTY tones kept away from the CW decoder, and **band limits**: CW decoded only in the
   CW segments and RTTY only in the RTTY segments (editable lists, IARU Region 1 by default).
 - **Duplicate calls**: the same call (or a near copy) on two signals within 200 Hz → only the strongest is kept.
-- CW copies faster than 60 WPM are treated as noise and never spotted.
+- CW copies faster than 44 WPM are treated as noise: never spotted, and an existing spot is deleted.
 - Without split the whole IQ band is decoded (or a span around VFO A, chosen with the mouse wheel).
 
-## Operating mode: DXPed or TEST
+## Operating mode: Nor/DXPed or TEST
 
 Settings → *Spot / Telnet* → *Operating mode*:
 
-- **DXPed**: every decoded call is spotted; a spot goes after 60 s of silence; split and 5NN are active.
+- **Nor/DXPed**: every decoded call is spotted; a spot goes after 60 s of silence; split and 5NN are active.
 - **TEST** (contests): only stations calling **CQ / TEST / QRZ** are spotted (word before or after the call); after **30 s** of
   silence the label gets a **white border** and **10 s** later label and spot are deleted; split and 5NN are off.
 

@@ -21,7 +21,7 @@ a{color:#0b5394}
 <li><a href="#la-finestra-principale">La finestra principale</a></li>
 <li><a href="#barra-comandi-e-tasti">Barra comandi e tasti</a></li>
 <li><a href="#decodifica">Decodifica</a></li>
-<li><a href="#modalità-operativa-dxped-o-test">Modalità operativa: DXPed o TEST</a></li>
+<li><a href="#modalità-operativa-nordxped-o-test">Modalità operativa: Nor/DXPed o TEST</a></li>
 <li><a href="#split-stazione-dx-e-5nn">Split, stazione DX e 5NN</a></li>
 <li><a href="#spot-sulla-radio">Spot sulla radio</a></li>
 <li><a href="#server-telnet-log">Server telnet (log)</a></li>
@@ -58,7 +58,7 @@ a{color:#0b5394}
   ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva.</li>
 <li><strong>Più righe</strong>: trascina il <strong>divisore</strong> fra waterfall ed etichette (il cursore diventa ↕) per scegliere da 1 a 12 righe di
   nominativi. Allunga la finestra per tenere anche un waterfall grande. L'impostazione viene ricordata.</li>
-<li><strong>Ctrl + rotella</strong> ingrandisce o riduce testo ed etichette.</li>
+<li><strong>Ctrl + rotella</strong> ingrandisce o riduce testo ed etichette. Le etichette non spariscono mai: ognuna mantiene la sua riga finché resta visibile.</li>
 <li><strong>Rotella</strong> cambia la larghezza di decodifica (split) o l'intervallo attorno al VFO A.</li>
 <li><strong>Tooltip</strong> sull'etichetta: frequenza, modo, SNR, velocità, country e testo decodificato.</li>
 <li><strong>Colori</strong>: verde = CW, azzurro = RTTY, rosso/giallo lampeggiante = 5NN, grigio = non sentita da un po',
@@ -111,16 +111,16 @@ gli indicatori di cluster e filtro e, quando esce una nuova versione, il pulsant
 <li><strong>Anti-fantasma</strong> (Impostazioni → Decodifica): larghezza filtri, SNR minimo per carattere, filtro parole implausibili
   (Off / Normale / Forte), limiti di banda (CW solo nei segmenti CW, RTTY solo nei segmenti RTTY).</li>
 <li><strong>Doppioni</strong>: stesso nominativo su due segnali entro 200 Hz → resta solo il più forte.</li>
-<li>Le letture CW sopra i 60 WPM sono rumore e non vengono mai spottate.</li>
+<li>Le letture CW sopra i <strong>44 WPM</strong> sono rumore: non vengono spottate e lo spot già inviato viene cancellato.</li>
 <li><strong>Soglia dB</strong>: abbassala per i segnali deboli, alzala se compaiono falsi segnali.</li>
 </ul>
-<h2 id="modalità-operativa-dxped-o-test">Modalità operativa: DXPed o TEST</h2>
+<h2 id="modalità-operativa-nordxped-o-test">Modalità operativa: Nor/DXPed o TEST</h2>
 <p>Impostazioni → <em>Spot / Telnet</em> → <strong>Modalità operativa</strong>. Con la modalità TEST compare l'indicatore <code>TEST</code>.</p>
 <table>
 <thead>
 <tr>
 <th></th>
-<th><strong>DXPed</strong></th>
+<th><strong>Nor/DXPed</strong></th>
 <th><strong>TEST</strong></th>
 </tr>
 </thead>
@@ -144,7 +144,7 @@ gli indicatori di cluster e filtro e, quando esce una nuova versione, il pulsant
 </table>
 <p>I tempi della modalità TEST si cambiano nella stessa scheda.</p>
 <h2 id="split-stazione-dx-e-5nn">Split, stazione DX e 5NN</h2>
-<p>Solo in modalità <strong>DXPed</strong>.</p>
+<p>Solo in modalità <strong>Nor/DXPed</strong>.</p>
 <ul>
 <li>Con la radio in split la finestra di decodifica parte da <strong>VFO A + 500 Hz</strong> con la larghezza scelta (500 Hz … 20 kHz).
   Si decodifica solo ciò che cade nella finestra.</li>
@@ -233,7 +233,7 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 </tr>
 <tr>
 <td>Spot / Telnet</td>
-<td>modalità operativa (DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, server telnet, uscita RBN</td>
+<td>modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, server telnet, uscita RBN</td>
 </tr>
 <tr>
 <td>Country</td>

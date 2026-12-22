@@ -10,7 +10,7 @@ Press **F1** in the program to open this guide.
 2. [The main window](#the-main-window)
 3. [Toolbar and keys](#toolbar-and-keys)
 4. [Decoding](#decoding)
-5. [Operating mode: DXPed or TEST](#operating-mode-dxped-or-test)
+5. [Operating mode: Nor/DXPed or TEST](#operating-mode-nordxped-or-test)
 6. [Split, DX station and 5NN](#split-dx-station-and-5nn)
 7. [Spots on the radio](#spots-on-the-radio)
 8. [Telnet server (loggers)](#telnet-server-loggers)
@@ -48,7 +48,7 @@ Press **F1** in the program to open this guide.
   ("RY" for RTTY). Labels that would overlap go to the next row.
 - **More rows**: drag the **divider** between waterfall and labels (the cursor becomes ↕) to choose 1 to 12 rows of
   callsigns. Make the window taller to keep a large waterfall too. The setting is remembered.
-- **Ctrl + mouse wheel** makes text and labels larger or smaller.
+- **Ctrl + mouse wheel** makes text and labels larger or smaller. Labels never disappear: each one keeps its row while it stays visible.
 - **Mouse wheel** changes the decode width (split) or the span around VFO A.
 - **Tooltip** on a label: frequency, mode, SNR, speed, country and decoded text.
 - **Colours**: green = CW, light blue = RTTY, red/yellow flashing = 5NN, grey = not heard for a while,
@@ -84,14 +84,14 @@ and, when there is a new release, the green **Update** button.
 - **Ghost filter** (Settings → Decoding): filter width, minimum SNR per character, implausible words filter
   (Off / Normal / Strong), band limits (CW only in CW segments, RTTY only in RTTY segments).
 - **Duplicates**: the same call on two signals within 200 Hz → only the strongest is kept.
-- CW readings above 60 WPM are noise and are never spotted.
+- CW readings above **44 WPM** are noise: they are never spotted, and a spot already sent is deleted.
 - **dB threshold**: lower it for weaker signals, raise it if false signals appear.
 
-## Operating mode: DXPed or TEST
+## Operating mode: Nor/DXPed or TEST
 
 Settings → *Spot / Telnet* → **Operating mode**. The status line shows `TEST` when TEST mode is on.
 
-| | **DXPed** | **TEST** |
+| | **Nor/DXPed** | **TEST** |
 |---|---|---|
 | Spotted | every decoded call | only stations calling **CQ / TEST / QRZ** (the word before or after the call: "TEST IU4JNR" or "IU4JNR TEST") |
 | Silence | spot deleted after the set time (default 60 s) | after **30 s** the label gets a **white border**; after **10 s more** label and spot are deleted |
@@ -101,7 +101,7 @@ The TEST times can be changed in the same tab.
 
 ## Split, DX station and 5NN
 
-Only in **DXPed** mode.
+Only in **Nor/DXPed** mode.
 
 - When the radio is in split, the decode window starts at **VFO A + 500 Hz** and is as wide as chosen
   (500 Hz … 20 kHz). Only what is inside the window is decoded.
@@ -195,7 +195,7 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 | Tab | What is there |
 |---|---|
 | Decoding | mode, dB threshold, minimum SNR, filter widths, ghost filter, band limits, duplicates, channels, linger |
-| Spot / Telnet | operating mode (DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, telnet server, RBN output |
+| Spot / Telnet | operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, telnet server, RBN output |
 | Country | country filter, presets, cty.dat |
 | Cluster | external DX cluster, reconnect |
 | MASTER.DTA | download, file, automatic update, only known calls |

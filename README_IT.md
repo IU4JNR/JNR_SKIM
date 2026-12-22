@@ -37,11 +37,11 @@ Impostazioni, MASTER.DTA, cty.dat e preset dei country sono in `%APPDATA%\JNR_SK
   Le parole attaccate vengono tolte (EA5AAFK → EA5AAF). Se il voto corregge un nominativo, lo spot sbagliato viene cancellato.
 - **Anti-fantasma**: larghezza filtri, SNR minimo per carattere, filtro parole implausibili, limiti di banda CW/RTTY.
 - **Doppioni**: stesso nominativo (o copia simile) entro 200 Hz → resta solo il segnale più forte.
-- Le letture CW sopra i 60 WPM sono considerate rumore e non vengono spottate.
+- Le letture CW sopra i 44 WPM sono considerate rumore: non vengono spottate e lo spot esistente viene cancellato.
 
-## Modalità DXPed o TEST
+## Modalità Nor/DXPed o TEST
 
-- **DXPed**: si spotta ogni nominativo; lo spot va via dopo 60 s di silenzio; split e 5NN attivi.
+- **Nor/DXPed**: si spotta ogni nominativo; lo spot va via dopo 60 s di silenzio; split e 5NN attivi.
 - **TEST** (contest): si spotta solo chi chiama **CQ / TEST / QRZ**; dopo **30 s** di silenzio bordo bianco, dopo altri
   **10 s** etichetta e spot cancellati; split e 5NN disattivati.
 

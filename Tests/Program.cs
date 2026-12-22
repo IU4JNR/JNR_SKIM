@@ -768,6 +768,22 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
           "RBN Aggregator output: CW Skimmer greeting, spotter IU4JNR-#, only confirmed known calls, no 5NN");
 }
 
+// ---- Test 13: stable labels, 44 WPM limit ----
+{
+    var LI = new List<SunSkim.LabelLayout.Item>();
+    LI.Add(new SunSkim.LabelLayout.Item(500, 100, 10));   // A, higher priority
+    LI.Add(new SunSkim.LabelLayout.Item(510, 100, 5));    // B, overlapping
+    var keep = SunSkim.LabelLayout.Assign(LI, 1000, 3, preferred: new[] { 1, 0 }, neverHide: true);
+    var crowd = SunSkim.LabelLayout.Assign(new List<SunSkim.LabelLayout.Item> { new(500, 100, 3), new(505, 100, 2), new(510, 100, 1) }, 1000, 1, neverHide: true);
+    Check(keep[0].Row == 1 && keep[1].Row == 0 && crowd.All(p => p.Row == 0), "labels keep their row and are never hidden for lack of room");
+    var ws = new SunSkim.AppSettings { TelnetEnabled = false, SendSpots = false };
+    var wsm = new SunSkim.SpotManager(() => null, () => ws);
+    wsm.Spot("IK2ABC", 14_026_000, SigMode.Cw, false, 20, 46);
+    bool fastDropped = !wsm.Has("IK2ABC");
+    wsm.Spot("IK2ABC", 14_026_000, SigMode.Cw, false, 20, 40);
+    Check(fastDropped && wsm.Has("IK2ABC") && SkimmerEngine.DefaultMaxWpm == 44, "CW faster than 44 WPM is never spotted");
+}
+
 // ---- Test 11: update check (versions, GitHub release JSON) ----
 {
     var V = SunSkim.UpdateChecker.ParseVersion;

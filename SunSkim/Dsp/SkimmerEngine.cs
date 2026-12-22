@@ -28,6 +28,9 @@ public sealed class SkimChannel
     internal readonly TextAnalyzer Ta = new();
     internal readonly StringBuilder Word = new();
     internal double WordLastT;
+    /// <summary>Outside the current decode range (zoom): kept, not decoded, not shown.</summary>
+    internal bool Outside;
+    internal double OutSince;
     internal float[] BufA = Array.Empty<float>(), BufB = Array.Empty<float>();
     public string? Callsign => Ta.Callsign;
     public string? PreviousCallsign => Ta.PreviousCallsign;
@@ -79,7 +82,8 @@ public sealed class SkimmerEngine
     /// <summary>Optional: the call's prefix belongs to a real country (cty.dat).</summary>
     public Func<string, bool>? IsValidPrefix { get; set; }
     /// <summary>CW copies faster than this are noise, not a station: no spot.</summary>
-    public double MaxSpotWpm { get; set; } = 60;
+    public const double DefaultMaxWpm = 44;
+    public double MaxSpotWpm { get; set; } = DefaultMaxWpm;
     /// <summary>TEST mode: a call silent longer than this is hidden (0 = off).</summary>
     public double HideSilentSec { get; set; }
 
@@ -191,6 +195,8 @@ public sealed class SkimmerEngine
                 bool visible = c.Mode == SigMode.Cw ? ((c.Wpm < 60 || c.Callsign != null) && c.Text.Length > 0 && !c.FskSuspect) : (Mode == DecodeMode.Rtty || c.RttyConfirmed) && c.Text.Length > 0;
                 if (GhostFilter >= 2 && c.Callsign == null) visible = false;
                 if (visible && !Allowed(c)) visible = false;
+                if (c.Outside) visible = false;
+                if (c.Mode == SigMode.Cw && c.Callsign != null && c.Wpm > MaxSpotWpm) visible = false;   // too fast: noise, deleted
                 double fiveAgo = FiveNnAllowed(c.FreqHz) ? _time - c.FiveNnAt : double.PositiveInfinity;
                 double charAgo = c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar;
                 if (HideSilentSec > 0 && c.Callsign != null && charAgo > HideSilentSec) visible = false;
@@ -271,6 +277,7 @@ public sealed class SkimmerEngine
             // ---- channel decoding ----
             foreach (var ch in _channels)
             {
+                if (ch.Outside) continue;                       // zoomed out of view: paused
                 int need = nComplex / ch.A.TotalDecimation + 4;
                 if (ch.BufA.Length < need) ch.BufA = new float[need];
                 ch.A.SetOffset(ch.FreqHz - DdsHz);
@@ -498,8 +505,13 @@ public sealed class SkimmerEngine
         _channels.RemoveAll(ch =>
         {
             if (ch.Duplicate) return true;
+            // out of the decode range (zoom in): kept for a while, so zooming back out finds it with its call
+            bool outside = ch.FreqHz < lo - 5 || ch.FreqHz > hi + 5;
+            if (outside && !ch.Outside) ch.OutSince = t;
+            ch.Outside = outside;
+            if (outside && t - ch.OutSince > Math.Max(LingerSec, 30)) return true;
+            if (outside) { ch.LastPeak = Math.Max(ch.LastPeak, t - 1); return false; }
             if (t - ch.LastPeak > LingerSec) return true;
-            if (ch.FreqHz < lo - 5 || ch.FreqHz > hi + 5) return true;
             if (mode == DecodeMode.Cw && ch.Mode == SigMode.Rtty) return true;
             if (mode == DecodeMode.Rtty && ch.Mode == SigMode.Cw) return true;
             if (!Allowed(ch.Mode, ch.FreqHz, lo, hi)) return true;
@@ -545,7 +557,7 @@ public sealed class SkimmerEngine
                     bool exists = _channels.Any(c => c.Mode == SigMode.Rtty &&
                         (Math.Abs(c.FreqHz - mark) < 30 || Math.Abs(c.SpaceHz - space) < 30));
                     bool plan = Allowed(SigMode.Rtty, mark, lo, hi) && Allowed(SigMode.Rtty, space, lo, hi);
-                    if (!black && !exists && plan && _channels.Count < MaxChannels)
+                    if (!black && !exists && plan && _channels.Count(c => !c.Outside) < MaxChannels)
                         _channels.Add(NewRtty(mark, space, Math.Max(peaks[i].snr, peaks[j].snr), t));
                     if (mode == DecodeMode.Rtty) { used[i] = used[j] = true; }
                 }
@@ -559,7 +571,7 @@ public sealed class SkimmerEngine
                 .OrderByDescending(i => peaks[i].snr).ToList();
             foreach (int i in order)
             {
-                if (_channels.Count >= MaxChannels) break;
+                if (_channels.Count(c => !c.Outside) >= MaxChannels) break;
                 double f = peaks[i].f;
                 bool nearRtty = _channels.Any(c => c.Mode == SigMode.Rtty && c.RttyConfirmed &&
                     (Math.Abs(c.FreqHz - f) < 25 || Math.Abs(c.SpaceHz - f) < 25));
@@ -611,11 +623,11 @@ public sealed class SkimmerEngine
         for (int a = 0; a < _channels.Count; a++)
         {
             var x = _channels[a];
-            if (x.Duplicate || x.Callsign == null) continue;
+            if (x.Duplicate || x.Callsign == null || x.Outside) continue;
             for (int b = a + 1; b < _channels.Count; b++)
             {
                 var y = _channels[b];
-                if (y.Duplicate || y.Callsign == null || !TextAnalyzer.Related(y.Callsign, x.Callsign) || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
+                if (y.Duplicate || y.Outside || y.Callsign == null || !TextAnalyzer.Related(y.Callsign, x.Callsign) || Math.Abs(x.FreqHz - y.FreqHz) > DuplicateCallHz) continue;
                 // a partial copy goes, whatever its strength; otherwise the weaker one goes
                 if (TextAnalyzer.IsFragment(x.Callsign, y.Callsign)) { x.Duplicate = true; break; }
                 if (TextAnalyzer.IsFragment(y.Callsign, x.Callsign)) { y.Duplicate = true; continue; }

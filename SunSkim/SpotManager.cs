@@ -63,7 +63,7 @@ public sealed class SpotManager
         if (fiveNn && !s.Spot5nn) fiveNn = false;
         label = Sanitize(label);
         if (label.Length == 0) return;
-        if (mode == SigMode.Cw && wpm > 60) return;        // speed estimate gone wild: noise, not a station
+        if (mode == SigMode.Cw && wpm > SkimmerEngine.DefaultMaxWpm) return;   // faster than 44 WPM: noise, not a station
         var now = DateTime.UtcNow;
         bool dropAnon = false;
         lock (_lock)
