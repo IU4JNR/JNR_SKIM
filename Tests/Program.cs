@@ -200,7 +200,7 @@ string after = dl5.Text == null ? "" : dl5.Text[(dl5.Text.LastIndexOf("XYZ") + 3
 Check(c1.Contains("DL5XYZ") && after.Length <= 2, $"no ghost characters after DL5XYZ stops (\"{after}\")");
 
 // ---- Test 1b: band limits (RTTY at 14.028 is in the CW segment -> ignored) ----
-var s1b = Run("SPLIT 3000 Hz, CW+RTTY, limiti di banda", e =>
+var s1b = Run("SPLIT 3000 Hz, CW+RTTY, band limits", e =>
 {
     e.Split = true; e.SplitBwHz = 3000; e.Mode = DecodeMode.Both; e.UseBandLimits = true;
     e.CwSegments = SunSkim.AppSettings.ParseSegments(new SunSkim.AppSettings().CwSegments);
@@ -212,7 +212,7 @@ Check(c1b.Contains("IU4JNR") && !c1b.Contains("DL1ABC"), "band plan: CW decoded,
 var fakeDta = System.Text.Encoding.ASCII.GetBytes("\u0001\u0000IU4JNR\0IK2ABC\0OE1XYZ\0W1AW\0DL5XYZ\0" + string.Concat(Enumerable.Range(0, 200).Select(i => $"K{i}AA\0")));
 var master = SunSkim.MasterDb.Parse(fakeDta, "test", DateTime.Now);
 Check(master.Contains("IU4JNR") && master.Contains("EA8/IU4JNR") && !master.Contains("JA1ZZZ"), $"MASTER.DTA parsed ({master.Count} calls)");
-var s1c = Run("SPLIT 3000 Hz, CW, solo nominativi MASTER", e =>
+var s1c = Run("SPLIT 3000 Hz, CW, MASTER calls only", e =>
 {
     e.Split = true; e.SplitBwHz = 3000; e.Mode = DecodeMode.Cw; e.IsKnownCall = master.Contains; e.OnlyKnownCalls = true; e.CallRepeats = 3;
 }, out _, out var c1c, out _);
@@ -220,7 +220,7 @@ Check(c1c.Contains("IK2ABC") && !c1c.Contains("JA1ZZZ"), "only MASTER calls conf
 
 // ---- Test 1f: split, DX station on VFO A: its call is read (no spot, no 5NN from it) ----
 SkimmerEngine? dxEng = null;
-var s1f = Run("SPLIT, DX su VFO A = 14026.0 (IU4JNR)", e =>
+var s1f = Run("SPLIT, DX on VFO A = 14026.0 (IU4JNR)", e =>
 {
     dxEng = e; e.Split = true; e.VfoAHz = 14_026_000; e.SplitOffsetHz = 500; e.SplitBwHz = 2000; e.Mode = DecodeMode.Cw;
 }, out var f1f, out var c1f, out _);
@@ -236,7 +236,7 @@ Check(cty.Entities.Count > 300 && Cn("IU4JNR") == "Italy" && Cn("IT9ABC") == "It
       Cn("JA1ZZZ") == "Japan" && Cn("OE1XYZ") == "Austria" && Cn("DL1ABC") == "Fed. Rep. of Germany" && Cn("KH6ABC") == "Hawaii",
       "cty.dat country lookup (prefix, portable, WAE-only skipped)");
 var allowedC = new HashSet<string> { "Italy", "Austria" };
-var s1e = Run("SPLIT 3000 Hz, CW+RTTY, filtro country I + OE", e =>
+var s1e = Run("SPLIT 3000 Hz, CW+RTTY, country filter I + OE", e =>
 {
     e.Split = true; e.SplitBwHz = 3000; e.Mode = DecodeMode.Both;
     e.CallAllowed = call => cty.Lookup(call) is { } en && allowedC.Contains(en.Name);
@@ -247,7 +247,7 @@ Check(c1e.Contains("IU4JNR") && c1e.Contains("OE1XYZ") && !c1e.Contains("JA1ZZZ"
       $"country filter: only approved countries shown and spotted ({string.Join(" ", c1e.Distinct())})");
 
 // ---- Test 1d: split on, but IK2ABC (5NN) outside the window -> no highlight ----
-var s1d = Run("SPLIT 500 Hz (IK2ABC fuori finestra)", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
+var s1d = Run("SPLIT 500 Hz (IK2ABC outside the window)", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
     out var f1d, out _, out _);
 Check(f1d.Count == 0, "no 5NN highlight outside the split window");
 

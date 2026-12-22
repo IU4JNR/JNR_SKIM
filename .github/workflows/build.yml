@@ -20,7 +20,7 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Test DSP + TCI (segnali sintetici)
+      - name: Tests (synthetic signals, simulated radios)
         run: dotnet run -c Release --project Tests/SunSkim.Tests.csproj
 
       - name: Publish single-file exe

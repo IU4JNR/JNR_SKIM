@@ -51,8 +51,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\out\JNR_SKM.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion; Languages: italian
-Source: "..\README_EN.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion; Languages: english
+Source: "..\README_IT.md"; DestDir: "{app}"; DestName: "README.md"; Flags: ignoreversion; Languages: italian
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion; Languages: english
 
 [INI]
 ; the language chosen in this installer is the program's language (it can be changed later in Settings)
