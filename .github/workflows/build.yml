@@ -88,7 +88,8 @@ jobs:
           $body | Set-Content -Encoding utf8 out\release-notes.md
 
       - name: Release
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta')
+        # the beta branch publishes a draft only for a pre-release version (e.g. 1.2.0-beta1), so it never takes the tag of a public release
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/beta' && contains(steps.ver.outputs.short, '-')))
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}

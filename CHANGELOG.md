@@ -3,7 +3,7 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
-## 1.1.1
+## 1.1.2
 
 - Clicking a spot centres the waterfall on its frequency (the history slides sideways instead of being cleared). Outside the decode window the waterfall is dimmed, so it stays clear what is being decoded.
 - Home key, or "Waterfall on the decode window" in the right-click menu, goes back to the normal view; tuning VFO A elsewhere does the same.
