@@ -85,6 +85,15 @@ public sealed class SkimmerEngine
 
     private double _usedCwBw = -1, _usedRyBw = -1;
 
+    // ---- DX watch: in split the DX station transmits on VFO A, outside the decode window.
+    // One extra CW decoder listens there only to read its callsign (no spots, no 5NN).
+    private SkimChannel? _dx;
+    private double _dxVfo;
+    private volatile string? _dxCall;
+    /// <summary>Callsign decoded on VFO A while split is on (null = not read yet).</summary>
+    public string? DxCallsign => _dxCall;
+    public double DxFreqHz { get; private set; }
+
     public event Action<SkimChannel>? CallsignFound;   // raised on DSP thread, inside lock
     public event Action<SkimChannel>? FiveNnFound;
     public event Action<SpectrumFrame>? Spectrum;       // raised on DSP thread, outside lock
@@ -125,7 +134,7 @@ public sealed class SkimmerEngine
 
     public void Clear()
     {
-        lock (_lock) { _channels.Clear(); _blacklist.Clear(); _dupBlock.Clear(); }
+        lock (_lock) { _channels.Clear(); _blacklist.Clear(); _dupBlock.Clear(); _dx = null; _dxCall = null; }
     }
 
     public List<ChannelView> Snapshot()
@@ -163,6 +172,7 @@ public sealed class SkimmerEngine
         _binHz = (double)fs / n;
         _avgInit = false;
         _channels.Clear();
+        _dx = null;
     }
 
     /// <summary>Feed interleaved IQ (I,Q,I,Q...) samples.</summary>
@@ -175,6 +185,7 @@ public sealed class SkimmerEngine
             {
                 _usedCwBw = CwBandwidthHz; _usedRyBw = RttyBandwidthHz;
                 _channels.Clear();
+                _dx = null;
             }
             _time += (double)nComplex / fs;
             if (DdsHz <= 0) return;
@@ -200,6 +211,16 @@ public sealed class SkimmerEngine
                     _sinceFft = 0;
                     RunDetection();
                 }
+            }
+
+            // ---- DX watch on VFO A ----
+            if (_dx is { } dxc)
+            {
+                int need = nComplex / dxc.A.TotalDecimation + 4;
+                if (dxc.BufA.Length < need) dxc.BufA = new float[need];
+                dxc.A.SetOffset(dxc.FreqHz - DdsHz);
+                int nd = dxc.A.Process(iq, nComplex, dxc.BufA);
+                for (int k = 0; k < nd; k++) dxc.Cw!.Process(dxc.BufA[k]);
             }
 
             // ---- channel decoding ----
@@ -294,6 +315,7 @@ public sealed class SkimmerEngine
             peaks.Add((dds + (k + delta - n / 2) * _binHz, snr));
         }
         UpdateChannels(peaks, thr, thrKeep, lo, hi);
+        UpdateDx(n, noise, thrKeep, dds);
 
         // spectrum for UI
         if (Spectrum != null && _pendingFrames.Count < 8)
@@ -302,6 +324,47 @@ public sealed class SkimmerEngine
             for (int k = 0; k < n; k++) db[k] = 10f * MathF.Log10(_p[k]);
             _pendingFrames.Add(new SpectrumFrame { Db = db, CenterHz = dds, BinHz = _binHz, NoiseDb = _noiseDb });
         }
+    }
+
+    private void UpdateDx(int n, float noise, double thrKeep, double dds)
+    {
+        double vfo = VfoAHz;
+        if (!Split || vfo <= 0) { _dx = null; _dxCall = null; return; }
+        if (Math.Abs(vfo - _dxVfo) > 150) { _dx = null; _dxCall = null; _dxVfo = vfo; }   // new DX frequency
+        int k0 = (int)Math.Round((vfo - 120 - dds) / _binHz) + n / 2, k1 = (int)Math.Round((vfo + 120 - dds) / _binHz) + n / 2;
+        k0 = Math.Clamp(k0, 1, n - 2); k1 = Math.Clamp(k1, 1, n - 2);
+        if (k1 <= k0) return;
+        int best = -1; float bh = 0;
+        for (int k = k0; k <= k1; k++)
+            if (Math.Abs(k - n / 2) > (int)Math.Ceiling(40.0 / _binHz) && _hold[k] > bh) { bh = _hold[k]; best = k; }
+        if (best < 0) return;
+        double snr = 10 * Math.Log10(bh / noise);
+        if (snr < thrKeep) return;
+        double f = dds + (best - n / 2) * _binHz;
+        if (_dx == null || Math.Abs(_dx.FreqHz - f) > 25)
+        {
+            var ch = new SkimChannel { Id = -1, Mode = SigMode.Cw, FreqHz = f, SnrDb = snr, Created = _time, LastPeak = _time };
+            ch.A = new Channelizer(_fs, Math.Clamp(CwBandwidthHz, 30, 1000) / 2);
+            ch.Cw = new CwDecoder(ch.A.OutRate) { MinSnrDb = MinSnrDb };
+            SetupAnalyzer(ch);
+            ch.Cw.CharDecoded += c => DxChar(ch, c);
+            _dx = ch;
+        }
+        _dx.SnrDb = snr; _dx.LastPeak = _time;
+        DxFreqHz = _dx.FreqHz;
+    }
+
+    private void DxChar(SkimChannel ch, char c)
+    {
+        if (c != ' ') { ch.Word.Append(c); if (ch.Word.Length < 14) return; }
+        if (ch.Word.Length == 0) return;
+        string w = ch.Word.ToString();
+        ch.Word.Clear();
+        if (GhostFilter > 0 && !PlausibleWord(w)) return;
+        ch.Text.Append(w).Append(' ');
+        if (ch.Text.Length > 200) ch.Text.Remove(0, ch.Text.Length - 150);
+        foreach (char x in w + " ") ch.Ta.Feed(x, out _, out _);
+        if (ch.Ta.Callsign != null && ch.Wpm <= MaxSpotWpm) _dxCall = ch.Ta.Callsign;
     }
 
     private static bool InAny(List<(double lo, double hi)> segs, double f)

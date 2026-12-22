@@ -3,6 +3,13 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.2.1
+
+- Split (5NN function on): the waterfall shows the DX station (VFO A) and the decode window together and stays still.
+- The DX station line (VFO A) is yellow; its callsign is shown red on white, read by an extra decoder on VFO A or, if not decoded, taken from the latest telnet cluster spot on that frequency ("(cluster)").
+- The TX line (VFO B) is solid red and follows the radio's VFO B; clicking a spot in split moves only the TX line.
+- The DX station is never spotted and its 5NN is not highlighted.
+
 ## 1.2
 
 - Better callsign decoding: every reading is a vote and the most sensible copy wins. Partial or busted copies (I8EYP, IZ8E for IZ8EYP; V4RTG, SV4I for SV4RTG; H3GD for OH3GD) are pooled on the full call instead of becoming spots of their own; MASTER.DTA and the cty.dat prefixes help the vote.

@@ -79,6 +79,10 @@ Nella barra comandi (menu **TCI / Flex**) o in Impostazioni → Connessione si s
   - Spot, 5NN e marcatori `[` `]` della finestra split compaiono sul panadapter Flex (`spot add`); il clic su una stazione
     sintonizza la slice RX (o la slice TX in split).
 
+## Split: stazione DX e linea TX
+
+Con lo split attivo il waterfall mostra insieme la stazione DX (VFO A) e la finestra di decodifica, e resta fermo. La linea della stazione DX è **gialla** e il suo nominativo compare **rosso su sfondo bianco**: viene decodificato da un decoder dedicato sul VFO A oppure, se non ancora letto, preso dall'ultimo spot del cluster telnet su quella frequenza. La linea **rossa** è il VFO B (trasmissione) e segue il VFO della radio.
+
 ## Filtro country
 
 Nella scheda **Country** delle impostazioni si spuntano uno o più country DXCC (con casella di ricerca).

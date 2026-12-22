@@ -21,6 +21,9 @@ public sealed class WaterfallPanel : Control
     public double Hi { get; set; } = 14_027_500;
     /// <summary>Decode window; when the view is centred elsewhere the area outside it is dimmed.</summary>
     public double DecodeLo { get; set; }
+    /// <summary>Split: callsign of the DX station on VFO A (decoded, or from the cluster).</summary>
+    public string? DxCall { get; set; }
+    public bool DxFromCluster { get; set; }
     public double DecodeHi { get; set; }
     public double VfoA { get; set; }
     public double VfoB { get; set; }
@@ -220,8 +223,35 @@ public sealed class WaterfallPanel : Control
             g.DrawLine(p, x, wfTop, x, labTop);
             TextRenderer.DrawText(g, tag, small, new Point((int)x + 3, wfTop + 2), c);
         }
-        Marker(VfoA, Color.Gold, "A");
-        if (Split) Marker(VfoB, Color.OrangeRed, "B TX");
+        if (!Split) Marker(VfoA, Color.Gold, "A");
+        else
+        {
+            // split (5NN function on): the DX station line is yellow, its call red on white; the TX line (VFO B) is red
+            if (VfoA >= Lo && VfoA <= Hi && VfoA > 0)
+            {
+                float xa = XOf(VfoA);
+                using var pa = new Pen(Color.Yellow, 2);
+                g.DrawLine(pa, xa, wfTop, xa, labTop);
+                string dx = DxCall != null ? DxCall + (DxFromCluster ? " (cluster)" : "") : "DX";
+                var dsz = TextRenderer.MeasureText(dx, bold);
+                int dxl = (int)Math.Min(Math.Max(0, xa - dsz.Width / 2f), w - dsz.Width - 2);
+                var box = new Rectangle(dxl, wfTop + 22, dsz.Width + 2, dsz.Height);
+                if (DxCall != null)
+                {
+                    g.FillRectangle(Brushes.White, box);
+                    g.DrawRectangle(Pens.Red, box);
+                    TextRenderer.DrawText(g, dx, bold, new Point(box.Left + 1, box.Top), Color.Red);
+                }
+                else TextRenderer.DrawText(g, dx, bold, new Point(box.Left + 1, box.Top), Color.Yellow);
+            }
+            if (VfoB >= Lo && VfoB <= Hi && VfoB > 0)
+            {
+                float xb = XOf(VfoB);
+                using var pb = new Pen(Color.Red, 2);
+                g.DrawLine(pb, xb, wfTop, xb, labTop);
+                TextRenderer.DrawText(g, "TX", small, new Point((int)xb + 3, wfTop + 2), Color.Red);
+            }
+        }
 
         // status (top-left over the waterfall) and alert (top-right)
         if (Status.Length > 0)

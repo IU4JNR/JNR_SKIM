@@ -17,6 +17,10 @@ sends the decoded spots back to the radio's panadapter and to your logger.
 - Vertical colour display: full height, 1/4 of the screen, resizable; click a station to tune VFO A (VFO B in split).
 - Multiple sessions at once, each with its own settings.
 
+## Split: DX station and TX line
+
+With split on, the waterfall shows the DX station (VFO A) and the decode window together and stays still. The DX station line is **yellow** and its callsign is shown **red on white**: it is read by a dedicated decoder on VFO A or, until then, taken from the latest telnet cluster spot on that frequency. The **red** line is VFO B (transmit) and follows the radio's VFO.
+
 ## Country filter
 
 In the **Country** settings tab tick one or more DXCC countries (with a search box). With the filter on, only

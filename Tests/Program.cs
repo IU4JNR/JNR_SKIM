@@ -218,6 +218,15 @@ var s1c = Run("SPLIT 3000 Hz, CW, solo nominativi MASTER", e =>
 }, out _, out var c1c, out _);
 Check(c1c.Contains("IK2ABC") && !c1c.Contains("JA1ZZZ"), "only MASTER calls confirmed; known call confirmed at first copy");
 
+// ---- Test 1f: split, DX station on VFO A: its call is read (no spot, no 5NN from it) ----
+SkimmerEngine? dxEng = null;
+var s1f = Run("SPLIT, DX su VFO A = 14026.0 (IU4JNR)", e =>
+{
+    dxEng = e; e.Split = true; e.VfoAHz = 14_026_000; e.SplitOffsetHz = 500; e.SplitBwHz = 2000; e.Mode = DecodeMode.Cw;
+}, out var f1f, out var c1f, out _);
+Check(dxEng!.DxCallsign == "IU4JNR" && !c1f.Contains("IU4JNR") && Math.Abs(dxEng.DxFreqHz - 14_026_000) < 30,
+      $"split: DX call on VFO A decoded ({dxEng.DxCallsign}) and not spotted");
+
 // ---- Test 1e: country filter (cty.dat) ----
 var cty = SunSkim.CtyDb.LoadEmbedded()!;
 string Cn(string c) => cty.Lookup(c)?.Name ?? "?";

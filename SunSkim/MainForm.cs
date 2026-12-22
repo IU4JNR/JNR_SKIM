@@ -217,6 +217,13 @@ public sealed class MainForm : Form
     private void OnClusterSpot(ClusterClient.ClusterSpot sp)
     {
         var s = _s;
+        // remembered (whatever the filter) to name the DX station on VFO A
+        lock (_clusterSpots)
+        {
+            _clusterSpots.Add((sp.Call, sp.FreqHz, DateTime.UtcNow));
+            _clusterSpots.RemoveAll(x => (DateTime.UtcNow - x.t).TotalMinutes > 30);
+            if (_clusterSpots.Count > 2000) _clusterSpots.RemoveRange(0, 500);
+        }
         if (!s.TelnetEnabled || !_telnet.Running) return;
         var allowed = _callAllowed;
         if (s.ClusterUseCountryFilter && allowed != null && !allowed(sp.Call)) return;
@@ -224,6 +231,24 @@ public sealed class MainForm : Form
     }
 
     private readonly ToolTip _tipBar = new();
+    private readonly List<(string call, double f, DateTime t)> _clusterSpots = new();
+
+    /// <summary>Callsign of the DX station on VFO A: decoded there, otherwise the latest cluster spot on that frequency.</summary>
+    private (string? call, bool fromCluster) DxStation(double vfoA)
+    {
+        var dec = _eng.DxCallsign;
+        if (dec != null) return (dec, false);
+        if (vfoA <= 0) return (null, false);
+        lock (_clusterSpots)
+        {
+            for (int i = _clusterSpots.Count - 1; i >= 0; i--)
+            {
+                var x = _clusterSpots[i];
+                if (Math.Abs(x.f - vfoA) <= 300 && (DateTime.UtcNow - x.t).TotalMinutes <= 30) return (x.call, true);
+            }
+        }
+        return (null, false);
+    }
 
     private (string text, Color color, string tip) ClusterIndicator()
     {
@@ -514,7 +539,8 @@ public sealed class MainForm : Form
         };
         _map.ChannelClicked += v =>
         {
-            _viewCenter = v.FreqHz;                  // centre the waterfall on the spot
+            // centre the waterfall on the spot; in split it stays still and only the red TX line moves
+            if (!_eng.Split) _viewCenter = v.FreqHz;
             _viewVfoA = _eng.VfoAHz;
             if (!_radio.IsConnected) return;
             _radio.Tune(_eng.Split ? 1 : 0, v.FreqHz);
@@ -683,6 +709,16 @@ public sealed class MainForm : Form
         }
         if (hi <= lo) hi = lo + 1;
         double vlo = lo, vhi = hi;
+        if (split && _eng.DdsHz > 0 && _eng.VfoAHz > 0)
+        {
+            // split: the waterfall shows the DX (VFO A) and the decode window together and stays still;
+            // only the red TX line follows VFO B
+            _viewCenter = null;
+            double a = _eng.VfoAHz;
+            vlo = Math.Min(lo, a) - Math.Max(150, (hi - lo) * 0.08);
+            vhi = Math.Max(hi, a) + Math.Max(100, (hi - lo) * 0.05);
+            vlo = Math.Round(vlo / 10) * 10; vhi = Math.Round(vhi / 10) * 10;
+        }
         // the operator tuned VFO A somewhere else (not to the spot): follow the decode window again
         if (_viewCenter is double vc0 && Math.Abs(_eng.VfoAHz - _viewVfoA) > 50 && Math.Abs(_eng.VfoAHz - vc0) > 50) _viewCenter = null;
         if (_viewCenter is double vc && _eng.DdsHz > 0)
@@ -694,6 +730,8 @@ public sealed class MainForm : Form
         _map.Lo = vlo; _map.Hi = vhi;
         _map.DecodeLo = lo; _map.DecodeHi = hi;
         _map.VfoA = _eng.VfoAHz; _map.VfoB = _eng.VfoBHz; _map.Split = split;
+        var (dxCall, dxCluster) = split ? DxStation(_eng.VfoAHz) : (null, false);
+        _map.DxCall = dxCall; _map.DxFromCluster = dxCluster;
 
         _spots.UpdateMarkers(split && _eng.DdsHz > 0, lo, hi);
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);
