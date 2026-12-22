@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -11,6 +13,36 @@ public sealed class SettingsForm : Form
     public AppSettings Result { get; }
     /// <summary>Set when MASTER.DTA was downloaded or loaded in this dialog.</summary>
     public MasterDb? NewMaster { get; private set; }
+    /// <summary>Set when cty.dat was downloaded or loaded in this dialog.</summary>
+    public CtyDb? NewCty { get; private set; }
+    private readonly Func<CtyDb?> _currentCty;
+    private readonly HashSet<string> _allowed = new(StringComparer.Ordinal);
+    private readonly CheckBox _cFilter = Chk(L.T("Mostra e invia solo le stazioni dei country selezionati"));
+    private readonly CheckBox _cUnknown = Chk(L.T("Mostra anche le stazioni senza nominativo"));
+    private readonly TextBox _cSearch = new() { Width = 300, PlaceholderText = "" };
+    private readonly CheckedListBox _cList = new() { Width = 460, Height = 300, CheckOnClick = true, IntegralHeight = false };
+    private readonly Label _cCount = new() { AutoSize = true };
+    private readonly Label _cStatus = new() { AutoSize = true, MaximumSize = new Size(460, 0) };
+    private readonly Button _cDownload = new() { Text = L.T("Scarica ora"), AutoSize = true };
+    private readonly Button _cBrowse = new() { Text = L.T("Carica file…"), AutoSize = true };
+    private readonly Button _cNone = new() { Text = L.T("Nessuno"), AutoSize = true };
+    private bool _filling;
+    private readonly TextBox _cUrl = new() { Width = 330 };
+    private readonly NumericUpDown _cAuto = Num(0, 60);
+    // cluster
+    private readonly CheckBox _clOn = Chk(L.T("Collegati a un DX cluster e inoltra i suoi spot al server telnet"));
+    private readonly TextBox _clHost = new() { Width = 220 };
+    private readonly NumericUpDown _clPort = Num(1, 65535);
+    private readonly TextBox _clLogin = new() { Width = 120, CharacterCasing = CharacterCasing.Upper };
+    private readonly TextBox _clCmds = new() { Width = 330 };
+    private readonly CheckBox _clFilter = Chk(L.T("Applica il filtro country agli spot del cluster"));
+    // updates
+    private readonly CheckBox _upData = Chk(L.T("Verifica nuove versioni di MASTER.DTA e cty.dat e scaricale"));
+    private readonly CheckBox _upProg = Chk(L.T("Verifica nuove release di JNR_SKM su GitHub"));
+    private readonly Button _upNow = new() { Text = L.T("Verifica ora"), AutoSize = true };
+    private readonly Label _upStatus = new() { AutoSize = true, MaximumSize = new Size(460, 0) };
+    /// <summary>Set when "Verifica ora" found a newer program release.</summary>
+    public UpdateChecker.Release? FoundRelease { get; private set; }
 
     private readonly Func<MasterDb?> _currentMaster;
 
@@ -68,7 +100,7 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _hold5 = Num(3, 300);
     private readonly ComboBox _lang = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly CheckBox _beep = Chk(L.T("Avviso sonoro su 5NN"));
-    private readonly NumericUpDown _font = new() { Minimum = 7, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Width = 90 };
+    private readonly NumericUpDown _font = new() { Minimum = 7, Maximum = 24, DecimalPlaces = 1, Increment = 0.5m, Width = 90 };
     private readonly Button _cCw = new() { Text = "CW", Width = 70 };
     private readonly Button _cRy = new() { Text = "RTTY", Width = 70 };
     private readonly Button _c5 = new() { Text = "5NN", Width = 70 };
@@ -76,10 +108,11 @@ public sealed class SettingsForm : Form
     private static NumericUpDown Num(decimal min, decimal max) => new() { Minimum = min, Maximum = max, Width = 90 };
     private static CheckBox Chk(string t) => new() { Text = t, AutoSize = true, Margin = new Padding(3, 4, 3, 2) };
 
-    public SettingsForm(AppSettings current, Func<MasterDb?> currentMaster)
+    public SettingsForm(AppSettings current, Func<MasterDb?> currentMaster, Func<CtyDb?>? currentCty = null)
     {
         Result = current.Clone();
         _currentMaster = currentMaster;
+        _currentCty = currentCty ?? (() => null);
         Text = L.T("JNR_SKM - Impostazioni") + (AppSettings.Session > 1 ? L.F(" (sessione {0})", AppSettings.Session) : "");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
@@ -140,6 +173,46 @@ public sealed class SettingsForm : Form
                 Text = L.T("Log4OM: Cluster → aggiungi un nodo con indirizzo 127.0.0.1 e la porta indicata. ") +
                        L.T("Il server chiede 'login:' e accetta qualsiasi nominativo.")
             });
+        }));
+        tabs.TabPages.Add(Page("Country", t =>
+        {
+            Header(t, L.T("Filtro country (DXCC, file cty.dat)"));
+            Full(t, _cFilter);
+            Full(t, _cUnknown);
+            Row(t, L.T("Cerca"), _cSearch);
+            Full(t, _cList);
+            var cb = new FlowLayoutPanel { AutoSize = true };
+            cb.Controls.AddRange(new Control[] { _cNone, _cCount });
+            Full(t, cb);
+            var db = new FlowLayoutPanel { AutoSize = true };
+            db.Controls.AddRange(new Control[] { _cDownload, _cBrowse });
+            Full(t, db);
+            Row(t, L.T("URL download"), _cUrl);
+            Row(t, L.T("Aggiorna automaticamente ogni (giorni, 0 = mai)"), _cAuto);
+            Full(t, _cStatus);
+        }));
+        tabs.TabPages.Add(Page("Cluster", t =>
+        {
+            Header(t, L.T("DX cluster telnet esterno"));
+            Full(t, _clOn);
+            Row(t, "Host", _clHost);
+            Row(t, L.T("Porta"), _clPort);
+            Row(t, L.T("Nominativo di login"), _clLogin);
+            Row(t, L.T("Comandi dopo il login (separati da ;)"), _clCmds);
+            Full(t, _clFilter);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(460, 0), ForeColor = Color.DimGray,
+                Text = L.T("Gli spot del cluster vengono inviati ai client del server telnet (es. Log4OM) insieme a quelli dello skimmer. Il server telnet deve essere attivo.")
+            });
+        }));
+        tabs.TabPages.Add(Page(L.T("Aggiornamenti"), t =>
+        {
+            Header(t, L.T("Aggiornamenti"));
+            Full(t, _upData);
+            Full(t, _upProg);
+            Full(t, _upNow);
+            Full(t, _upStatus);
         }));
         tabs.TabPages.Add(Page("MASTER.DTA", t =>
         {
@@ -257,6 +330,27 @@ public sealed class SettingsForm : Form
         _c5.Click += (_, _) => s.Color5nn = PickColor(_c5, s.Color5nn);
         _cMark.Click += (_, _) => s.ColorMarker = PickColor(_cMark, s.ColorMarker);
         ShowMasterStatus(_currentMaster());
+        _cFilter.Checked = s.CountryFilter; _cUnknown.Checked = s.ShowUnknownCountry;
+        _cUrl.Text = s.CtyUrl; _cAuto.Value = Clamp(s.CtyAutoUpdateDays, _cAuto);
+        _clOn.Checked = s.ClusterEnabled; _clHost.Text = s.ClusterHost; _clPort.Value = Clamp(s.ClusterPort, _clPort);
+        _clLogin.Text = s.ClusterLogin; _clCmds.Text = s.ClusterCommands; _clFilter.Checked = s.ClusterUseCountryFilter;
+        _upData.Checked = s.CheckDataUpdates; _upProg.Checked = s.CheckProgramUpdates;
+        _upNow.Click += async (_, _) => await CheckNow();
+        foreach (var c in s.AllowedCountries) _allowed.Add(c);
+        FillCountries();
+        _cSearch.TextChanged += (_, _) => FillCountries();
+        _cList.ItemCheck += (_, e) =>
+        {
+            if (_filling) return;
+            if (_cList.Items[e.Index] is CtyDb.Entity en)
+            {
+                if (e.NewValue == CheckState.Checked) _allowed.Add(en.Name); else _allowed.Remove(en.Name);
+            }
+            BeginInvoke(new Action(UpdateCount));
+        };
+        _cNone.Click += (_, _) => { _allowed.Clear(); FillCountries(); };
+        _cDownload.Click += async (_, _) => await DownloadCty();
+        _cBrowse.Click += (_, _) => BrowseCty();
     }
 
     private void StoreValues()
@@ -286,6 +380,12 @@ public sealed class SettingsForm : Form
         s.UseMaster = _useMaster.Checked; s.OnlyMasterCalls = _onlyMaster.Checked;
         s.MasterUrl = _mUrl.Text.Trim().Length > 0 ? _mUrl.Text.Trim() : MasterDb.DefaultUrl;
         s.MasterPath = _mPath.Text.Trim(); s.MasterAutoUpdateDays = (int)_mAuto.Value;
+        s.CountryFilter = _cFilter.Checked; s.ShowUnknownCountry = _cUnknown.Checked;
+        s.AllowedCountries = _allowed.OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        s.CtyUrl = _cUrl.Text.Trim().Length > 0 ? _cUrl.Text.Trim() : CtyDb.DefaultUrl; s.CtyAutoUpdateDays = (int)_cAuto.Value;
+        s.ClusterEnabled = _clOn.Checked; s.ClusterHost = _clHost.Text.Trim(); s.ClusterPort = (int)_clPort.Value;
+        s.ClusterLogin = _clLogin.Text.Trim(); s.ClusterCommands = _clCmds.Text.Trim(); s.ClusterUseCountryFilter = _clFilter.Checked;
+        s.CheckDataUpdates = _upData.Checked; s.CheckProgramUpdates = _upProg.Checked;
         string newLang = _lang.SelectedIndex == 1 ? "it" : _lang.SelectedIndex == 2 ? "en" : "";
         if (newLang != s.Language)
         {
@@ -293,6 +393,79 @@ public sealed class SettingsForm : Form
             MessageBox.Show(this, L.T("Riavviare JNR_SKM per cambiare lingua."), "JNR_SKM", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         s.FiveNnHoldSec = (int)_hold5.Value; s.Beep5nn = _beep.Checked; s.FontSize = (float)_font.Value;
+    }
+
+    private CtyDb? Cty => NewCty ?? _currentCty();
+
+    private void FillCountries()
+    {
+        _filling = true;
+        _cList.BeginUpdate();
+        _cList.Items.Clear();
+        var db = Cty;
+        string q = _cSearch.Text.Trim();
+        if (db != null)
+        {
+            // selected countries first, then the rest
+            var list = db.Entities.Where(e => q.Length == 0 || e.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                                              e.Prefix.StartsWith(q, StringComparison.OrdinalIgnoreCase))
+                                  .OrderBy(e => _allowed.Contains(e.Name) ? 0 : 1).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase);
+            foreach (var e in list) _cList.Items.Add(e, _allowed.Contains(e.Name));
+        }
+        _cList.EndUpdate();
+        _filling = false;
+        UpdateCount();
+        _cStatus.Text = db == null ? L.T("Nessun file cty.dat caricato.")
+            : L.F("cty.dat: {0} country, versione {1} — {2}", db.Entities.Count, db.Version.Length > 0 ? db.Version : "?", db.Source);
+    }
+
+    private async Task CheckNow()
+    {
+        _upNow.Enabled = false;
+        _upStatus.Text = L.T("Verifica in corso…");
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            var r = await UpdateChecker.LatestReleaseAsync();
+            if (r == null) sb.AppendLine(L.T("JNR_SKM: nessuna release trovata"));
+            else if (UpdateChecker.IsNewer(r.Version, MainForm.AppVersion()))
+            { FoundRelease = r; sb.AppendLine(L.F("JNR_SKM: nuova versione V{0} disponibile (pulsante nella barra del menu)", r.Display)); }
+            else sb.AppendLine(L.F("JNR_SKM: V{0} è l'ultima versione", MainForm.AppVersion()));
+        }
+        catch (Exception ex) { sb.AppendLine("JNR_SKM: " + L.T("verifica non riuscita: ") + ex.Message); }
+        string mUrl = _mUrl.Text.Trim().Length > 0 ? _mUrl.Text.Trim() : MasterDb.DefaultUrl;
+        string cUrl = _cUrl.Text.Trim().Length > 0 ? _cUrl.Text.Trim() : CtyDb.DefaultUrl;
+        string mPath = _mPath.Text.Trim().Length > 0 ? _mPath.Text.Trim() : MasterDb.DefaultPath;
+        foreach (var (name, url, path) in new[] { ("MASTER.DTA", mUrl, mPath), ("cty.dat", cUrl, CtyDb.DefaultPath) })
+        {
+            var n = await UpdateChecker.RemoteIsNewerAsync(url, path);
+            sb.AppendLine(name + ": " + (n == true ? L.T("nuova versione disponibile (Scarica ora)") : n == false ? L.T("aggiornato") : L.T("il server non indica la data")));
+        }
+        _upStatus.Text = sb.ToString().TrimEnd();
+        _upNow.Enabled = true;
+    }
+
+    private void UpdateCount() => _cCount.Text = L.F("{0} country selezionati", _allowed.Count);
+
+    private async Task DownloadCty()
+    {
+        _cDownload.Enabled = false;
+        string url = _cUrl.Text.Trim().Length > 0 ? _cUrl.Text.Trim() : CtyDb.DefaultUrl;
+        _cStatus.Text = L.T("Download in corso da ") + url + " …";
+        try { NewCty = await CtyDb.DownloadAsync(url, CtyDb.DefaultPath); FillCountries(); }
+        catch (Exception ex) { _cStatus.Text = L.T("Download non riuscito: ") + ex.Message; }
+        finally { _cDownload.Enabled = true; }
+    }
+
+    private void BrowseCty()
+    {
+        using var d = new OpenFileDialog { Title = "cty.dat", Filter = "cty.dat|cty.dat;*.dat|*.*|*.*" };
+        if (d.ShowDialog(this) != DialogResult.OK) return;
+        var db = CtyDb.LoadFile(d.FileName);
+        if (db == null) { _cStatus.Text = L.T("File non valido."); return; }
+        try { File.Copy(d.FileName, CtyDb.DefaultPath, true); } catch { }
+        NewCty = db;
+        FillCountries();
     }
 
     private void ShowMasterStatus(MasterDb? db)

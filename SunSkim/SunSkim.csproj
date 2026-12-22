@@ -11,7 +11,9 @@
     <AssemblyName>JNR_SKM</AssemblyName>
     <RootNamespace>SunSkim</RootNamespace>
     <ApplicationIcon>sunskim.ico</ApplicationIcon>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
+    <InformationalVersion>1.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>JNR_SKM</Product>
     <Description>JNR_SKM - CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR) by IU4JNR</Description>
     <Authors>IU4JNR</Authors>
@@ -26,5 +28,9 @@
     <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\cty.dat" LogicalName="cty.dat" />
+  </ItemGroup>
 
 </Project>

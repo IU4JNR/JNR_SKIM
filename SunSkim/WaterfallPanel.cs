@@ -1,0 +1,349 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+using SunSkim.Dsp;
+
+namespace SunSkim;
+
+/// <summary>
+/// Horizontal display: frequency runs left (low) to right (high). Frequency scale on top, a falling
+/// waterfall (newest line at the top) in the middle, decoded callsigns underneath on up to 3 rows.
+/// </summary>
+public sealed class WaterfallPanel : Control
+{
+    public double Lo { get; set; } = 14_025_500;
+    public double Hi { get; set; } = 14_027_500;
+    public double VfoA { get; set; }
+    public double VfoB { get; set; }
+    public bool Split { get; set; }
+    public IReadOnlyList<ChannelView> Channels { get; set; } = Array.Empty<ChannelView>();
+    public Color CwColor { get; set; } = Color.FromArgb(64, 224, 112);
+    public Color RttyColor { get; set; } = Color.FromArgb(64, 200, 255);
+    public Color FiveNnColor { get; set; } = Color.FromArgb(255, 48, 48);
+    public double FiveNnHoldSec { get; set; } = 20;
+    public string Message { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string Alert { get; set; } = "";
+    public bool AlertIs5nn { get; set; }
+    public int MaxRows { get; set; } = 3;
+
+    public event Action<ChannelView>? ChannelClicked;
+    public event Action<double>? FrequencyClicked;
+    public event Action<int>? WheelSteps;
+    public event Action<int>? ScaleSteps;
+    public event Action? MenuHandleClicked;
+
+    private Bitmap? _wf;
+    private int[] _pix = Array.Empty<int>();
+    private int _wfW, _wfH;
+    private double _wfLo, _wfHi;
+    private readonly int[] _palette = BuildPalette();
+    private readonly List<(Rectangle r, ChannelView v)> _hits = new();
+    private Rectangle _menuHandle;
+    /// <summary>Optional callsign → country name, shown in the tooltip.</summary>
+    public Func<string, string?>? CountryOf { get; set; }
+    private readonly ToolTip _tip = new() { InitialDelay = 400, ReshowDelay = 100, AutoPopDelay = 15000 };
+    private int _tipId = -1;
+
+    public WaterfallPanel()
+    {
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                 ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+        BackColor = Color.FromArgb(8, 10, 18);
+        ForeColor = Color.Gainsboro;
+    }
+
+    // ---------------- geometry ----------------
+
+    private int ScaleH => Font.Height + 8;
+    private int RowH => Font.Height + 10;
+    private int Rows
+    {
+        get
+        {
+            // keep at least 40 px of waterfall; fewer label rows on a very low window
+            int rows = Math.Clamp(MaxRows, 1, 3);
+            while (rows > 1 && Height - ScaleH - rows * RowH - 8 < 40) rows--;
+            return rows;
+        }
+    }
+    private int LabelsH => Rows * RowH + 8;
+    private int WfTop => ScaleH;
+    private int WfH => Math.Max(10, Height - ScaleH - LabelsH);
+
+    private float XOf(double f) => Hi <= Lo ? 0 : (float)((f - Lo) / (Hi - Lo) * (Width - 1));
+    private double FOf(float x) => Lo + (Hi - Lo) * x / Math.Max(1, Width - 1);
+
+    // ---------------- waterfall ----------------
+
+    public void AddSpectrum(SpectrumFrame fr)
+    {
+        int w = Width, h = WfH;
+        if (w < 2 || h < 2) return;
+        if (_wf == null || _wfW != w || _wfH != h || _wfLo != Lo || _wfHi != Hi)
+        {
+            _wf?.Dispose();
+            _wf = new Bitmap(w, h, PixelFormat.Format32bppRgb);
+            _pix = new int[w * h];
+            _wfW = w; _wfH = h; _wfLo = Lo; _wfHi = Hi;
+        }
+        // fall: everything moves down one line, the new spectrum is the top line
+        Array.Copy(_pix, 0, _pix, w, w * (h - 1));
+        int n = fr.Db.Length;
+        double f0 = fr.CenterHz - fr.BinHz * (n / 2);
+        double hzPerPx = (Hi - Lo) / w;
+        for (int x = 0; x < w; x++)
+        {
+            double fl = Lo + x * hzPerPx, fh = fl + hzPerPx;
+            int b0 = (int)Math.Floor((fl - f0) / fr.BinHz), b1 = (int)Math.Ceiling((fh - f0) / fr.BinHz);
+            float v = -999;
+            if (b1 >= 0 && b0 < n)
+            {
+                b0 = Math.Max(0, b0); b1 = Math.Min(n - 1, Math.Max(b0, b1));
+                for (int b = b0; b <= b1; b++) v = Math.Max(v, fr.Db[b]);
+            }
+            double rel = v <= -998 ? 0 : (v - fr.NoiseDb + 3) / 33.0;
+            if (!double.IsFinite(rel)) rel = 0;
+            _pix[x] = _palette[(int)Math.Clamp(rel * 255, 0, 255)];
+        }
+        var data = _wf.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+        try
+        {
+            if (data.Stride == w * 4) Marshal.Copy(_pix, 0, data.Scan0, w * h);
+            else for (int y = 0; y < h; y++) Marshal.Copy(_pix, y * w, data.Scan0 + y * data.Stride, w);
+        }
+        finally { _wf.UnlockBits(data); }
+    }
+
+    private static int[] BuildPalette()
+    {
+        var stops = new (double t, Color c)[]
+        {
+            (0.00, Color.FromArgb(0, 0, 0)), (0.20, Color.FromArgb(0, 0, 110)), (0.40, Color.FromArgb(0, 140, 200)),
+            (0.60, Color.FromArgb(40, 220, 60)), (0.78, Color.FromArgb(255, 230, 0)), (0.90, Color.FromArgb(255, 60, 0)),
+            (1.00, Color.FromArgb(255, 255, 255)),
+        };
+        var pal = new int[256];
+        for (int i = 0; i < 256; i++)
+        {
+            double t = i / 255.0;
+            int k = 0;
+            while (k < stops.Length - 2 && t > stops[k + 1].t) k++;
+            var (t0, c0) = stops[k]; var (t1, c1) = stops[k + 1];
+            double a = Math.Clamp((t - t0) / (t1 - t0), 0, 1);
+            int r = (int)(c0.R + (c1.R - c0.R) * a), g = (int)(c0.G + (c1.G - c0.G) * a), b = (int)(c0.B + (c1.B - c0.B) * a);
+            pal[i] = (r << 16) | (g << 8) | b;
+        }
+        return pal;
+    }
+
+    // ---------------- painting ----------------
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(BackColor);
+        int w = Width, h = Height;
+        if (w < 20 || h < 20 || Hi <= Lo) return;
+        int wfTop = WfTop, wfH = WfH, labTop = wfTop + wfH;
+
+        using var font = new Font(Font.FontFamily, Font.Size, FontStyle.Regular);
+        using var small = new Font(Font.FontFamily, Math.Max(6.5f, Font.Size - 1.5f), FontStyle.Regular);
+        using var bold = new Font(Font.FontFamily, Font.Size, FontStyle.Bold);
+
+        // waterfall
+        if (_wf != null && _wfW == w && _wfH == wfH && _wfLo == Lo && _wfHi == Hi) g.DrawImageUnscaled(_wf, 0, wfTop);
+        else g.FillRectangle(Brushes.Black, 0, wfTop, w, wfH);
+
+        // frequency scale (top strip)
+        using (var sb = new SolidBrush(Color.FromArgb(20, 24, 34))) g.FillRectangle(sb, 0, 0, w, wfTop);
+        double span = Hi - Lo;
+        double[] steps = { 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000 };
+        double minPx = TextRenderer.MeasureText("14025.00", small).Width + 24;
+        double step = steps.FirstOrDefault(s => s / span * w >= minPx);
+        if (step == 0) step = 20000;
+        using var tickPen = new Pen(Color.FromArgb(110, 120, 140));
+        using var gridPen = new Pen(Color.FromArgb(26, 255, 255, 255));
+        for (double f = Math.Ceiling(Lo / step) * step; f <= Hi; f += step)
+        {
+            float x = XOf(f);
+            g.DrawLine(tickPen, x, wfTop - 6, x, wfTop);
+            g.DrawLine(gridPen, x, wfTop, x, labTop);
+            string txt = (f / 1000.0).ToString(step >= 1000 ? "F0" : step >= 100 ? "F1" : "F2", CultureInfo.InvariantCulture);
+            var sz = TextRenderer.MeasureText(txt, small);
+            TextRenderer.DrawText(g, txt, small, new Point((int)x - sz.Width / 2, 2), Color.FromArgb(170, 180, 200));
+        }
+
+        // VFO markers
+        void Marker(double f, Color c, string tag)
+        {
+            if (f < Lo || f > Hi || f <= 0) return;
+            float x = XOf(f);
+            using var p = new Pen(c, 2) { DashStyle = DashStyle.Dash };
+            g.DrawLine(p, x, wfTop, x, labTop);
+            TextRenderer.DrawText(g, tag, small, new Point((int)x + 3, wfTop + 2), c);
+        }
+        Marker(VfoA, Color.Gold, "A");
+        if (Split) Marker(VfoB, Color.OrangeRed, "B TX");
+
+        // status (top-left over the waterfall) and alert (top-right)
+        if (Status.Length > 0)
+        {
+            var sz = TextRenderer.MeasureText(Status, small);
+            using var sbg = new SolidBrush(Color.FromArgb(170, 8, 10, 18));
+            g.FillRectangle(sbg, 4, wfTop + 4, sz.Width + 8, sz.Height + 4);
+            TextRenderer.DrawText(g, Status, small, new Point(8, wfTop + 6), Color.FromArgb(200, 210, 230));
+        }
+        bool blink = (Environment.TickCount / 350) % 2 == 0;
+        if (Alert.Length > 0)
+        {
+            var sz = TextRenderer.MeasureText(Alert, bold);
+            var r = new Rectangle(w - sz.Width - 24, wfTop + 4, sz.Width + 16, sz.Height + 6);
+            using var abg = new SolidBrush(AlertIs5nn ? (blink ? FiveNnColor : Color.FromArgb(110, 20, 20)) : Color.FromArgb(200, 30, 50, 90));
+            g.FillRectangle(abg, r);
+            TextRenderer.DrawText(g, Alert, bold, new Point(r.Left + 8, r.Top + 3), Color.White);
+        }
+
+        // menu handle (top centre of the scale strip)
+        string mh = "▾ menu";
+        var msz = TextRenderer.MeasureText(mh, small);
+        _menuHandle = new Rectangle(w / 2 - msz.Width / 2 - 8, 0, msz.Width + 16, wfTop - 2);
+        using (var mb = new SolidBrush(Color.FromArgb(40, 46, 62))) g.FillRectangle(mb, _menuHandle);
+        TextRenderer.DrawText(g, mh, small, new Point(_menuHandle.Left + 8, 2), Color.FromArgb(190, 200, 220));
+
+        // labels area
+        using (var lb = new SolidBrush(Color.FromArgb(14, 16, 24))) g.FillRectangle(lb, 0, labTop, w, h - labTop);
+        _hits.Clear();
+        double hold = FiveNnHoldSec;
+        var items = Channels.Where(c => c.Visible && c.FreqHz >= Lo && c.FreqHz <= Hi).ToList();
+        var texts = new string[items.Count];
+        var widths = new float[items.Count];
+        var layoutItems = new List<LabelLayout.Item>(items.Count);
+        for (int i = 0; i < items.Count; i++)
+        {
+            var c = items[i];
+            bool five = c.FiveNnAgo < hold;
+            string main = c.Callsign ?? (five ? "5NN" : Tail(c.Text, 9));
+            string tag = c.Mode == SigMode.Cw ? $"{c.Wpm:0}" : "RY";
+            texts[i] = main + "|" + tag;
+            float tw = TextRenderer.MeasureText(main, bold, Size.Empty, TextFormatFlags.NoPadding).Width
+                     + TextRenderer.MeasureText(tag, small, Size.Empty, TextFormatFlags.NoPadding).Width + 22;
+            widths[i] = tw;
+            double prio = (five ? 1000 : 0) + (c.Callsign != null ? 100 : 0) + c.SnrDb;
+            layoutItems.Add(new LabelLayout.Item(XOf(c.FreqHz), tw, prio));
+        }
+        var places = LabelLayout.Assign(layoutItems, w, Rows);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        for (int i = 0; i < items.Count; i++)
+        {
+            var pl = places[i];
+            var c = items[i];
+            bool five = c.FiveNnAgo < hold;
+            bool stale = c.LastCharAgo > 15;
+            Color mc = c.Mode == SigMode.Cw ? CwColor : RttyColor;
+            if (stale) mc = Blend(mc, Color.Gray, 0.6);
+            float fx = XOf(c.FreqHz);
+            // tick on the waterfall's lower edge
+            using (var tp = new Pen(five ? FiveNnColor : mc, 2)) g.DrawLine(tp, fx, labTop - 8, fx, labTop);
+            if (pl.Row < 0) continue;
+            var rect = new Rectangle((int)pl.Left, labTop + 4 + pl.Row * RowH, (int)widths[i], RowH - 4);
+            using (var lp = new Pen(Color.FromArgb(170, five ? FiveNnColor : mc), five ? 2f : 1f))
+                g.DrawLine(lp, fx, labTop, rect.Left + rect.Width / 2f, rect.Top);
+            Color bg = five ? (blink ? FiveNnColor : Blend(FiveNnColor, Color.Black, 0.55))
+                            : Blend(mc, Color.FromArgb(14, 16, 22), 0.8);
+            using (var path = Rounded(rect, 5))
+            using (var bb = new SolidBrush(bg))
+            using (var bp = new Pen(five ? Color.Yellow : mc, five ? 2f : 1f))
+            {
+                g.FillPath(bb, path);
+                g.DrawPath(bp, path);
+            }
+            var parts = texts[i].Split('|');
+            int tx = rect.Left + 8, ty = rect.Top + (rect.Height - bold.Height) / 2;
+            Color fg = five ? Color.Yellow : (c.Callsign != null ? Color.White : mc);
+            TextRenderer.DrawText(g, parts[0], bold, new Point(tx, ty), fg);
+            tx += TextRenderer.MeasureText(parts[0], bold, Size.Empty, TextFormatFlags.NoPadding).Width + 6;
+            TextRenderer.DrawText(g, parts[1], small, new Point(tx, ty + 1), Blend(five ? Color.White : mc, Color.Gray, 0.3));
+            _hits.Add((rect, c));
+        }
+
+        if (items.Count == 0 && Message.Length > 0)
+        {
+            var r = new Rectangle(w / 6, wfTop + 4, w * 2 / 3, wfH - 8);
+            TextRenderer.DrawText(g, Message, font, r, Color.FromArgb(150, 160, 185),
+                TextFormatFlags.WordBreak | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    private static string Tail(string s, int n)
+    {
+        s = s.Trim();
+        return s.Length <= n ? s : "…" + s[^n..];
+    }
+
+    private static GraphicsPath Rounded(Rectangle r, int rad)
+    {
+        var p = new GraphicsPath();
+        int d = rad * 2;
+        p.AddArc(r.Left, r.Top, d, d, 180, 90);
+        p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
+        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
+        p.CloseFigure();
+        return p;
+    }
+
+    private static Color Blend(Color a, Color b, double t) => Color.FromArgb(
+        (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+
+    // ---------------- mouse ----------------
+
+    protected override void OnMouseClick(MouseEventArgs e)
+    {
+        base.OnMouseClick(e);
+        if (e.Button != MouseButtons.Left) return;
+        if (_menuHandle.Contains(e.Location)) { MenuHandleClicked?.Invoke(); return; }
+        foreach (var (r, v) in _hits)
+            if (r.Contains(e.Location)) { ChannelClicked?.Invoke(v); return; }
+        if (e.Y >= WfTop && e.Y < WfTop + WfH && Hi > Lo) FrequencyClicked?.Invoke(FOf(e.X));
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        foreach (var (r, v) in _hits)
+        {
+            if (!r.Contains(e.Location)) continue;
+            if (_tipId != v.Id)
+            {
+                _tipId = v.Id;
+                string head = $"{v.FreqHz / 1000.0:F2} kHz  {v.Mode}  {v.SnrDb:0} dB" + (v.Mode == SigMode.Cw ? $"  {v.Wpm:0} wpm" : "");
+                string? country = v.Callsign != null ? CountryOf?.Invoke(v.Callsign) : null;
+                if (country != null) head += "\n" + v.Callsign + " — " + country;
+                _tip.SetToolTip(this, head + "\n" + v.Text + L.T("\n(clic = sintonizza ") + (Split ? "VFO B" : "VFO A") + ")");
+            }
+            return;
+        }
+        if (_tipId != -1) { _tipId = -1; _tip.SetToolTip(this, ""); }
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        int step = Math.Sign(e.Delta);
+        if ((ModifierKeys & Keys.Control) != 0) ScaleSteps?.Invoke(step);
+        else WheelSteps?.Invoke(step);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) { _wf?.Dispose(); _tip.Dispose(); }
+        base.Dispose(disposing);
+    }
+}

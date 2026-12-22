@@ -3,6 +3,15 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.1
+
+- Horizontal layout (from 1.1.0-beta1): full screen width, 1/4 height, falling waterfall, callsigns on up to 3 rows, auto-hiding toolbar, always on top, Ctrl + wheel scaling.
+- Country filter: pick several DXCC countries in Settings; only stations from those countries are shown and spotted (radio, SmartSDR, telnet). Option to show stations without a callsign.
+- Country lookup from AD1C's cty.dat (built-in copy); update it from Settings, automatically, or from a file. The country is shown in the callsign tooltip.
+- External telnet DX cluster: JNR_SKM logs in to a cluster and relays its spots through its own telnet server together with the skimmer spots, with the same country filter.
+- Automatic check for newer MASTER.DTA and cty.dat files on the servers.
+- New program releases on GitHub: an "Update to Vx.y" button appears in the menu bar and installs the update with one click.
+
 ## 1.1.0-beta1
 
 - New horizontal layout: full screen width, 1/4 of the screen height, resizable; Ctrl + mouse wheel scales text and labels.

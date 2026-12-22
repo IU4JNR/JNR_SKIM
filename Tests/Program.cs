@@ -218,6 +218,25 @@ var s1c = Run("SPLIT 3000 Hz, CW, solo nominativi MASTER", e =>
 }, out _, out var c1c, out _);
 Check(c1c.Contains("IK2ABC") && !c1c.Contains("JA1ZZZ"), "only MASTER calls confirmed; known call confirmed at first copy");
 
+// ---- Test 1e: country filter (cty.dat) ----
+var cty = SunSkim.CtyDb.LoadEmbedded()!;
+string Cn(string c) => cty.Lookup(c)?.Name ?? "?";
+Console.WriteLine($"    cty.dat {cty.Version}: {cty.Entities.Count} entities; IU4JNR={Cn("IU4JNR")} IT9ABC={Cn("IT9ABC")} EA8/IU4JNR={Cn("EA8/IU4JNR")} IU4JNR/P={Cn("IU4JNR/P")} K1ABC={Cn("K1ABC")} JA1ZZZ={Cn("JA1ZZZ")} OE1XYZ={Cn("OE1XYZ")} DL1ABC={Cn("DL1ABC")} KH6ABC={Cn("KH6ABC")} IU4JNR/EA8={Cn("IU4JNR/EA8")}");
+Check(cty.Entities.Count > 300 && Cn("IU4JNR") == "Italy" && Cn("IT9ABC") == "Italy" && Cn("IU4JNR/P") == "Italy" &&
+      Cn("EA8/IU4JNR") == "Canary Islands" && Cn("IU4JNR/EA8") == "Canary Islands" && Cn("K1ABC") == "United States" &&
+      Cn("JA1ZZZ") == "Japan" && Cn("OE1XYZ") == "Austria" && Cn("DL1ABC") == "Fed. Rep. of Germany" && Cn("KH6ABC") == "Hawaii",
+      "cty.dat country lookup (prefix, portable, WAE-only skipped)");
+var allowedC = new HashSet<string> { "Italy", "Austria" };
+var s1e = Run("SPLIT 3000 Hz, CW+RTTY, filtro country I + OE", e =>
+{
+    e.Split = true; e.SplitBwHz = 3000; e.Mode = DecodeMode.Both;
+    e.CallAllowed = call => cty.Lookup(call) is { } en && allowedC.Contains(en.Name);
+}, out var f1e, out var c1e, out _);
+var visCalls = s1e.Where(c => c.Visible).Select(c => c.Callsign).ToList();
+Check(c1e.Contains("IU4JNR") && c1e.Contains("OE1XYZ") && !c1e.Contains("JA1ZZZ") && !c1e.Contains("DL1ABC") && !c1e.Contains("DL5XYZ") &&
+      visCalls.All(c => c != null && allowedC.Contains(Cn(c))) && f1e.All(x => x.Contains("IK2ABC")),
+      $"country filter: only approved countries shown and spotted ({string.Join(" ", c1e.Distinct())})");
+
 // ---- Test 1d: split on, but IK2ABC (5NN) outside the window -> no highlight ----
 var s1d = Run("SPLIT 500 Hz (IK2ABC fuori finestra)", e => { e.Split = true; e.SplitBwHz = 500; e.Mode = DecodeMode.Cw; },
     out var f1d, out _, out _);
@@ -576,6 +595,91 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
               SunSkim.L.T("Inizio finestra JNR_SKM") == "JNR_SKM window start";
     SunSkim.L.Set(false);
     Check(ok && SunSkim.L.T("Pulisci") == "Pulisci", "English / Italian user interface texts");
+}
+
+// ---- Test 9: callsign labels under the horizontal waterfall, up to 3 rows ----
+{
+    var li = new List<SunSkim.LabelLayout.Item>
+    {
+        new(500, 120, 10), new(520, 120, 50), new(540, 120, 1000), new(560, 120, 5), new(900, 120, 1), new(5, 120, 1)
+    };
+    var pl = SunSkim.LabelLayout.Assign(li, 1000, 3);
+    bool noOverlap = true;
+    for (int i = 0; i < pl.Length; i++)
+        for (int j = i + 1; j < pl.Length; j++)
+            if (pl[i].Row >= 0 && pl[i].Row == pl[j].Row && pl[i].Left < pl[j].Left + 120 && pl[j].Left < pl[i].Left + 120) noOverlap = false;
+    Check(noOverlap && pl[2].Row == 0 && pl[4].Row == 0 && pl.Count(p => p.Row >= 0) >= 5 && pl.All(p => p.Row < 3) && pl[5].Left >= 0,
+        $"labels: 5NN first on row 0, overlaps spread over 3 rows ({string.Join(" ", pl.Select(p => $"r{p.Row}@{p.Left:0}"))})");
+}
+
+// ---- Test 10: external DX cluster relayed through the telnet server with the country filter ----
+{
+    var p1 = SunSkim.ClusterClient.ParseLine("DX de IK4XYZ-#:  14025.0  JA1ZZZ       CW 18 dB 25 WPM CQ             1512Z");
+    var p2 = SunSkim.ClusterClient.ParseLine("DX de W3LPL:     7012.5  I2ABC        tnx qso                        0901Z JN45");
+    Check(p1 != null && p1.Call == "JA1ZZZ" && Math.Abs(p1.FreqHz - 14_025_000) < 1 && p1.Spotter == "IK4XYZ" && p1.Comment.StartsWith("CW 18 dB") &&
+          p2 != null && p2.Call == "I2ABC" && p2.Spotter == "W3LPL" && SunSkim.ClusterClient.ParseLine("To ALL de IK4XYZ: hello") == null,
+          "cluster 'DX de' lines parsed");
+
+    var cl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 7398);
+    cl.Start();
+    string? loginSeen = null; string? cmdSeen = null;
+    var clusterSrv = System.Threading.Tasks.Task.Run(() =>
+    {
+        using var c = cl.AcceptTcpClient();
+        var st = c.GetStream();
+        void W(string x) { var b = System.Text.Encoding.ASCII.GetBytes(x); st.Write(b, 0, b.Length); }
+        var rd = new System.IO.StreamReader(st, System.Text.Encoding.ASCII);
+        W("Welcome to the test cluster\r\nlogin: ");
+        loginSeen = rd.ReadLine();
+        cmdSeen = rd.ReadLine();
+        W("Hello " + loginSeen + "\r\n");
+        W("DX de IK4XYZ:     14025.0  JA1ZZZ       CW 18 dB 25 WPM CQ             1512Z\r\n");
+        W("DX de W3LPL:       7012.5  I2ABC        tnx qso                        0901Z JN45\r\n");
+        W("DX de DL1AA:      21030.0  OE3XYZ       599                            0902Z\r\n");
+        W("DX de DL1AA:      21031.0  DL9ZZ        599                            0902Z\r\n");
+        System.Threading.Thread.Sleep(1500);
+    });
+    var tel2 = new SunSkim.TelnetServer();
+    tel2.Start(7397, false);
+    var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    var reader = System.Threading.Tasks.Task.Run(() =>
+    {
+        using var tc = new System.Net.Sockets.TcpClient("127.0.0.1", 7397);
+        var st = tc.GetStream();
+        var rd = new System.IO.StreamReader(st, System.Text.Encoding.ASCII);
+        var sb2 = new System.Text.StringBuilder();
+        while (!sb2.ToString().Contains("login:")) sb2.Append((char)rd.Read());
+        var wb = System.Text.Encoding.ASCII.GetBytes("IU4JNR\r\n"); st.Write(wb, 0, wb.Length);
+        st.ReadTimeout = 6000;
+        try { string? l; while ((l = rd.ReadLine()) != null) got.Enqueue(l); } catch { }
+    });
+    System.Threading.Thread.Sleep(500);
+    var allowedT = new HashSet<string> { "Italy", "Austria" };
+    Func<string, bool> filt = call => cty.Lookup(call) is { } en && allowedT.Contains(en.Name);
+    var cc = new SunSkim.ClusterClient();
+    cc.SpotReceived += sp => { if (filt(sp.Call)) tel2.Broadcast(SunSkim.TelnetServer.FormatSpot(sp.Spotter, sp.FreqHz, sp.Call, sp.Comment, sp.Utc)); };
+    cc.Start("127.0.0.1", 7398, "iu4jnr", "set/skimmer");
+    clusterSrv.Wait(10000);
+    reader.Wait(10000);
+    cc.Stop(); tel2.Stop(); cl.Stop();
+    var dx = got.Where(l => l.StartsWith("DX de")).ToList();
+    foreach (var l in dx) Console.WriteLine("    telnet <- " + l);
+    Check(loginSeen == "IU4JNR" && cmdSeen == "set/skimmer" && cc.SpotCount == 4, $"cluster login + commands ({loginSeen}, {cmdSeen}, {cc.SpotCount} spots)");
+    Check(dx.Count == 2 && dx.Any(l => l.Contains("I2ABC") && l.Contains("W3LPL")) && dx.Any(l => l.Contains("OE3XYZ")) && !dx.Any(l => l.Contains("JA1ZZZ") || l.Contains("DL9ZZ")),
+          "cluster spots relayed to telnet clients with the country filter");
+}
+
+// ---- Test 11: update check (versions, GitHub release JSON) ----
+{
+    var V = SunSkim.UpdateChecker.ParseVersion;
+    string json = """{"tag_name":"JNR_SKM_V1.2","draft":false,"prerelease":false,"html_url":"https://github.com/IU4JNR/JNR_SKIM/releases/tag/JNR_SKM_V1.2","assets":[{"name":"JNR_SKM_V1.2.exe","browser_download_url":"https://x/a.exe"},{"name":"JNR_SKM_V1.2_Setup.exe","browser_download_url":"https://x/JNR_SKM_V1.2_Setup.exe"}]}""";
+    var rel = SunSkim.UpdateChecker.ParseRelease(json);
+    bool ok = V("JNR_SKM_V1.1.0") == new Version(1, 1, 0) && V("V1.2") == new Version(1, 2, 0) && V("1.0.2-beta1") == new Version(1, 0, 2) &&
+              SunSkim.UpdateChecker.IsNewer(new Version(1, 1, 0), "1.0.2") && SunSkim.UpdateChecker.IsNewer(new Version(1, 1, 0), "1.1.0-beta1") &&
+              !SunSkim.UpdateChecker.IsNewer(new Version(1, 1, 0), "1.1") && !SunSkim.UpdateChecker.IsNewer(new Version(1, 0, 2), "1.1") &&
+              rel != null && rel.Display == "1.2" && rel.SetupUrl == "https://x/JNR_SKM_V1.2_Setup.exe" &&
+              SunSkim.UpdateChecker.ParseRelease(json.Replace("\"prerelease\":false", "\"prerelease\":true")) == null;
+    Check(ok, "program update check: version compare and release parsing");
 }
 
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");

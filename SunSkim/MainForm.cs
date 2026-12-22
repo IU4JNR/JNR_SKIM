@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -17,6 +18,14 @@ public sealed class MainForm : Form
     private readonly SpotManager _spots;
     private readonly TelnetServer _telnet = new();
     private volatile MasterDb? _master;
+    private volatile CtyDb? _cty;
+    private volatile Func<string, bool>? _callAllowed;          // country filter, null = off
+    private readonly ClusterClient _cluster = new();
+    private string _clusterKey = "";
+    private UpdateChecker.Release? _release;
+    private bool _updating;
+    private readonly System.Windows.Forms.Timer _checkTimer = new() { Interval = 12 * 3600 * 1000 };
+    private readonly Button _btnUpdate = new() { AutoSize = true, Visible = false };
     private int _telnetPortRunning = -1;
     private bool _telnetRemoteRunning;
     private readonly BlockingCollection<(float[] iq, int n, int fs)> _iqQueue = new(boundedCapacity: 1000);
@@ -27,7 +36,9 @@ public sealed class MainForm : Form
     private volatile bool _running = true;
     private long _iqBlocks;
 
-    private readonly BandMapPanel _map = new() { Dock = DockStyle.Fill };
+    private readonly WaterfallPanel _map = new() { Dock = DockStyle.Fill };
+    private FlowLayoutPanel _bar = null!;
+    private DateTime _barHideAt = DateTime.MinValue;
     private readonly Label _lblConn = new() { AutoSize = true, Text = "● TCI", Margin = new Padding(3, 6, 6, 3) };
     private readonly Label _lblSplit = new() { AutoSize = true, Text = "SPLIT OFF", Margin = new Padding(3, 6, 6, 3), Padding = new Padding(3, 0, 3, 0) };
     private readonly ComboBox _cmbSrc = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 62 };
@@ -39,8 +50,7 @@ public sealed class MainForm : Form
     private readonly Button _btnSettings = new() { Text = "⚙", Width = 30 };
     private readonly Button _btnNew = new() { Text = "+", Width = 30 };
     private readonly Button _btnConnect = new() { Text = L.T("Connetti"), AutoSize = true };
-    private readonly Label _lblInfo = new() { Dock = DockStyle.Top, Height = 20, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0) };
-    private readonly Label _lblAlert = new() { Dock = DockStyle.Bottom, Height = 26, TextAlign = ContentAlignment.MiddleCenter, Text = "" };
+    private string _alertText = "";
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 60 };
     private DateTime _alertUntil = DateTime.MinValue;
     private bool _alertIs5nn;
@@ -55,13 +65,13 @@ public sealed class MainForm : Form
         _spots = new SpotManager(() => _radio, () => _s, _telnet);
         _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
-        var ver = typeof(MainForm).Assembly.GetName().Version ?? new Version(1, 0, 0);
-        Text = $"JNR_SKM V{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
+        _cty = CtyDb.LoadDefault(CtyDb.DefaultPath);
+        Text = $"JNR_SKM V{AppVersion()}  by IU4JNR  -  CW/RTTY Skimmer (TCI / SmartSDR)" +
                (AppSettings.Session > 1 ? L.F("  [sessione {0}]", AppSettings.Session) : "");
         BackColor = Color.FromArgb(16, 18, 24);
         ForeColor = Color.Gainsboro;
         Font = new Font("Segoe UI", _s.FontSize);
-        MinimumSize = new Size(260, 300);
+        MinimumSize = new Size(480, 140);
         KeyPreview = true;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -75,17 +85,146 @@ public sealed class MainForm : Form
         _timer.Tick += (_, _) => UiTick();
         _timer.Start();
         if (_s.AutoConnect) Connect();
-        AutoUpdateMaster();
+        _cluster.SpotReceived += OnClusterSpot;
+        _cluster.StatusChanged += st => _alerts.Enqueue(st == "on" ? L.F("Cluster {0} collegato", _cluster.Host) : L.F("Cluster {0} scollegato", _cluster.Host));
+        _checkTimer.Tick += (_, _) => { _ = CheckDataFiles(); _ = CheckProgram(false); };
+        _checkTimer.Start();
+        _ = StartupChecks();
+    }
+
+    private async System.Threading.Tasks.Task StartupChecks()
+    {
+        await System.Threading.Tasks.Task.Delay(8000);
+        await CheckProgram(false);
+        await CheckDataFiles();
+    }
+
+    /// <summary>"1.0", "1.0.2", or "1.1.0-beta1" from the informational version.</summary>
+    internal static string AppVersion()
+    {
+        var asm = typeof(MainForm).Assembly;
+        var info = (System.Reflection.AssemblyInformationalVersionAttribute?)Attribute.GetCustomAttribute(asm, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+        string v = info?.InformationalVersion ?? "";
+        int plus = v.IndexOf('+');
+        if (plus >= 0) v = v[..plus];
+        if (v.Contains('-')) return v;
+        var ver = asm.GetName().Version ?? new Version(1, 0, 0);
+        return $"{ver.Major}.{ver.Minor}{(ver.Build > 0 ? "." + ver.Build : "")}";
     }
 
     // ------------------------------------------------------------------ MASTER.DTA
 
-    private void AutoUpdateMaster()
+    /// <summary>
+    /// MASTER.DTA and cty.dat: download when the server has a newer file (Last-Modified), or, when the
+    /// server says nothing, when the local copy is older than the set number of days.
+    /// </summary>
+    private async System.Threading.Tasks.Task CheckDataFiles()
     {
-        if (_s.MasterAutoUpdateDays <= 0) return;
-        var path = _s.MasterFile;
-        if (File.Exists(path) && (DateTime.Now - File.GetLastWriteTime(path)).TotalDays < _s.MasterAutoUpdateDays) return;
-        _ = DownloadMaster(false);
+        if (AppSettings.Session > 1) return;                  // one session is enough to keep the files fresh
+        if (await NeedsUpdate(_s.MasterUrl, _s.MasterFile, _s.MasterAutoUpdateDays)) await DownloadMaster(false);
+        if (await NeedsUpdate(_s.CtyUrl, CtyDb.DefaultPath, _s.CtyAutoUpdateDays, embedded: true)) await DownloadCty();
+    }
+
+    private async System.Threading.Tasks.Task<bool> NeedsUpdate(string url, string path, int days, bool embedded = false)
+    {
+        bool exists = File.Exists(path);
+        if (!exists && embedded && days <= 0 && !_s.CheckDataUpdates) return false;
+        if (_s.CheckDataUpdates)
+        {
+            var newer = await UpdateChecker.RemoteIsNewerAsync(url, path);
+            if (newer != null) return newer.Value;
+        }
+        if (days <= 0) return false;
+        return !exists || (DateTime.Now - File.GetLastWriteTime(path)).TotalDays >= days;
+    }
+
+    private async System.Threading.Tasks.Task DownloadCty()
+    {
+        try
+        {
+            var db = await CtyDb.DownloadAsync(_s.CtyUrl, CtyDb.DefaultPath);
+            _cty = db;
+            BeginInvoke(new Action(PushEngineConfig));
+            _alerts.Enqueue(L.F("cty.dat aggiornato: versione {0}", db.Version));
+        }
+        catch (Exception ex) { _alerts.Enqueue(L.T("cty.dat non scaricato: ") + ex.Message); }
+    }
+
+    // ------------------------------------------------------------------ program update
+
+    private async System.Threading.Tasks.Task CheckProgram(bool interactive)
+    {
+        if (!_s.CheckProgramUpdates && !interactive) return;
+        try
+        {
+            var r = await UpdateChecker.LatestReleaseAsync();
+            if (r != null && UpdateChecker.IsNewer(r.Version, AppVersion())) ShowUpdate(r);
+        }
+        catch { /* offline: try again later */ }
+    }
+
+    private void ShowUpdate(UpdateChecker.Release r)
+    {
+        if (InvokeRequired) { BeginInvoke(new Action(() => ShowUpdate(r))); return; }
+        bool first = _release == null || _release.Version != r.Version;
+        _release = r;
+        _btnUpdate.Text = L.F("⬆ Aggiorna a V{0}", r.Display);
+        _btnUpdate.Visible = true;
+        if (first) { _alerts.Enqueue(L.F("Nuova versione JNR_SKM V{0} disponibile", r.Display)); ShowBar(8); }
+    }
+
+    private async void StartUpdate()
+    {
+        var r = _release;
+        if (r == null || _updating) return;
+        if (r.SetupUrl == null)
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(r.PageUrl) { UseShellExecute = true }); } catch { }
+            return;
+        }
+        bool top = TopMost; TopMost = false;
+        var ok = MessageBox.Show(this, L.F("Scaricare e installare JNR_SKM V{0}?\n\nIl programma verrà chiuso e riaperto al termine dell'installazione.", r.Display),
+                                 "JNR_SKM", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        TopMost = top;
+        if (ok != DialogResult.OK) return;
+        _updating = true;
+        _btnUpdate.Enabled = false;
+        try
+        {
+            var prog = new Progress<int>(pc => _btnUpdate.Text = L.F("Download {0}%", pc));
+            string setup = await UpdateChecker.DownloadSetupAsync(r, prog);
+            string lang = L.En ? "english" : "italian";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setup,
+                $"/SILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /LANG={lang}") { UseShellExecute = true });
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _updating = false;
+            _btnUpdate.Enabled = true;
+            _btnUpdate.Text = L.F("⬆ Aggiorna a V{0}", r.Display);
+            MessageBox.Show(this, L.T("Aggiornamento non riuscito:\n") + ex.Message, "JNR_SKM", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    // ------------------------------------------------------------------ DX cluster
+
+    private void OnClusterSpot(ClusterClient.ClusterSpot sp)
+    {
+        var s = _s;
+        if (!s.TelnetEnabled || !_telnet.Running) return;
+        var allowed = _callAllowed;
+        if (s.ClusterUseCountryFilter && allowed != null && !allowed(sp.Call)) return;
+        _telnet.Broadcast(TelnetServer.FormatSpot(sp.Spotter, sp.FreqHz, sp.Call, sp.Comment, sp.Utc));
+    }
+
+    private void ApplyCluster()
+    {
+        string key = _s.ClusterEnabled ? $"{_s.ClusterHost}|{_s.ClusterPort}|{_s.ClusterLogin}|{_s.ClusterCommands}" : "";
+        if (key == _clusterKey) return;
+        _clusterKey = key;
+        if (key.Length == 0) _cluster.Stop();
+        else _cluster.Start(_s.ClusterHost, _s.ClusterPort, _s.ClusterLogin.Length > 0 ? _s.ClusterLogin : "NOCALL", _s.ClusterCommands);
     }
 
     private async System.Threading.Tasks.Task DownloadMaster(bool interactive)
@@ -109,11 +248,14 @@ public sealed class MainForm : Form
 
     private void BuildUi()
     {
+        // minimal toolbar that slides over the top of the waterfall and hides itself
         var bar = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, WrapContents = true, Padding = new Padding(2),
-            BackColor = Color.FromArgb(24, 28, 36)
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true, Padding = new Padding(2),
+            BackColor = Color.FromArgb(24, 28, 36), Location = new Point(0, 0), Visible = false,
+            Anchor = AnchorStyles.Top | AnchorStyles.Left
         };
+        _bar = bar;
         _cmbMode.Items.AddRange(new object[] { "CW", "RTTY", "CW+RTTY" });
         foreach (int bw in BwChoices) _cmbBw.Items.Add(bw >= 1000 ? $"{bw / 1000.0:0.#} kHz" : $"{bw} Hz");
         _cmbSrc.Items.AddRange(new object[] { "TCI", "Flex" });
@@ -121,11 +263,13 @@ public sealed class MainForm : Form
         {
             c.BackColor = Color.FromArgb(34, 38, 48); c.ForeColor = Color.Gainsboro;
         }
-        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew })
+        foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew, _btnUpdate })
         {
             b.FlatStyle = FlatStyle.Flat; b.BackColor = Color.FromArgb(40, 46, 60); b.ForeColor = Color.Gainsboro;
             b.FlatAppearance.BorderColor = Color.FromArgb(70, 80, 100);
         }
+        _btnUpdate.BackColor = Color.FromArgb(30, 110, 50); _btnUpdate.ForeColor = Color.White;
+        _btnUpdate.FlatAppearance.BorderColor = Color.FromArgb(80, 200, 110);
         var tip = new ToolTip();
         tip.SetToolTip(_cmbMode, L.T("Modo di decodifica"));
         tip.SetToolTip(_cmbSrc, L.T("Sorgente IQ: TCI (SunSDR2/ExpertSDR3) o SmartSDR (FlexRadio DAX IQ)"));
@@ -134,6 +278,8 @@ public sealed class MainForm : Form
         tip.SetToolTip(_lblSplit, L.T("Stato split letto dalla radio"));
         tip.SetToolTip(_btnSettings, L.T("Impostazioni"));
         tip.SetToolTip(_btnNew, L.T("Apri una nuova sessione (impostazioni separate)"));
+        tip.SetToolTip(_btnUpdate, L.T("È disponibile una nuova release su GitHub: clic per scaricarla e installarla"));
+        _btnUpdate.Click += (_, _) => StartUpdate();
         tip.SetToolTip(_btnClear, L.T("Cancella le stazioni decodificate"));
 
         bar.Controls.Add(_lblConn);
@@ -148,17 +294,12 @@ public sealed class MainForm : Form
         bar.Controls.Add(_chkTop);
         bar.Controls.Add(_btnSettings);
         bar.Controls.Add(_btnNew);
-
-        _lblInfo.BackColor = Color.FromArgb(20, 22, 30);
-        _lblInfo.ForeColor = Color.FromArgb(200, 205, 220);
-        _lblAlert.BackColor = Color.FromArgb(20, 22, 30);
-        _lblAlert.ForeColor = Color.White;
-        _lblAlert.Font = new Font(Font, FontStyle.Bold);
+        bar.Controls.Add(_btnUpdate);
 
         Controls.Add(_map);
-        Controls.Add(_lblAlert);
-        Controls.Add(_lblInfo);
         Controls.Add(bar);
+        bar.BringToFront();
+        Resize += (_, _) => bar.MaximumSize = new Size(ClientSize.Width, 0);
     }
 
     private void PlaceWindow()
@@ -167,7 +308,8 @@ public sealed class MainForm : Form
         var wa = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1920, 1040);
         var def = DefaultBounds(wa);
         Rectangle r = def;
-        if (_s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue)
+        // bounds saved by the old vertical layout (taller than wide) are ignored
+        if (_s.WinW > 0 && _s.WinH > 0 && _s.WinX != int.MinValue && _s.WinW > _s.WinH)
         {
             var saved = new Rectangle(_s.WinX, _s.WinY, _s.WinW, _s.WinH);
             foreach (var scr in Screen.AllScreens)
@@ -183,12 +325,38 @@ public sealed class MainForm : Form
         Bounds = DefaultBounds(scr);
     }
 
-    /// <summary>Full height, 1/4 width; session 1 on the right edge, the next sessions side by side to its left.</summary>
+    /// <summary>Full width, 1/4 height; session 1 at the bottom of the screen, the next sessions stacked above it.</summary>
     private static Rectangle DefaultBounds(Rectangle wa)
     {
-        int w = wa.Width / 4;
+        int h = wa.Height / 4;
         int slot = (AppSettings.Session - 1) % 4;
-        return new Rectangle(wa.Right - w * (slot + 1), wa.Top, w, wa.Height);
+        return new Rectangle(wa.Left, wa.Bottom - h * (slot + 1), wa.Width, h);
+    }
+
+    private void ShowBar(double seconds)
+    {
+        if (!_bar.Visible) { _bar.Visible = true; _bar.BringToFront(); }
+        var until = DateTime.UtcNow.AddSeconds(seconds);
+        if (until > _barHideAt) _barHideAt = until;
+    }
+
+    /// <summary>The toolbar appears when the mouse is near the top edge and hides again shortly after it leaves.</summary>
+    private void UpdateBar()
+    {
+        var p = PointToClient(Cursor.Position);
+        bool inside = ClientRectangle.Contains(p);
+        var zone = _bar.Visible ? Rectangle.Inflate(_bar.Bounds, 6, 10) : new Rectangle(0, 0, ClientSize.Width, 10);
+        bool busy = _cmbSrc.DroppedDown || _cmbMode.DroppedDown || _cmbBw.DroppedDown || _numThr.Focused;
+        if ((inside && zone.Contains(p)) || busy) ShowBar(1.2);
+        else if (_bar.Visible && DateTime.UtcNow > _barHideAt) _bar.Visible = false;
+    }
+
+    private void ScaleUi(int step)
+    {
+        _s.FontSize = (float)Math.Clamp(Math.Round((_s.FontSize + step) * 2) / 2, 7, 24);
+        Font = new Font("Segoe UI", _s.FontSize);
+        _map.Font = new Font("Consolas", _s.FontSize);
+        _map.Invalidate();
     }
 
     private static void OpenNewSession()
@@ -223,6 +391,7 @@ public sealed class MainForm : Form
             _telnetRemoteRunning = _s.TelnetAllowRemote;
             if (!_telnet.Running) _alerts.Enqueue(L.F("Telnet porta {0}: {1}", _s.TelnetPort, _telnet.LastError));
         }
+        ApplyCluster();
     }
 
     private void PushEngineConfig()
@@ -247,6 +416,16 @@ public sealed class MainForm : Form
         var m = _master;
         _eng.IsKnownCall = _s.UseMaster && m != null ? m.Contains : null;
         _eng.OnlyKnownCalls = _s.OnlyMasterCalls;
+        var cty = _cty;
+        if (_s.CountryFilter && cty != null && _s.AllowedCountries.Count > 0)
+        {
+            var allowed = new HashSet<string>(_s.AllowedCountries, StringComparer.Ordinal);
+            _eng.CallAllowed = call => cty.Lookup(call) is { } en && allowed.Contains(en.Name);
+        }
+        else _eng.CallAllowed = null;
+        _callAllowed = _eng.CallAllowed;
+        _eng.ShowUnknownWhenFiltered = _s.ShowUnknownCountry;
+        _map.CountryOf = cty == null ? null : call => cty.Lookup(call)?.Name;
     }
 
     private void WireEvents()
@@ -279,7 +458,11 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
         menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
-        menu.Items.Add(L.T("Ripristina dimensioni (1/4 schermo, altezza piena)"), null, (_, _) => ResetWindowSize());
+        menu.Items.Add(L.T("Ripristina dimensioni (larghezza piena, 1/4 di altezza)"), null, (_, _) => ResetWindowSize());
+        var topItem = new ToolStripMenuItem(L.T("Sempre in primo piano")) { CheckOnClick = true };
+        topItem.CheckedChanged += (_, _) => { if (_chkTop.Checked != topItem.Checked) _chkTop.Checked = topItem.Checked; };
+        menu.Opening += (_, _) => topItem.Checked = _chkTop.Checked;
+        menu.Items.Add(topItem);
         menu.Items.Add(L.T("Cancella stazioni e spot"), null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
         menu.Items.Add(L.T("Scarica / aggiorna MASTER.DTA"), null, async (_, _) => await DownloadMaster(true));
         menu.Items.Add(L.T("Apri log SmartSDR"), null, (_, _) =>
@@ -289,6 +472,12 @@ public sealed class MainForm : Form
         });
         _map.ContextMenuStrip = menu;
 
+        _map.MenuHandleClicked += () => ShowBar(4);
+        _map.ScaleSteps += ScaleUi;
+        _map.FrequencyClicked += f =>
+        {
+            if (_radio.IsConnected) _radio.Tune(_eng.Split ? 1 : 0, f);
+        };
         _map.ChannelClicked += v =>
         {
             if (!_radio.IsConnected) return;
@@ -341,11 +530,13 @@ public sealed class MainForm : Form
 
     private void OpenSettings()
     {
-        using var f = new SettingsForm(_s, () => _master);
+        using var f = new SettingsForm(_s, () => _master, () => _cty);
         bool top = TopMost;
         TopMost = false;
         var res = f.ShowDialog(this);
         if (f.NewMaster != null) _master = f.NewMaster;
+        if (f.NewCty != null) { _cty = f.NewCty; ApplySettings(); }
+        if (f.FoundRelease != null) ShowUpdate(f.FoundRelease);
         if (res == DialogResult.OK)
         {
             var old = _s;
@@ -468,34 +659,32 @@ public sealed class MainForm : Form
             : L.T("In ascolto…");
 
         string F(double f) => f > 0 ? (f / 1000.0).ToString("F2", CultureInfo.InvariantCulture) : "---";
-        string win = hi > lo ? $"{F(lo)}–{F(hi)}" : "---";
         string mode = split ? $"split +{_s.SplitOffsetHz} Hz" : (_s.SpanHz > 0 ? $"±{_s.SpanHz / 2000.0:0.#} kHz" : L.T("banda IQ"));
-        _lblInfo.Text = $"A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)}  |  {win} ({mode})  {(radio.DeviceName.Length > 0 ? "| " + radio.DeviceName : "")}";
 
         while (_alerts.TryDequeue(out var msg))
         {
-            _lblAlert.Text = msg;
+            _alertText = msg;
             _alertIs5nn = msg.StartsWith("5NN");
             _alertUntil = DateTime.UtcNow.AddSeconds(_alertIs5nn ? Math.Max(3, _s.FiveNnHoldSec) : 6);
             if (_s.Beep5nn && msg.StartsWith("5NN")) System.Media.SystemSounds.Exclamation.Play();
         }
-        if (DateTime.UtcNow < _alertUntil)
-        {
-            bool blink = (Environment.TickCount / 350) % 2 == 0;
-            _lblAlert.BackColor = !_alertIs5nn ? Color.FromArgb(40, 60, 90)
-                : blink ? Color.FromArgb(_s.Color5nn) : Color.FromArgb(90, 20, 20);
-        }
-        else
-        {
-            _lblAlert.BackColor = Color.FromArgb(20, 22, 30);
-            int visible = 0;
-            foreach (var c in snap) if (c.Visible) visible++;
-            string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
-            string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
-            string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
-            string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
-            _lblAlert.Text = $"{visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel} · {mst}{warn}";
-        }
+        bool alertOn = DateTime.UtcNow < _alertUntil;
+        _map.Alert = alertOn ? _alertText : "";
+        _map.AlertIs5nn = alertOn && _alertIs5nn;
+
+        // one compact status line drawn over the waterfall's top-left corner
+        int visible = 0;
+        foreach (var c in snap) if (c.Visible) visible++;
+        string tel = _telnet.Running ? $"Telnet :{_telnet.Port} ({_telnet.ClientCount})" : "Telnet off";
+        string clu = _s.ClusterEnabled ? (_cluster.Connected ? $" · Cluster {_cluster.SpotCount}" : " · Cluster off") : "";
+        string flt = _callAllowed != null ? $" · {L.T("filtro")} {_s.AllowedCountries.Count} country" : "";
+        string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
+        string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
+        string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
+        string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
+        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}";
+
+        UpdateBar();
 
         if ((DateTime.UtcNow - _lastExpire).TotalSeconds >= 2)
         {
@@ -532,6 +721,8 @@ public sealed class MainForm : Form
         }
         _s.Save();
         Disconnect();
+        _cluster.Stop();
+        _checkTimer.Stop();
         _telnet.Stop();
         _running = false;
         _iqQueue.CompleteAdding();
