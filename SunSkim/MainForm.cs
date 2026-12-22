@@ -21,6 +21,8 @@ public sealed class MainForm : Form
     private volatile CtyDb? _cty;
     private volatile Func<string, bool>? _callAllowed;          // country filter, null = off
     private readonly ClusterClient _cluster = new();
+    private double _viewVfoA;
+    private double? _viewCenter;                                 // waterfall centred on a clicked spot (null = follow the decode window)
     private string _clusterKey = "";
     private UpdateChecker.Release? _release;
     private bool _updating;
@@ -456,6 +458,7 @@ public sealed class MainForm : Form
         _btnNew.Click += (_, _) => OpenNewSession();
 
         var menu = new ContextMenuStrip();
+        menu.Items.Add(L.T("Waterfall sulla finestra di decodifica (Home)"), null, (_, _) => _viewCenter = null);
         menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
         menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
         menu.Items.Add(L.T("Ripristina dimensioni (larghezza piena, 1/4 di altezza)"), null, (_, _) => ResetWindowSize());
@@ -480,6 +483,8 @@ public sealed class MainForm : Form
         };
         _map.ChannelClicked += v =>
         {
+            _viewCenter = v.FreqHz;                  // centre the waterfall on the spot
+            _viewVfoA = _eng.VfoAHz;
             if (!_radio.IsConnected) return;
             _radio.Tune(_eng.Split ? 1 : 0, v.FreqHz);
         };
@@ -525,6 +530,7 @@ public sealed class MainForm : Form
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape) { _eng.Clear(); _spots.DeleteAll(); }
+            if (e.KeyCode == Keys.Home) _viewCenter = null;
         };
     }
 
@@ -642,7 +648,18 @@ public sealed class MainForm : Form
         {
             lo = 0; hi = 0;
         }
-        _map.Lo = lo; _map.Hi = hi > lo ? hi : lo + 1;
+        if (hi <= lo) hi = lo + 1;
+        double vlo = lo, vhi = hi;
+        // the operator tuned VFO A somewhere else (not to the spot): follow the decode window again
+        if (_viewCenter is double vc0 && Math.Abs(_eng.VfoAHz - _viewVfoA) > 50 && Math.Abs(_eng.VfoAHz - vc0) > 50) _viewCenter = null;
+        if (_viewCenter is double vc && _eng.DdsHz > 0)
+        {
+            double half = (hi - lo) / 2;
+            vlo = Math.Round(vc - half); vhi = vlo + (hi - lo);
+            if (Math.Abs(vlo - lo) < 1) _viewCenter = null;     // already centred: follow the window again
+        }
+        _map.Lo = vlo; _map.Hi = vhi;
+        _map.DecodeLo = lo; _map.DecodeHi = hi;
         _map.VfoA = _eng.VfoAHz; _map.VfoB = _eng.VfoBHz; _map.Split = split;
 
         _spots.UpdateMarkers(split && _eng.DdsHz > 0, lo, hi);
@@ -682,7 +699,7 @@ public sealed class MainForm : Form
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
         string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
         string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
-        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}";
+        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}" + (_viewCenter != null ? L.T(" · vista centrata sullo spot (Home = ripristina)") : "");
 
         UpdateBar();
 

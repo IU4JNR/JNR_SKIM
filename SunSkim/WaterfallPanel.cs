@@ -19,6 +19,9 @@ public sealed class WaterfallPanel : Control
 {
     public double Lo { get; set; } = 14_025_500;
     public double Hi { get; set; } = 14_027_500;
+    /// <summary>Decode window; when the view is centred elsewhere the area outside it is dimmed.</summary>
+    public double DecodeLo { get; set; }
+    public double DecodeHi { get; set; }
     public double VfoA { get; set; }
     public double VfoB { get; set; }
     public bool Split { get; set; }
@@ -86,6 +89,22 @@ public sealed class WaterfallPanel : Control
     {
         int w = Width, h = WfH;
         if (w < 2 || h < 2) return;
+        if (_wf != null && _wfW == w && _wfH == h && _pix != null && (_wfLo != Lo || _wfHi != Hi) &&
+            Math.Abs((_wfHi - _wfLo) - (Hi - Lo)) < 1e-6)
+        {
+            // same width, only moved: slide the history sideways instead of clearing it
+            int dx = (int)Math.Round((Lo - _wfLo) / ((Hi - Lo) / w));
+            if (Math.Abs(dx) < w)
+            {
+                for (int y = 0; y < h; y++)
+                {
+                    int row = y * w;
+                    if (dx > 0) { Array.Copy(_pix, row + dx, _pix, row, w - dx); Array.Clear(_pix, row + w - dx, dx); }
+                    else if (dx < 0) { Array.Copy(_pix, row, _pix, row - dx, w + dx); Array.Clear(_pix, row, -dx); }
+                }
+                _wfLo = Lo; _wfHi = Hi;
+            }
+        }
         if (_wf == null || _wfW != w || _wfH != h || _wfLo != Lo || _wfHi != Hi)
         {
             _wf?.Dispose();
@@ -158,8 +177,18 @@ public sealed class WaterfallPanel : Control
         using var bold = new Font(Font.FontFamily, Font.Size, FontStyle.Bold);
 
         // waterfall
-        if (_wf != null && _wfW == w && _wfH == wfH && _wfLo == Lo && _wfHi == Hi) g.DrawImageUnscaled(_wf, 0, wfTop);
+        if (_wf != null && _wfW == w && _wfH == wfH) g.DrawImageUnscaled(_wf, 0, wfTop);
         else g.FillRectangle(Brushes.Black, 0, wfTop, w, wfH);
+
+        // view centred away from the decode window: dim what is not decoded
+        if (DecodeHi > DecodeLo && (DecodeLo > Lo + 1 || DecodeHi < Hi - 1))
+        {
+            using var dim = new SolidBrush(Color.FromArgb(120, 0, 0, 0));
+            using var edge = new Pen(Color.FromArgb(150, 0, 200, 255));
+            float xl = XOf(DecodeLo), xr = XOf(DecodeHi);
+            if (xl > 0) { g.FillRectangle(dim, 0, wfTop, Math.Min(xl, w), wfH); if (xl < w) g.DrawLine(edge, xl, wfTop, xl, labTop); }
+            if (xr < w) { g.FillRectangle(dim, Math.Max(0, xr), wfTop, w - Math.Max(0, xr), wfH); if (xr > 0) g.DrawLine(edge, xr, wfTop, xr, labTop); }
+        }
 
         // frequency scale (top strip)
         using (var sb = new SolidBrush(Color.FromArgb(20, 24, 34))) g.FillRectangle(sb, 0, 0, w, wfTop);

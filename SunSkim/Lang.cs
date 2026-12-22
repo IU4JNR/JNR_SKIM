@@ -189,6 +189,8 @@ public static class L
         ["File non valido ({0} country)"] = "Invalid file ({0} countries)",
         ["Cluster {0} collegato"] = "Cluster {0} connected",
         ["Cluster {0} scollegato"] = "Cluster {0} disconnected",
+        ["Waterfall sulla finestra di decodifica (Home)"] = "Waterfall on the decode window (Home)",
+        [" · vista centrata sullo spot (Home = ripristina)"] = " · view centred on the spot (Home = reset)",
         ["cty.dat aggiornato: versione {0}"] = "cty.dat updated: version {0}",
         ["cty.dat non scaricato: "] = "cty.dat not downloaded: ",
         ["⬆ Aggiorna a V{0}"] = "⬆ Update to V{0}",
