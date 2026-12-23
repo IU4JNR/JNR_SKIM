@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 using SunSkim.Dsp;
@@ -377,18 +378,59 @@ public sealed class MainForm : Form
         tip.SetToolTip(_btnHelp, L.T("Guida (F1)"));
         tip.SetToolTip(_btnClear, L.T("Cancella le stazioni decodificate"));
 
-        // fixed menu in two narrow columns beside the waterfall: the radio on the left, the tools on the right
-        bar.Visible = false;
+        // the menu: two fixed columns beside the waterfall, or the auto-hiding bar (Settings → Display → Menu style)
         _colL = Column(DockStyle.Left);
         _colR = Column(DockStyle.Right);
-        _colL.Controls.AddRange(new Control[] { _lblConn, _cmbSrc, _btnConnect, _cmbMode, _cmbBw, Pair(new Label { Text = "dB", AutoSize = true, ForeColor = Color.Gainsboro, Margin = new Padding(0, 4, 4, 0) }, _numThr), _lblSplit });
-        _colR.Controls.AddRange(new Control[] { _btnClear, _chkTop, Pair(_btnSettings, _btnNew, _btnHelp), _lblTest, _lblCty, _lblCluster, _lblRbn, _btnUpdate });
-        _map.ShowMenuHandle = false;
         Controls.Add(_map);
         Controls.Add(_colL);
         Controls.Add(_colR);
-        _map.BringToFront();      // fill the space between the two columns
+        Controls.Add(bar);
+        Resize += (_, _) => bar.MaximumSize = new Size(ClientSize.Width, 0);
+        ApplyMenuStyle(!string.Equals(_s.MenuStyle, "BAR", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private bool _side;
+    private readonly Label _lblDb = new() { Text = "dB", AutoSize = true, ForeColor = Color.Gainsboro, Margin = new Padding(3, 6, 0, 3) };
+    private readonly Dictionary<Control, int> _barWidths = new();
+
+    /// <summary>Puts the controls in the side columns (side = true) or in the auto-hiding bar, at once.</summary>
+    private void ApplyMenuStyle(bool side)
+    {
+        _side = side;
+        SuspendLayout();
+        if (_barWidths.Count == 0) foreach (Control c in new Control[] { _cmbSrc, _cmbMode, _cmbBw, _numThr }) _barWidths[c] = c.Width;
+        foreach (var p in new[] { _bar, _colL, _colR })
+        {
+            foreach (Control c in p.Controls.Cast<Control>().ToList())
+            {
+                if (c is FlowLayoutPanel pair) pair.Controls.Clear();   // the pairs are made again
+                p.Controls.Remove(c);
+            }
+        }
+        if (side)
+        {
+            _lblDb.Margin = new Padding(0, 4, 4, 0);
+            _colL.Controls.AddRange(new Control[] { _lblConn, _cmbSrc, _btnConnect, _cmbMode, _cmbBw, Pair(_lblDb, _numThr), _lblSplit });
+            _colR.Controls.AddRange(new Control[] { _btnClear, _chkTop, Pair(_btnSettings, _btnNew, _btnHelp), _lblTest, _lblCty, _lblCluster, _lblRbn, _btnUpdate });
+            _bar.Visible = false;
+            _colL.Visible = _colR.Visible = true;
+        }
+        else
+        {
+            _lblDb.Margin = new Padding(3, 6, 0, 3);
+            foreach (var kv in _barWidths) kv.Key.Width = kv.Value;
+            _bar.Controls.AddRange(new Control[] { _lblConn, _cmbSrc, _btnConnect, _cmbMode, _lblSplit, _lblCty, _lblCluster, _cmbBw, _lblDb, _numThr,
+                                                   _btnClear, _chkTop, _btnSettings, _btnNew, _btnHelp, _btnUpdate });
+            _colL.Visible = _colR.Visible = false;
+            _bar.Visible = false;
+            _bar.BringToFront();
+        }
+        _map.ShowMenuHandle = !side;
+        _map.BringToFront();
+        if (!side) _bar.BringToFront();
+        ResumeLayout(true);
         FitButtons();
+        _map.Invalidate();
     }
 
     private FlowLayoutPanel _colL = null!, _colR = null!;
@@ -443,7 +485,7 @@ public sealed class MainForm : Form
 
     private void ShowBar(double seconds)
     {
-        if (_colL != null) return;               // fixed menu: nothing to show
+        if (_side) return;                       // side columns: nothing to show
         if (!_bar.Visible) { _bar.Visible = true; _bar.BringToFront(); }
         var until = DateTime.UtcNow.AddSeconds(seconds);
         if (until > _barHideAt) _barHideAt = until;
@@ -452,7 +494,7 @@ public sealed class MainForm : Form
     /// <summary>The toolbar appears when the mouse is near the top edge and hides again shortly after it leaves.</summary>
     private void UpdateBar()
     {
-        if (_colL != null) return;
+        if (_side) return;
         var p = PointToClient(Cursor.Position);
         bool inside = ClientRectangle.Contains(p);
         var zone = _bar.Visible ? Rectangle.Inflate(_bar.Bounds, 6, 10) : new Rectangle(0, 0, ClientSize.Width, 10);
@@ -468,7 +510,7 @@ public sealed class MainForm : Form
     private void FitButtons()
     {
         int h = Math.Max(18, _cmbMode.Height);
-        if (_colL != null)
+        if (_side)
         {
             // column width follows the font (Ctrl + wheel); everything inside is as wide as the column
             int cw = Math.Max(TextRenderer.MeasureText("Disconnetti", Font).Width, TextRenderer.MeasureText("CW+RTTY ▾▾", Font).Width) + 26;
@@ -484,7 +526,7 @@ public sealed class MainForm : Form
             b.Padding = Padding.Empty;
             b.Margin = new Padding(3, _cmbMode.Margin.Top, 3, _cmbMode.Margin.Bottom);
             b.Height = h;
-            b.Width = b.Text.Length <= 2 ? h + 6 : (_colL != null ? _colInner : TextRenderer.MeasureText(b.Text, b.Font).Width + 16);
+            b.Width = b.Text.Length <= 2 ? h + 6 : (_side ? _colInner : TextRenderer.MeasureText(b.Text, b.Font).Width + 16);
         }
     }
 
@@ -609,6 +651,15 @@ public sealed class MainForm : Form
         var menu = new ContextMenuStrip();
         menu.Items.Add(L.T("Guida (F1)"), null, (_, _) => OpenHelp());
         menu.Items.Add(L.T("Novità"), null, (_, _) => ShowWhatsNew());
+        var miStyle = new ToolStripMenuItem(L.T("Menu laterale (colonne)")) { CheckOnClick = true };
+        miStyle.Click += (_, _) =>
+        {
+            _s.MenuStyle = miStyle.Checked ? "SIDE" : "BAR";
+            try { _s.Save(); } catch { }
+            ApplyMenuStyle(miStyle.Checked);
+        };
+        menu.Opening += (_, _) => miStyle.Checked = _side;
+        menu.Items.Add(miStyle);
         menu.Items.Add(L.T("Waterfall sulla finestra di decodifica (Home)"), null, (_, _) => _viewCenter = null);
         menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
         menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
@@ -718,6 +769,8 @@ public sealed class MainForm : Form
                              old.IqSampleRate != _s.IqSampleRate || old.SwapIq != _s.SwapIq || old.FlexHost != _s.FlexHost ||
                              old.FlexPort != _s.FlexPort || old.FlexUdpPort != _s.FlexUdpPort || old.FlexDaxIqChannel != _s.FlexDaxIqChannel;
             ApplySettings();
+            bool side = !string.Equals(_s.MenuStyle, "BAR", StringComparison.OrdinalIgnoreCase);
+            if (side != _side) ApplyMenuStyle(side);
             _s.Save();
             if (reconnect) SwitchRadio();
         }
@@ -891,7 +944,7 @@ public sealed class MainForm : Form
         _lblRbn.Visible = _s.RbnEnabled;
         _lblRbn.Text = rbn.Replace(" · ", "\n");
         _lblRbn.ForeColor = _s.RbnEnabled && rbnReady ? Color.LimeGreen : Color.IndianRed;
-        if (_colL == null)
+        if (!_side)
             _map.Badges = new[]
             {
                 (_s.IsTest ? "TEST" : "", Color.Orange),

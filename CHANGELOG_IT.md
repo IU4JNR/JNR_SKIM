@@ -2,51 +2,14 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
-## 1.4.0-beta7
+## 1.4
 
-Pre-release.
-
-- RBN Aggregator: corretto definitivamente "Primary Skimmer Callsign Or Grid Square Is Invalid". Skimmer Server scrive l'operatore su due righe ("... is operated by JNR_SKM, NOMINATIVO" e poi "in PAESE (LOCATORE)"): Aggregator prende il nominativo come ultima parola della prima riga e il locatore dalla seconda. (Anche nella 1.3.8.)
-
-## 1.4.0-beta6
-
-Pre-release.
-
-- RBN Aggregator restava fermo su "Please enter your callsign:": invia l'Invio come CR NUL senza LF, e JNR_SKM aspettava un LF che non arrivava mai. Ora una riga finisce anche con il solo CR, così login e risposta a SKIMMER/SETT funzionano. (Anche nella 1.3.7.)
-
-## 1.4.0-beta5
-
-Pre-release.
-
-- RBN Aggregator: corretto "Primary Skimmer Callsign Or Grid Square Is Invalid". La parte del banner sull'operatore ora ha tutti i campi, come la scrive CW Skimmer ("is operated by JNR_SKM, NOMINATIVO in PAESE (LOCATORE)"); con il QTH vuoto Aggregator leggeva il locatore come nominativo. Il locatore ora è obbligatorio per l'uscita RBN (senza, l'indicatore RBN è rosso). (Anche nella 1.3.6.)
-
-## 1.4.0-beta4
-
-Pre-release.
-
-- RBN Aggregator: il banner di accesso non ha più righe vuote. Aggregator smetteva di leggere alla riga vuota dopo "Welcome to the Skimmer Server Telnet cluster port!" e non vedeva mai nome e versione dello skimmer. (Anche nella 1.3.5.)
-
-## 1.4.0-beta3
-
-Pre-release.
-
-- RBN Aggregator 6.7 rifiutava JNR_SKM ("funziona solo con CW Skimmer 1.71 o successivo e Skimmer Server 1.3 o successivo"): il banner ora indica la versione di Skimmer Server che Aggregator controlla, scritta come la scrive Skimmer Server ("Skimmer Server v.1.6.0.145 is operated by JNR_SKM x.y, NOMINATIVO in (LOCATORE)"), con JNR_SKM e la sua versione nel campo dell'operatore. (Anche nella 1.3.4.)
-
-## 1.4.0-beta2
-
-Pre-release.
-
-- RBN Aggregator: il banner di accesso ora è esattamente quello di Skimmer Server ("Welcome to the Skimmer Server Telnet cluster port!", poi "Skimmer Server JNR_SKM-x.y is operated by , NOMINATIVO in (LOCATORE)"). Con il banner precedente Aggregator si fermava alla prima riga e non faceva il login (corretto anche nella 1.3.3).
-
-## 1.4.0-beta1
-
-Pre-release.
-
-- Menu fisso al posto della barra a scomparsa, in due colonne strette ai lati del waterfall: a sinistra la radio (connetti, TCI/Flex, modo, larghezza di decodifica, soglia dB, stato dello split), a destra gli strumenti (pulisci, sempre in primo piano, impostazioni, nuova sessione, guida, indicatori, aggiornamento). Le colonne si ingrandiscono con Ctrl + rotella.
-- Gli indicatori TEST, Cluster, CTY FLT ON e RBN sono nella colonna destra: sopra il waterfall non viene più disegnato nulla.
+- **Stile del menu a scelta**: due colonne fisse ai lati del waterfall (a sinistra la radio: connetti, TCI/Flex, modo, larghezza di decodifica, soglia dB, stato dello split; a destra gli strumenti: pulisci, sempre in primo piano, impostazioni, nuova sessione, guida, indicatori, aggiornamento) oppure la barra a scomparsa in alto come prima. Impostazioni → Visualizzazione → Stile del menu, o tasto destro → Menu laterale; il cambio è immediato. Le colonne si ingrandiscono con Ctrl + rotella.
+- Con le colonne laterali gli indicatori TEST, Cluster, CTY FLT ON e RBN sono nella colonna destra: sopra il waterfall non viene disegnato nulla.
 - Con lo split attivo il filtro caratteri fantasma passa da solo a Forte e, quando lo split si spegne, torna al livello impostato da te (l'impostazione salvata non cambia).
 - Finestra "Novità" al primo avvio di una nuova versione, con le modifiche di questa release e di quella precedente; si riapre dal menu del tasto destro.
 - Changelog in inglese e in italiano (CHANGELOG.md, CHANGELOG_IT.md).
+- Comprende tutte le correzioni per RBN Aggregator delle versioni 1.3.3 – 1.3.8.
 
 ## 1.3.8
 

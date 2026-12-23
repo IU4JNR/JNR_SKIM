@@ -25,7 +25,11 @@ Impostazioni, MASTER.DTA, cty.dat e preset dei country sono in `%APPDATA%\JNR_SK
 - **Waterfall a caduta** con la scala in alto e i nominativi sotto, su **1–12 righe** se si sovrappongono.
   Le righe di nominativi vanno da 1 a 12: trascina il divisore fra waterfall ed etichette.
   Accanto al nominativo: velocità CW in WPM (o "RY" per l'RTTY). Il tooltip mostra frequenza, SNR, velocità, country e testo.
-- **Barra comandi minimale a scomparsa**: mouse sul bordo alto o clic sulla linguetta "▾ menu".
+- **Stile del menu a scelta**: due colonne fisse ai lati del waterfall (radio a sinistra, strumenti e indicatori a destra)
+  oppure la barra minimale a scomparsa in alto (mouse sul bordo alto o clic sulla linguetta "▾ menu").
+  Impostazioni → Visualizzazione → *Stile del menu*, o tasto destro → *Menu laterale*.
+- Finestra **Novità** al primo avvio di una nuova versione (tasto destro → *Novità* per riaprirla).
+- Con lo split attivo il filtro caratteri fantasma passa da solo a Forte e torna al tuo livello quando lo split si spegne.
 - **Clic su una stazione** = sintonizza la radio (VFO B con split, altrimenti VFO A). Senza split il waterfall si centra
   sullo spot (tasto Home o tasto destro → *Waterfall sulla finestra di decodifica* per tornare).
 

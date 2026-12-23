@@ -797,7 +797,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("Aggregator")) && it[0].Lines.Any(l => l.Contains("Aggregator")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("Menu style")) && it[0].Lines.Any(l => l.Contains("Stile del menu")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 

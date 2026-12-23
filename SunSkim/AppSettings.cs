@@ -103,6 +103,8 @@ public sealed class AppSettings
 
     /// <summary>Rows of callsigns under the waterfall (1–12).</summary>
     public int LabelRows { get; set; } = 3;
+    /// <summary>"SIDE" = menu in two columns beside the waterfall, "BAR" = auto-hiding bar at the top.</summary>
+    public string MenuStyle { get; set; } = "SIDE";
     /// <summary>Version whose "What's new" window was already shown.</summary>
     public string LastSeenVersion { get; set; } = "";
     public int SpotSilenceSec { get; set; } = 60;         // delete the spot when the call is silent this long (0 = off)

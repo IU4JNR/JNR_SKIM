@@ -29,7 +29,11 @@ New releases are offered inside the program (see *Updates*).
 - **Falling waterfall** (frequency from left to right, newest line at the top) with the frequency scale on top and
   the decoded callsigns underneath, spread over **1 to 12 rows** (drag the divider) when they overlap (5NN and known calls first).
   Next to each callsign: CW speed in WPM (or "RY" for RTTY). The tooltip shows frequency, SNR, speed, country and text.
-- **Minimal auto-hiding toolbar**: move the mouse to the top edge or click the "▾ menu" tab.
+- **Menu style of your choice**: two fixed narrow columns beside the waterfall (radio on the left, tools and indicators on
+  the right) or the minimal auto-hiding bar at the top (move the mouse to the top edge or click the "▾ menu" tab).
+  Settings → Display → *Menu style*, or right-click → *Side menu*.
+- **What's new** window at the first start of a new version (right-click → *What's new* to open it again).
+- With split on, the ghost filter switches to Strong by itself and goes back to your level when split goes off.
 - **Click a station** to tune the radio to it (VFO B with split on, VFO A otherwise). Without split the waterfall is
   centred on the spot (Home key or right-click → *Waterfall on the decode window* to go back).
 - Green = CW, light blue = RTTY, red = 5NN (colours can be changed).

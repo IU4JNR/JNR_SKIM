@@ -118,6 +118,7 @@ public sealed class SettingsForm : Form
     private readonly Button _mBrowse = new() { Text = L.T("Carica file…"), AutoSize = true };
     // display
     private readonly NumericUpDown _hold5 = Num(3, 300);
+    private readonly ComboBox _menuStyle = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly ComboBox _lang = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly CheckBox _beep = Chk(L.T("Avviso sonoro su 5NN"));
     private readonly NumericUpDown _font = new() { Minimum = 7, Maximum = 24, DecimalPlaces = 1, Increment = 0.5m, Width = 90 };
@@ -297,6 +298,7 @@ public sealed class SettingsForm : Form
         {
             _lang.Items.AddRange(new object[] { L.T("Automatica (Windows / installazione)"), "Italiano", "English" });
             Row(t, L.T("Lingua") + " / Language", _lang);
+            Row(t, L.T("Stile del menu"), _menuStyle);
             Row(t, L.T("Evidenziazione 5NN (s)"), _hold5);
             Full(t, _beep);
             Row(t, L.T("Dimensione carattere"), _font);
@@ -363,6 +365,8 @@ public sealed class SettingsForm : Form
         _useMaster.Checked = s.UseMaster; _onlyMaster.Checked = s.OnlyMasterCalls; _mUrl.Text = s.MasterUrl;
         _mPath.Text = s.MasterPath; _mAuto.Value = Clamp(s.MasterAutoUpdateDays, _mAuto);
         _lang.SelectedIndex = s.Language == "it" ? 1 : s.Language == "en" ? 2 : 0;
+        _menuStyle.Items.AddRange(new object[] { L.T("Colonne laterali"), L.T("A scomparsa (in alto)") });
+        _menuStyle.SelectedIndex = string.Equals(s.MenuStyle, "BAR", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         _hold5.Value = Clamp(s.FiveNnHoldSec, _hold5); _beep.Checked = s.Beep5nn; _font.Value = Clamp(s.FontSize, _font);
         SetColorButton(_cCw, s.ColorCw); SetColorButton(_cRy, s.ColorRtty); SetColorButton(_c5, s.Color5nn); SetColorButton(_cMark, s.ColorMarker);
         _cCw.Click += (_, _) => s.ColorCw = PickColor(_cCw, s.ColorCw);
@@ -464,6 +468,7 @@ public sealed class SettingsForm : Form
         s.TestWarnSec = (int)_testWarn.Value; s.TestDeleteSec = (int)_testDel.Value;
         s.RbnEnabled = _rbnOn.Checked; s.RbnCall = _rbnCall.Text.Trim().ToUpperInvariant(); s.RbnOnlyMaster = _rbnMaster.Checked; s.RbnGrid = _rbnGrid.Text.Trim().ToUpperInvariant();
         if (s.RbnEnabled) s.ClusterEnabled = false;
+        s.MenuStyle = _menuStyle.SelectedIndex == 1 ? "BAR" : "SIDE";
         string newLang = _lang.SelectedIndex == 1 ? "it" : _lang.SelectedIndex == 2 ? "en" : "";
         if (newLang != s.Language)
         {

@@ -64,7 +64,8 @@ Premi **F1** nel programma per aprire questa guida.
 
 ## Barra comandi e tasti
 
-Il menu è in due colonne strette ai lati del waterfall (dalla 1.4):
+Due stili di menu (Impostazioni → Visualizzazione → *Stile del menu*, o tasto destro → *Menu laterale*): due colonne strette
+ai lati del waterfall, oppure la barra a scomparsa in alto (mouse sul bordo alto o clic sulla linguetta **▾ menu**). Con le colonne:
 
 - **Sinistra — la radio**: stato della connessione, TCI / Flex, Connetti/Disconnetti, modo (CW, RTTY, CW+RTTY), larghezza di
   decodifica, soglia dB, stato SPLIT.

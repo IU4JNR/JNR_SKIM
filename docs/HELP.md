@@ -64,7 +64,8 @@ Press **F1** in the program to open this guide.
 
 ## Toolbar and keys
 
-The menu sits in two narrow columns beside the waterfall (from 1.4):
+Two menu styles (Settings → Display → *Menu style*, or right-click → *Side menu*): two narrow columns beside the
+waterfall, or the auto-hiding bar at the top (move the mouse to the top edge or click the **▾ menu** tab). With the columns:
 
 - **Left — the radio**: connection state, TCI / Flex, Connect/Disconnect, mode (CW, RTTY, CW+RTTY), decode width,
   dB threshold, SPLIT state.

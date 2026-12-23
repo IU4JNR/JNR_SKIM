@@ -3,51 +3,14 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
-## 1.4.0-beta7
+## 1.4
 
-Pre-release.
-
-- RBN Aggregator: "Primary Skimmer Callsign Or Grid Square Is Invalid" fixed for good. Skimmer Server writes the operator on two lines ("... is operated by JNR_SKM, CALL" and then "in COUNTRY (GRID)"): the Aggregator takes the callsign as the last word of the first line and the grid square from the second one. (Also in 1.3.8.)
-
-## 1.4.0-beta6
-
-Pre-release.
-
-- RBN Aggregator stayed at "Please enter your callsign:": it sends Enter as CR NUL with no LF, and JNR_SKM waited for an LF that never came. A line now also ends with CR alone, so the sign-in and the SKIMMER/SETT answer work. (Also in 1.3.7.)
-
-## 1.4.0-beta5
-
-Pre-release.
-
-- RBN Aggregator: "Primary Skimmer Callsign Or Grid Square Is Invalid" fixed. The operator part of the banner now has every field, as CW Skimmer writes it ("is operated by JNR_SKM, CALL in COUNTRY (GRID)"); with an empty QTH the Aggregator read the grid as the callsign. The locator is now required for the RBN output (the RBN indicator is red without it). (Also in 1.3.6.)
-
-## 1.4.0-beta4
-
-Pre-release.
-
-- RBN Aggregator: the sign-in banner has no blank lines any more. The Aggregator stopped reading at the empty line after "Welcome to the Skimmer Server Telnet cluster port!" and never saw the skimmer name and version. (Also in 1.3.5.)
-
-## 1.4.0-beta3
-
-Pre-release.
-
-- RBN Aggregator 6.7 refused JNR_SKM ("works only with CW Skimmer 1.71 or later and Skimmer Server 1.3 or later"): the banner now names the Skimmer Server version the Aggregator checks, in Skimmer Server's own spelling ("Skimmer Server v.1.6.0.145 is operated by JNR_SKM x.y, CALL in (GRID)"), with JNR_SKM and its version in the operator field. (Also in 1.3.4.)
-
-## 1.4.0-beta2
-
-Pre-release.
-
-- RBN Aggregator: the sign-in banner is now exactly the one of Skimmer Server ("Welcome to the Skimmer Server Telnet cluster port!", then "Skimmer Server JNR_SKM-x.y is operated by , CALL in (GRID)"). With the previous banner the Aggregator stopped after the first line and never signed in (also in 1.3.3).
-
-## 1.4.0-beta1
-
-Pre-release.
-
-- Fixed menu instead of the auto-hiding toolbar, in two narrow columns beside the waterfall: the radio on the left (connect, TCI/Flex, mode, decode width, dB threshold, split state), the tools on the right (clear, always on top, settings, new session, guide, indicators, update). The columns scale with Ctrl + wheel.
-- The TEST, Cluster, CTY FLT ON and RBN indicators moved to the right-hand column, so nothing is drawn over the waterfall.
+- **Menu style of your choice**: two fixed columns beside the waterfall (the radio on the left: connect, TCI/Flex, mode, decode width, dB threshold, split state; the tools on the right: clear, always on top, settings, new session, guide, indicators, update) or the auto-hiding bar at the top as before. Settings → Display → Menu style, or right-click → Side menu; the change is immediate. The columns scale with Ctrl + wheel.
+- With the side columns the TEST, Cluster, CTY FLT ON and RBN indicators are in the right-hand column, so nothing is drawn over the waterfall.
 - With split on, the ghost-character filter switches to Strong by itself and goes back to your own level when split goes off (the saved setting is not changed).
 - "What's new" window at the first start of a new version, with the changes of this release and of the one before; it can be opened again from the right-click menu.
 - Changelog in English and Italian (CHANGELOG.md, CHANGELOG_IT.md).
+- Includes all the RBN Aggregator fixes of 1.3.3 – 1.3.8.
 
 ## 1.3.8
 
