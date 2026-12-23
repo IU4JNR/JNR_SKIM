@@ -317,7 +317,7 @@ public sealed class WaterfallPanel : Control
         {
             var c = items[i];
             bool five = c.FiveNnAgo < hold;
-            string main = c.Callsign ?? (five ? "5NN" : Tail(c.Text, 9));
+            string main = c.Callsign ?? (five ? "5NN" : c.Candidate ?? Tail(c.Text, 9));
             string tag = c.Mode == SigMode.Cw ? $"{c.Wpm:0}" : "RY";
             texts[i] = main + "|" + tag;
             float tw = TextRenderer.MeasureText(main, bold, Size.Empty, TextFormatFlags.NoPadding).Width
@@ -354,14 +354,17 @@ public sealed class WaterfallPanel : Control
                             : Blend(mc, Color.FromArgb(14, 16, 22), 0.8);
             using (var path = Rounded(rect, 5))
             using (var bb = new SolidBrush(bg))
-            using (var bp = new Pen(silent ? Color.White : five ? Color.Yellow : mc, silent || five ? 2f : 1f))
+            // a callsign read but not confirmed yet: blinking box; confirmed: steady box
+            bool unconfirmed = c.Callsign == null && c.Candidate != null && !five;
+            Color border = silent ? Color.White : five ? Color.Yellow : unconfirmed ? (blink ? Color.White : bg) : mc;
+            using (var bp = new Pen(border, silent || five || unconfirmed ? 2f : 1f))
             {
                 g.FillPath(bb, path);
                 g.DrawPath(bp, path);
             }
             var parts = texts[i].Split('|');
             int tx = rect.Left + 8, ty = rect.Top + (rect.Height - bold.Height) / 2;
-            Color fg = five ? Color.Yellow : (c.Callsign != null ? Color.White : mc);
+            Color fg = five ? Color.Yellow : (c.Callsign != null ? Color.White : unconfirmed ? Blend(Color.White, mc, 0.35) : mc);
             TextRenderer.DrawText(g, parts[0], bold, new Point(tx, ty), fg);
             tx += TextRenderer.MeasureText(parts[0], bold, Size.Empty, TextFormatFlags.NoPadding).Width + 6;
             TextRenderer.DrawText(g, parts[1], small, new Point(tx, ty + 1), Blend(five ? Color.White : mc, Color.Gray, 0.3));

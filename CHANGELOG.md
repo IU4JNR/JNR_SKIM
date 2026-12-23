@@ -3,37 +3,19 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
-## 1.5.5
-
-- Busy bands: when every decoder (Max channels, 40 by default) is taken, a new signal at least 6 dB stronger takes the place of the weakest channel that has produced no callsign or has been silent for 20 s. Before, a busy band filled all decoders with weak signals and strong new stations were never decoded (e.g. IU1CZF on the TCI session). The status line shows "all decoders busy" when a signal still finds no decoder: raise Max channels (Settings → Decoding).
-- IQ continuity check for every radio (TCI, SmartSDR, SDRconnect): when less than 97% of the IQ samples arrive, the status line shows "IQ received NN%" and the spot log writes it. Missing IQ breaks the Morse timing, so some stations are not decoded even when strong.
-
-## 1.5.4
-
-- A spot now stays while the decoder channel that found the station is on the air, whatever callsign the channel shows at that moment. A run station often does not send its own call every over ("TU", "5NN", the caller's call), and its spot was deleted after the silence time while it was still transmitting (e.g. HA8RM at 57 dB, deleted after 26 s).
-- A busted copy spotted by the same channel (RA6LIE for RA6LUU) is deleted as soon as the right call is spotted; before, it stayed.
-- TEST mode: when the vote corrects the callsign of a station already spotted, the corrected call is spotted at once; before, the old spot was deleted and the station stayed without a spot until it called CQ again.
-- New spot log for TCI and SmartSDR (right-click → Open spot log, %APPDATA%\JNR_SKM\spots.log): every spot sent and removed, with the reason and how long ago it was sent and last heard.
-- The 44 WPM limit counts only the time the station is keying. While a station listens, noise drives the speed estimate up with nothing decoded; after 8 s of that its spot was deleted well before the silence time (60 s), e.g. OM6RLL deleted after 29 s.
-
-## 1.5.3
-
-- A strong station's spot is no longer deleted by a weak ghost of it. A decoder 20 Hz from a strong signal can pick up the same callsign at a few dB with a wild speed reading; when that ghost went above 44 WPM, or its copy changed, it deleted the real station's spot, which came back a moment later with the ghost's values (e.g. S53R: 46 dB, deleted after 26 s, back at 2 dB). Now a spot is deleted that way only when no other channel within 300 Hz still decodes that callsign or still has it in its text.
-
-## 1.5.2
-
-- Spots no longer disappear while the station is still on the air. The 44 WPM limit now acts only when the speed stays above 44 WPM for 8 seconds: a single wild speed reading (weak signal, two stations on one frequency) deleted the spot and hid the label at once, and stopped the callsign from being reported, so some signals seemed not to be decoded.
-- Pile-ups: when several stations take turns on one frequency, a spot stays on while its callsign is still being sent there (e.g. the DX answering "HA8RD 5NN TU VK6LW"); before, the DX spot was deleted 60 s after the label switched to a caller.
-- SmartSDR: a second session (or another program) no longer takes the panadapter away from the first one. When the panadapter already carries another DAX IQ channel, JNR_SKM now uses a panadapter with no DAX IQ channel, or asks you to assign one in SmartSDR; before, it moved the panadapter to its own channel and the other session lost its IQ stream, so its spots disappeared.
-
-## 1.5.1
-
-- RBN: the same callsign is not sent to the RBN Aggregator again until 10 minutes have passed, unless its frequency has changed by 200 Hz or more (before, a new spot of the same station went out at once).
-- Release notes name SDRplay (SDRconnect) among the supported radios.
-
-## 1.5
+## 1.6
 
 - **JNR_SKM now also works with SDRconnect**, so with SDRplay RSP receivers: new IQ source **SDRc** (toolbar, or Settings → Connection → SDRconnect). JNR_SKM connects to the SDRconnect WebSocket API (port 5454; SDRconnect 1.0.6 or later with the WebSocket server and Full IQ on), takes the IQ stream at the device rate and decodes a 48 / 96 / 192 / 384 kHz band around the SDRconnect VFO; the band moves with the VFO when it gets near the edge. Clicking a station tunes the VFO. No split and no spots on the SDRconnect waterfall; telnet, external cluster and RBN work as usual.
+- **Spots and labels live as long as the station is on the air.** A spot stays while the decoder channel that found the station is still on the air, whatever callsign the channel shows at that moment (a run station often does not send its own call every over); in a pile-up, a spot stays while its call is still sent on that frequency. The callsign labels on the skimmer last as long as the spot: a station that pauses to listen keeps its label for the silence time set in Settings → Spot. Before, spots and labels went much earlier.
+- 44 WPM limit: a station is treated as noise only when its speed stays above 44 WPM for 8 seconds of keying (not while it listens), and a weak copy of a strong station 20 Hz away can no longer delete or take over the real station's spot and label.
+- **Blinking box** around a callsign read once and not confirmed yet; the box is steady once the call is confirmed (read again, or in MASTER.DTA).
+- A busted copy spotted by the same channel (RA6LIE for RA6LUU) is deleted as soon as the right call is spotted. TEST mode: a correction of a station already spotted is spotted at once.
+- **Busy bands**: peaks sitting on a broad signal (SSB, wideband QRM) no longer take decoders, and when all decoders are busy a new signal at least 6 dB stronger takes the place of the weakest channel without a callsign. Strong stations are decoded at once instead of with a long delay. "All decoders busy" in the status line means a strong signal was left out: raise Max channels.
+- New defaults: detection threshold 13 dB and 60 channels (settings already saved keep their values).
+- **Spot log** for every radio (right-click → Open spot log, %APPDATA%\JNR_SKM\spots.log): every spot sent and removed, every label taken off the skimmer, with the reason.
+- IQ continuity check (TCI, SmartSDR, SDRconnect): "IQ received NN%" in the status line when less than 97% of the IQ samples arrive.
+- SmartSDR: a second session no longer takes the panadapter away from the first one (it moved the panadapter to its own DAX IQ channel and the other session lost its IQ).
+- RBN: the same callsign is not sent to the RBN Aggregator again until 10 minutes have passed, unless its frequency has changed by 200 Hz or more.
 
 ## 1.4
 

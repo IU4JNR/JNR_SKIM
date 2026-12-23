@@ -53,7 +53,7 @@ public sealed class SkimChannel
 
 public readonly record struct ChannelView(
     int Id, SigMode Mode, double FreqHz, double SnrDb, double Wpm, string Text, string? Callsign,
-    double FiveNnAgo, double LastCharAgo, bool Visible, bool Cq = false, bool TooFast = false);
+    double FiveNnAgo, double LastCharAgo, bool Visible, bool Cq = false, bool TooFast = false, string? Candidate = null);
 
 public sealed class SpectrumFrame
 {
@@ -83,7 +83,15 @@ public sealed class SkimmerEngine
     public bool ChannelsFull { get; private set; }
     /// <summary>Weak channels given up for stronger new signals since the start.</summary>
     public int Evicted;
+    /// <summary>dB a peak must stand above the spectrum 80-250 Hz beside it (on the cleaner side) to be a carrier.</summary>
+    public double MinProminenceDb { get; set; } = 5;
+    /// <summary>Peaks ignored because they sit on a broad signal (diagnostics).</summary>
+    public long BroadPeaks;
     public double LingerSec { get; set; } = 20;
+    /// <summary>How long a channel that has decoded a callsign is kept through a pause (the station listening):
+    /// its label stays on the waterfall instead of vanishing after LingerSec and coming back once the call is
+    /// decoded again. 0 = same as LingerSec.</summary>
+    public double CallLingerSec { get; set; } = 60;
     public bool RttyReverse { get; set; }
     public int CallRepeats { get; set; } = 2;
     public double CwBandwidthHz { get; set; } = 100;     // CW channel filter width
@@ -160,6 +168,12 @@ public sealed class SkimmerEngine
     public double DxFreqHz { get; private set; }
 
     public event Action<SkimChannel>? CallsignFound;   // raised on DSP thread, inside lock
+    /// <summary>A channel that had decoded a callsign was removed (call, frequency, reason): for the spot log.</summary>
+    public event Action<string, double, string>? ChannelDropped;
+    private void Dropped(SkimChannel ch, string why)
+    {
+        if (ch.Callsign != null) try { ChannelDropped?.Invoke(ch.Callsign, ch.FreqHz, why); } catch { }
+    }
     public event Action<SkimChannel>? FiveNnFound;
     public event Action<SpectrumFrame>? Spectrum;       // raised on DSP thread, outside lock
 
@@ -211,7 +225,8 @@ public sealed class SkimmerEngine
             {
                 if (c.Duplicate) continue;
                 bool visible = c.Mode == SigMode.Cw ? ((c.Wpm < 60 || c.Callsign != null) && c.Text.Length > 0 && !c.FskSuspect) : (Mode == DecodeMode.Rtty || c.RttyConfirmed) && c.Text.Length > 0;
-                if (GhostFilter >= 2 && c.Callsign == null) visible = false;
+                string? cand = c.Callsign == null ? c.Ta.Candidate : null;
+                if (GhostFilter >= 2 && c.Callsign == null && cand == null) visible = false;
                 if (visible && !Allowed(c)) visible = false;
                 if (c.Outside) visible = false;
                 bool tooFast = c.TooFast(MaxSpotWpm, _time);
@@ -220,7 +235,7 @@ public sealed class SkimmerEngine
                 double charAgo = c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar;
                 if (HideSilentSec > 0 && c.Callsign != null && charAgo > HideSilentSec) visible = false;
                 list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
-                    fiveAgo, charAgo, visible, IsCalling(c), tooFast));
+                    fiveAgo, charAgo, visible, IsCalling(c), tooFast, cand));
             }
             return list;
         }
@@ -370,6 +385,15 @@ public sealed class SkimmerEngine
         int m = Math.Max(1, (int)Math.Ceiling(20.0 / _binHz));
         var peaks = new List<(double f, double snr)>();
         int dcGuard = (int)Math.Ceiling(40.0 / _binHz);
+        // a CW carrier stands out from the spectrum 80-250 Hz beside it on at least one side; a "peak" on a broad
+        // signal (SSB, wideband QRM, splatter) does not, and used to take decoders that never decoded anything
+        int sNear = Math.Max(2, (int)Math.Round(80.0 / _binHz)), sFar = Math.Max(sNear + 2, (int)Math.Round(250.0 / _binHz));
+        double SideDb(int k, int dir)
+        {
+            double sum = 0; int cnt = 0;
+            for (int d = sNear; d <= sFar; d++) { int j = k + dir * d; if (j < 0 || j >= n) break; sum += _hold[j]; cnt++; }
+            return cnt == 0 ? double.NegativeInfinity : 10 * Math.Log10(sum / cnt + 1e-30);
+        }
         for (int k = bLo; k <= bHi; k++)
         {
             if (Math.Abs(k - n / 2) <= dcGuard) continue;
@@ -380,6 +404,8 @@ public sealed class SkimmerEngine
             for (int j = Math.Max(0, k - m); j <= Math.Min(n - 1, k + m); j++)
                 if (j != k && (_hold[j] > h || (_hold[j] == h && j < k))) { isMax = false; break; }
             if (!isMax) continue;
+            double pkDb = 10 * Math.Log10(h);
+            if (pkDb - Math.Min(SideDb(k, -1), SideDb(k, +1)) < MinProminenceDb) { BroadPeaks++; continue; }
             double a = 10 * Math.Log10(_hold[k - 1]), b = 10 * Math.Log10(h), c = 10 * Math.Log10(_hold[k + 1]);
             double den = a - 2 * b + c;
             double delta = den != 0 ? Math.Clamp(0.5 * (a - c) / den, -0.5, 0.5) : 0;
@@ -523,17 +549,18 @@ public sealed class SkimmerEngine
         // remove stale / out of window / wrong mode
         _channels.RemoveAll(ch =>
         {
-            if (ch.Duplicate) return true;
+            if (ch.Duplicate) { Dropped(ch, "doppione di un canale più forte con lo stesso nominativo"); return true; }
             // out of the decode range (zoom in): kept for a while, so zooming back out finds it with its call
             bool outside = ch.FreqHz < lo - 5 || ch.FreqHz > hi + 5;
             if (outside && !ch.Outside) ch.OutSince = t;
             ch.Outside = outside;
-            if (outside && t - ch.OutSince > Math.Max(LingerSec, 30)) return true;
+            if (outside && t - ch.OutSince > Math.Max(LingerSec, 30)) { Dropped(ch, "fuori dalla vista / finestra di decodifica"); return true; }
             if (outside) { ch.LastPeak = Math.Max(ch.LastPeak, t - 1); return false; }
-            if (t - ch.LastPeak > LingerSec) return true;
+            double keep = ch.Callsign != null ? Math.Max(LingerSec, CallLingerSec) : LingerSec;
+            if (t - ch.LastPeak > keep) { Dropped(ch, $"nessun segnale per {keep:0} s"); return true; }
             if (mode == DecodeMode.Cw && ch.Mode == SigMode.Rtty) return true;
             if (mode == DecodeMode.Rtty && ch.Mode == SigMode.Cw) return true;
-            if (!Allowed(ch.Mode, ch.FreqHz, lo, hi)) return true;
+            if (!Allowed(ch.Mode, ch.FreqHz, lo, hi)) { Dropped(ch, "fuori dal band plan"); return true; }
             if (mode == DecodeMode.Both && ch.Mode == SigMode.Rtty && !ch.RttyConfirmed && t - ch.Created > 8)
             {
                 _blacklist.Add(((ch.FreqHz + ch.SpaceHz) / 2, t + 60));
@@ -606,8 +633,10 @@ public sealed class SkimmerEngine
                                                       (c.Callsign == null || c.LastChar < 0 || t - c.LastChar > 20) &&
                                                       c.SnrDb < peaks[i].snr - 6)
                                           .OrderBy(c => c.SnrDb).FirstOrDefault();
-                    if (victim == null) { full = true; continue; }
+                    // the warning is for real signals left out, not for the crowd at the threshold
+                    if (victim == null) { if (peaks[i].snr >= thr + 10) full = true; continue; }
                     _channels.Remove(victim);
+                    Dropped(victim, "decoder ceduto a un segnale più forte");
                     Evicted++;
                 }
                 _channels.Add(NewCw(f, peaks[i].snr, t));
@@ -662,7 +691,10 @@ public sealed class SkimmerEngine
                 // a partial copy goes, whatever its strength; otherwise the weaker one goes
                 if (TextAnalyzer.IsFragment(x.Callsign, y.Callsign)) { x.Duplicate = true; break; }
                 if (TextAnalyzer.IsFragment(y.Callsign, x.Callsign)) { y.Duplicate = true; continue; }
-                if (y.SnrDb > x.SnrDb) { x.Duplicate = true; break; }
+                // the established channel wins unless the newcomer is clearly stronger: a strong signal has weak
+                // copies 20 Hz away whose level flickers above the real one now and then
+                double bx = x.SnrDb + (x.Created < y.Created - 10 ? 6 : 0), by = y.SnrDb + (y.Created < x.Created - 10 ? 6 : 0);
+                if (by > bx) { x.Duplicate = true; break; }
                 y.Duplicate = true;
             }
         }
@@ -692,7 +724,8 @@ public sealed class SkimmerEngine
         foreach (var o in _channels)
             if (o != ch && !o.Duplicate && o.Callsign != null && TextAnalyzer.Related(o.Callsign, ch.Callsign) &&
                 Math.Abs(o.FreqHz - ch.FreqHz) <= DuplicateCallHz &&
-                (TextAnalyzer.IsFragment(ch.Callsign, o.Callsign) || (o.SnrDb >= ch.SnrDb && !TextAnalyzer.IsFragment(o.Callsign, ch.Callsign))))
+                (TextAnalyzer.IsFragment(ch.Callsign, o.Callsign) ||
+                 (o.SnrDb + (o.Created < ch.Created - 10 ? 6 : 0) >= ch.SnrDb + (ch.Created < o.Created - 10 ? 6 : 0) && !TextAnalyzer.IsFragment(o.Callsign, ch.Callsign))))
                 return true;
         return false;
     }

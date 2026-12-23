@@ -589,6 +589,8 @@ public sealed class MainForm : Form
         // TEST: a label stays until its spot goes (white border at TestWarnSec, gone TestDeleteSec later)
         _eng.LingerSec = _s.IsTest ? Math.Max(_s.LingerSec, _s.TestWarnSec + _s.TestDeleteSec + 5) : _s.LingerSec;
         _eng.HideSilentSec = _s.IsTest ? _s.TestWarnSec + _s.TestDeleteSec : 0;
+        // a station with a decoded call keeps its label through its pauses as long as its spot lives
+        _eng.CallLingerSec = _s.EffectiveSilenceSec > 0 ? _s.EffectiveSilenceSec : 60;
         _map.SilentBorderSec = _s.IsTest ? _s.TestWarnSec : 0;
         _map.MaxRows = Math.Clamp(_s.LabelRows, 1, 12);
         _telnet.AggregatorMode = _s.RbnEnabled;
@@ -724,6 +726,7 @@ public sealed class MainForm : Form
         {
             if (_specQueue.Count < 20) _specQueue.Enqueue(f);
         };
+        _eng.ChannelDropped += (call, f, why) => SpotManager.Log($"  etichetta {call} {f / 1000:F2} tolta dallo skimmer: {why}");
         _eng.CallsignFound += ch =>
         {
             bool five = _eng.Now - ch.FiveNnAt < _s.FiveNnHoldSec;

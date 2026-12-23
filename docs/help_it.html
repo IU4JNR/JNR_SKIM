@@ -65,7 +65,10 @@ a{color:#0b5394}
 <li><strong>In alto</strong>: scala delle frequenze in kHz.</li>
 <li><strong>Al centro</strong>: waterfall a caduta (la riga più recente in alto).</li>
 <li><strong>In basso</strong>: le stazioni decodificate. Ogni etichetta mostra il nominativo (o gli ultimi caratteri) e la velocità CW in WPM
-  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva.</li>
+  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva. Un <strong>riquadro lampeggiante</strong> indica
+  un nominativo letto una volta e non ancora confermato; il riquadro diventa <strong>fisso</strong> quando è confermato (letto di nuovo,
+  o presente in MASTER.DTA). Una stazione che si ferma ad ascoltare mantiene l'etichetta finché vive il suo spot (il tempo
+  di silenzio in Impostazioni → Spot).</li>
 <li><strong>Più righe</strong>: trascina il <strong>divisore</strong> fra waterfall ed etichette (il cursore diventa ↕) per scegliere da 1 a 12 righe di
   nominativi. Allunga la finestra per tenere anche un waterfall grande. L'impostazione viene ricordata.</li>
 <li><strong>Ctrl + rotella</strong> ingrandisce o riduce testo ed etichette. Le etichette non spariscono mai: ognuna mantiene la sua riga finché resta visibile.</li>
@@ -133,7 +136,8 @@ a Forte e torna al tuo livello quando lo split si spegne.</p>
   velocità resta sopra i 44 WPM per 8 secondi (una sola lettura sbagliata su un segnale debole o in un pile-up non conta).</li>
 <li>In un pile-up più stazioni condividono una frequenza: uno spot resta finché il suo nominativo viene ancora trasmesso su
   quella frequenza (per esempio il DX che risponde "HA8RD 5NN TU VK6LW"), anche se l'etichetta mostra un'altra stazione.</li>
-<li><strong>Soglia dB</strong>: abbassala per i segnali deboli, alzala se compaiono falsi segnali.</li>
+<li><strong>Soglia dB</strong> (13 dB di default): abbassala per i segnali deboli, alzala se compaiono falsi segnali.</li>
+<li><strong>Canali massimi</strong> (60 di default): quante stazioni vengono decodificate insieme. Se la riga di stato mostra "decoder tutti occupati", alzalo (il PC deve reggere).</li>
 </ul>
 <h2 id="modalità-operativa-nordxped-o-test">Modalità operativa: Nor/DXPed o TEST</h2>
 <p>Impostazioni → <em>Spot / Telnet</em> → <strong>Modalità operativa</strong>. Con la modalità TEST compare l'indicatore <code>TEST</code>.</p>

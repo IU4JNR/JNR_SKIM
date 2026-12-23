@@ -30,6 +30,8 @@ public sealed class TextAnalyzer
     private static readonly string[] HeadWords = { "DE", "CQ", "TU", "R" };
 
     public string? Callsign { get; private set; }
+    /// <summary>Best reading so far that is not confirmed yet (shown with a blinking box until it is).</summary>
+    public string? Candidate { get; private set; }
     /// <summary>The call this channel showed before the last change (to delete its spot).</summary>
     public string? PreviousCallsign { get; private set; }
     /// <summary>Optional check that the prefix belongs to a real country (cty.dat).</summary>
@@ -166,6 +168,7 @@ public sealed class TextAnalyzer
             if (r > bestRank + 1e-9 || (Math.Abs(r - bestRank) < 1e-9 && c.Length > best.Length)) { best = c; bestRank = r; }
         }
         double need = Math.Max(1.5, RepeatsRequired * 0.9);
+        if (Callsign == null) Candidate = best;
         if (best == Callsign || !(bestRank >= need || Known(best))) return false;
         if (Callsign != null)
         {
@@ -177,6 +180,7 @@ public sealed class TextAnalyzer
         }
         PreviousCallsign = Callsign;
         Callsign = best;
+        Candidate = null;
         return true;
     }
 }

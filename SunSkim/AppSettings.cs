@@ -31,8 +31,8 @@ public sealed class AppSettings
     public int SplitBwHz { get; set; } = 2000;
     public int SplitOffsetHz { get; set; } = 500;
     public int SpanHz { get; set; } = 0;              // non-split span, 0 = whole IQ band
-    public double ThresholdDb { get; set; } = 10;
-    public int MaxChannels { get; set; } = 40;
+    public double ThresholdDb { get; set; } = 13;
+    public int MaxChannels { get; set; } = 60;
     public int LingerSec { get; set; } = 20;
     public bool RttyReverse { get; set; } = false;
     public int CallRepeats { get; set; } = 2;

@@ -888,6 +888,77 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(got2.Contains("IK2ABC") && e2b.Evicted > 0, "all decoders busy with weak signals: a strong new station takes a weak channel's place");
 }
 
+// ---- Test 13g: a station that pauses (listening) keeps its channel and label ----
+{
+    double secs3 = 82; int N3 = (int)(secs3 * Fs);
+    var iq3 = new float[2 * N3];
+    var r3 = new Random(9);
+    for (int i = 0; i < 2 * N3; i++) { double u1 = 1.0 - r3.NextDouble(), u2 = r3.NextDouble(); iq3[i] = (float)(0.02 * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)); }
+    var on = CwEnvelope("CQ HA8RD HA8RD ", 21, secs3, 0.5, 10.0);       // calls for ~10 s
+    var on2 = CwEnvelope("CQ HA8RD HA8RD ", 21, secs3, 75.0);           // then listens ~60 s and calls again
+    double ph3 = 0;
+    for (int i = 0; i < N3; i++) { ph3 += 2 * Math.PI * (14_026_000 - Dds) / Fs; double v = 0.03 * Math.Max(on[i], on2[i]); if (v == 0) continue; iq3[2 * i] += (float)(v * Math.Cos(ph3)); iq3[2 * i + 1] += (float)(v * Math.Sin(ph3)); }
+    foreach (double CL in new[] { 0.0, 120.0 })
+    {
+    var eng3 = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, Mode = DecodeMode.Cw, LingerSec = 20, CallLingerSec = CL };
+    var b3 = new float[2 * 2048];
+    bool shownInPause = false; var ids = new HashSet<int>();
+    for (int s0 = 0; s0 + 2048 <= N3; s0 += 2048)
+    {
+        Array.Copy(iq3, 2 * s0, b3, 0, b3.Length); eng3.ProcessIq(b3, 2048, Fs);
+        double tt = (double)s0 / Fs;
+        foreach (var c in eng3.Snapshot().Where(c => c.Callsign == "HA8RD")) { ids.Add(c.Id); if (tt > 60 && tt < 72 && c.Visible) shownInPause = true; }
+    }
+    if (CL == 0) Check(!shownInPause, "(control) without the longer hold the label of a silent station goes after 20 s");
+    else Check(shownInPause && ids.Count == 1, $"a station listening for 60 s keeps its channel and label ({ids.Count} channel(s))");
+    }
+}
+
+// ---- Test 13h: first, unconfirmed reading = candidate (blinking box), confirmed = callsign (steady box) ----
+{
+    var ta = new TextAnalyzer();
+    foreach (char ch in "CQ HA8RD ") ta.Feed(ch, out _, out _);
+    bool first = ta.Callsign == null && ta.Candidate == "HA8RD";
+    foreach (char ch in "HA8RD ") ta.Feed(ch, out _, out _);
+    Check(first && ta.Callsign == "HA8RD" && ta.Candidate == null, "first reading is a candidate, the confirmed call replaces it");
+}
+
+// ---- Test 13i: a broad signal (SSB / wideband QRM) does not fill the decoders ----
+{
+    double secs4 = 16; int N4 = (int)(secs4 * Fs);
+    var iq4 = new float[2 * N4];
+    var r4 = new Random(21);
+    for (int i = 0; i < 2 * N4; i++) { double u1 = 1.0 - r4.NextDouble(), u2 = r4.NextDouble(); iq4[i] = (float)(0.02 * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)); }
+    // 2.4 kHz of "voice": 200 tones with random phases and a random slow amplitude each
+    var fr = new double[200]; var ph = new double[200]; var am = new double[200];
+    for (int k = 0; k < 200; k++) { fr[k] = 14_021_000 + k * 12 + r4.NextDouble() * 6; ph[k] = r4.NextDouble() * 6.28; am[k] = 0.004 + 0.004 * r4.NextDouble(); }
+    for (int i = 0; i < N4; i++)
+    {
+        double vi = 0, vq = 0;
+        double env = 0.6 + 0.4 * Math.Sin(2 * Math.PI * 1.3 * i / Fs);
+        for (int k = 0; k < 200; k += 1) { double a = 2 * Math.PI * (fr[k] - Dds) * i / Fs + ph[k]; vi += am[k] * Math.Cos(a); vq += am[k] * Math.Sin(a); }
+        iq4[2 * i] += (float)(env * vi); iq4[2 * i + 1] += (float)(env * vq);
+    }
+    var eCw = CwEnvelope("CQ OK1PI OK1PI ", 25, secs4, 0.5);
+    double ph4 = 0;
+    for (int i = 0; i < N4; i++) { ph4 += 2 * Math.PI * (14_027_000 - Dds) / Fs; double v = 0.03 * eCw[i]; if (v == 0) continue; iq4[2 * i] += (float)(v * Math.Cos(ph4)); iq4[2 * i + 1] += (float)(v * Math.Sin(ph4)); }
+    int broadWithout = 0;
+    foreach (double PROM in new[] { 0.0, 5.0 }) {
+    var eng4 = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, Mode = DecodeMode.Cw, MinProminenceDb = PROM };
+    var got4 = new List<string>(); eng4.CallsignFound += c => got4.Add(c.Callsign!);
+    var b4 = new float[2 * 2048]; int maxBroad = 0;
+    for (int s0 = 0; s0 + 2048 <= N4; s0 += 2048)
+    {
+        Array.Copy(iq4, 2 * s0, b4, 0, b4.Length); eng4.ProcessIq(b4, 2048, Fs);
+        maxBroad = Math.Max(maxBroad, eng4.Snapshot().Count(c => c.FreqHz > 14_021_100 && c.FreqHz < 14_023_300));
+    }
+    Console.WriteLine($"    broad signal: at most {maxBroad} channels on it, {eng4.BroadPeaks} broad peaks ignored, calls {string.Join(",", got4.Distinct())}");
+    Console.WriteLine($"    (prominence {PROM})");
+    if (PROM == 0) broadWithout = maxBroad;
+    else Check(maxBroad * 2 <= broadWithout && got4.Contains("OK1PI"), $"a broad signal takes less than half the decoders ({maxBroad} instead of {broadWithout}); the CW station beside it is decoded");
+    }
+}
+
 // ---- Test 13b: spot lifetime is the same with RBN on or off ----
 foreach (bool rbnOn in new[] { false, true })
 {
@@ -911,7 +982,7 @@ foreach (bool rbnOn in new[] { false, true })
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("IQ received")) && it[0].Lines.Any(l => l.Contains("IQ ricevuto")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("SDRconnect")) && it[0].Lines.Any(l => l.Contains("SDRconnect")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 

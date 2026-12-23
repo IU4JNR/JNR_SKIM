@@ -55,7 +55,9 @@ Press **F1** in the program to open this guide.
 - **Top strip**: frequency scale in kHz.
 - **Middle**: falling waterfall (the newest line at the top).
 - **Bottom**: decoded stations. Each label shows the callsign (or the last characters) and the CW speed in WPM
-  ("RY" for RTTY). Labels that would overlap go to the next row.
+  ("RY" for RTTY). Labels that would overlap go to the next row. A **blinking box** means the callsign has been read
+  once and is not confirmed yet; the box becomes **steady** when it is confirmed (read again, or found in MASTER.DTA).
+  A station that pauses to listen keeps its label as long as its spot lives (the silence time in Settings → Spot).
 - **More rows**: drag the **divider** between waterfall and labels (the cursor becomes ↕) to choose 1 to 12 rows of
   callsigns. Make the window taller to keep a large waterfall too. The setting is remembered.
 - **Ctrl + mouse wheel** makes text and labels larger or smaller. Labels never disappear: each one keeps its row while it stays visible.
@@ -106,7 +108,8 @@ level when split goes off.
   above 44 WPM for 8 seconds (a single wild reading on a weak signal or in a pile-up does not count).
 - In a pile-up several stations share one frequency: a spot stays on while its callsign is still being sent on that
   frequency (for example the DX answering "HA8RD 5NN TU VK6LW"), even when the label shows another station.
-- **dB threshold**: lower it for weaker signals, raise it if false signals appear.
+- **dB threshold** (13 dB by default): lower it for weaker signals, raise it if false signals appear.
+- **Max channels** (60 by default): how many stations are decoded at once. If the status line shows "all decoders busy", raise it (the PC must keep up).
 
 ## Operating mode: Nor/DXPed or TEST
 

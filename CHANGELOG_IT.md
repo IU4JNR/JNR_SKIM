@@ -2,37 +2,19 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
-## 1.5.5
-
-- Bande affollate: quando tutti i decoder (Canali massimi, 40 per default) sono occupati, un nuovo segnale più forte di almeno 6 dB prende il posto del canale più debole che non ha prodotto un nominativo o è in silenzio da 20 s. Prima una banda affollata riempiva tutti i decoder di segnali deboli e le nuove stazioni forti non venivano mai decodificate (per esempio IU1CZF nella sessione TCI). La riga di stato mostra "decoder tutti occupati" quando un segnale non trova ancora un decoder: aumentare Canali massimi (Impostazioni → Decodifica).
-- Controllo di continuità del flusso IQ per tutte le radio (TCI, SmartSDR, SDRconnect): quando arriva meno del 97% dei campioni IQ, la riga di stato mostra "IQ ricevuto NN%" e il log degli spot lo registra. Un flusso IQ incompleto rompe i tempi del Morse, quindi alcune stazioni non vengono decodificate anche se forti.
-
-## 1.5.4
-
-- Uno spot ora resta finché è in aria il canale del decoder che ha trovato la stazione, qualunque nominativo il canale mostri in quel momento. Una stazione che fa run spesso non trasmette il proprio nominativo a ogni passaggio ("TU", "5NN", il nominativo di chi chiama) e il suo spot veniva cancellato allo scadere del silenzio mentre trasmetteva ancora (per esempio HA8RM a 57 dB, cancellato dopo 26 s).
-- Una copia sbagliata spottata dallo stesso canale (RA6LIE al posto di RA6LUU) viene cancellata appena viene spottato il nominativo giusto; prima restava.
-- Modo TEST: quando il voto corregge il nominativo di una stazione già spottata, il nominativo corretto viene spottato subito; prima il vecchio spot veniva cancellato e la stazione restava senza spot finché non chiamava di nuovo CQ.
-- Nuovo log degli spot per TCI e SmartSDR (tasto destro → Apri log degli spot, %APPDATA%\JNR_SKM\spots.log): ogni spot inviato e cancellato, con il motivo e da quanto era stato inviato e sentito l'ultima volta.
-- Il limite dei 44 WPM conta solo il tempo in cui la stazione manipola. Mentre una stazione ascolta, il rumore fa salire la stima della velocità senza decodificare nulla; dopo 8 s il suo spot veniva cancellato molto prima del tempo di silenzio (60 s), per esempio OM6RLL cancellato dopo 29 s.
-
-## 1.5.3
-
-- Lo spot di una stazione forte non viene più cancellato da un suo "fantasma" debole. Un decoder a 20 Hz da un segnale forte può leggere lo stesso nominativo a pochi dB e con una velocità assurda; quando quel fantasma superava i 44 WPM, o la sua copia cambiava, cancellava lo spot della stazione vera, che tornava poco dopo con i valori del fantasma (per esempio S53R: 46 dB, cancellato dopo 26 s, ritornato a 2 dB). Ora uno spot viene cancellato in questo modo solo se nessun altro canale entro 300 Hz decodifica ancora quel nominativo o lo ha ancora nel suo testo.
-
-## 1.5.2
-
-- Gli spot non spariscono più mentre la stazione è ancora in aria. Il limite dei 44 WPM ora agisce solo se la velocità resta sopra i 44 WPM per 8 secondi: una sola lettura di velocità sbagliata (segnale debole, due stazioni sulla stessa frequenza) cancellava subito lo spot, nascondeva l'etichetta e impediva di riportare il nominativo, per cui alcuni segnali sembravano non decodificati.
-- Pile-up: quando più stazioni si alternano sulla stessa frequenza, uno spot resta finché il suo nominativo viene ancora trasmesso lì (per esempio il DX che risponde "HA8RD 5NN TU VK6LW"); prima lo spot del DX veniva cancellato 60 s dopo che l'etichetta era passata a un chiamante.
-- SmartSDR: una seconda sessione (o un altro programma) non toglie più il panadapter alla prima. Se il panadapter porta già un altro canale DAX IQ, JNR_SKM usa un panadapter senza DAX IQ oppure chiede di assegnarne uno in SmartSDR; prima spostava il panadapter sul proprio canale e l'altra sessione perdeva il flusso IQ, quindi i suoi spot sparivano.
-
-## 1.5.1
-
-- RBN: lo stesso nominativo non viene inviato di nuovo a RBN Aggregator prima che siano passati 10 minuti, a meno che la frequenza sia cambiata di almeno 200 Hz (prima un nuovo spot della stessa stazione partiva subito).
-- Le note di rilascio citano SDRplay (SDRconnect) tra le radio supportate.
-
-## 1.5
+## 1.6
 
 - **JNR_SKM ora funziona anche con SDRconnect**, quindi con i ricevitori SDRplay RSP: nuova sorgente IQ **SDRc** (barra, o Impostazioni → Connessione → SDRconnect). JNR_SKM si collega alla WebSocket API di SDRconnect (porta 5454; SDRconnect 1.0.6 o successiva con WebSocket server e Full IQ attivi), prende il flusso IQ alla velocità del dispositivo e decodifica una banda di 48 / 96 / 192 / 384 kHz attorno al VFO di SDRconnect; la banda segue il VFO quando si avvicina al bordo. Un clic su una stazione sintonizza il VFO. Niente split e niente spot sul waterfall di SDRconnect; telnet, cluster esterno e RBN funzionano come sempre.
+- **Spot ed etichette durano finché la stazione è in aria.** Uno spot resta finché è in aria il canale del decoder che ha trovato la stazione, qualunque nominativo mostri il canale in quel momento (chi fa run spesso non trasmette il proprio nominativo a ogni passaggio); in un pile-up uno spot resta finché il suo nominativo viene ancora trasmesso su quella frequenza. Le etichette sullo skimmer durano quanto lo spot: una stazione che si ferma ad ascoltare mantiene l'etichetta per il tempo di silenzio impostato in Impostazioni → Spot. Prima spot ed etichette sparivano molto prima.
+- Limite dei 44 WPM: una stazione è considerata rumore solo se la velocità resta sopra i 44 WPM per 8 secondi di manipolazione (non mentre ascolta), e una copia debole di una stazione forte a 20 Hz non può più cancellare o prendere lo spot e l'etichetta della stazione vera.
+- **Riquadro lampeggiante** attorno a un nominativo letto una volta e non ancora confermato; il riquadro diventa fisso quando il nominativo è confermato (letto di nuovo, o presente in MASTER.DTA).
+- Una copia sbagliata spottata dallo stesso canale (RA6LIE al posto di RA6LUU) viene cancellata appena viene spottato il nominativo giusto. Modo TEST: la correzione di una stazione già spottata viene spottata subito.
+- **Bande affollate**: i picchi che stanno su un segnale largo (SSB, QRM a banda larga) non occupano più decoder, e quando i decoder sono tutti occupati un nuovo segnale più forte di almeno 6 dB prende il posto del canale più debole senza nominativo. Le stazioni forti vengono decodificate subito invece che con molto ritardo. "Decoder tutti occupati" nella riga di stato vuol dire che un segnale forte è rimasto fuori: aumentare Canali massimi.
+- Nuovi valori di default: soglia di rilevamento 13 dB e 60 canali (le impostazioni già salvate mantengono i loro valori).
+- **Log degli spot** per tutte le radio (tasto destro → Apri log degli spot, %APPDATA%\JNR_SKM\spots.log): ogni spot inviato e cancellato, ogni etichetta tolta dallo skimmer, con il motivo.
+- Controllo di continuità del flusso IQ (TCI, SmartSDR, SDRconnect): "IQ ricevuto NN%" nella riga di stato quando arriva meno del 97% dei campioni IQ.
+- SmartSDR: una seconda sessione non toglie più il panadapter alla prima (lo spostava sul proprio canale DAX IQ e l'altra sessione perdeva l'IQ).
+- RBN: lo stesso nominativo non viene inviato di nuovo a RBN Aggregator prima che siano passati 10 minuti, a meno che la frequenza sia cambiata di almeno 200 Hz.
 
 ## 1.4
 

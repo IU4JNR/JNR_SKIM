@@ -55,7 +55,10 @@ Premi **F1** nel programma per aprire questa guida.
 - **In alto**: scala delle frequenze in kHz.
 - **Al centro**: waterfall a caduta (la riga più recente in alto).
 - **In basso**: le stazioni decodificate. Ogni etichetta mostra il nominativo (o gli ultimi caratteri) e la velocità CW in WPM
-  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva.
+  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva. Un **riquadro lampeggiante** indica
+  un nominativo letto una volta e non ancora confermato; il riquadro diventa **fisso** quando è confermato (letto di nuovo,
+  o presente in MASTER.DTA). Una stazione che si ferma ad ascoltare mantiene l'etichetta finché vive il suo spot (il tempo
+  di silenzio in Impostazioni → Spot).
 - **Più righe**: trascina il **divisore** fra waterfall ed etichette (il cursore diventa ↕) per scegliere da 1 a 12 righe di
   nominativi. Allunga la finestra per tenere anche un waterfall grande. L'impostazione viene ricordata.
 - **Ctrl + rotella** ingrandisce o riduce testo ed etichette. Le etichette non spariscono mai: ognuna mantiene la sua riga finché resta visibile.
@@ -106,7 +109,8 @@ a Forte e torna al tuo livello quando lo split si spegne.
   velocità resta sopra i 44 WPM per 8 secondi (una sola lettura sbagliata su un segnale debole o in un pile-up non conta).
 - In un pile-up più stazioni condividono una frequenza: uno spot resta finché il suo nominativo viene ancora trasmesso su
   quella frequenza (per esempio il DX che risponde "HA8RD 5NN TU VK6LW"), anche se l'etichetta mostra un'altra stazione.
-- **Soglia dB**: abbassala per i segnali deboli, alzala se compaiono falsi segnali.
+- **Soglia dB** (13 dB di default): abbassala per i segnali deboli, alzala se compaiono falsi segnali.
+- **Canali massimi** (60 di default): quante stazioni vengono decodificate insieme. Se la riga di stato mostra "decoder tutti occupati", alzalo (il PC deve reggere).
 
 ## Modalità operativa: Nor/DXPed o TEST
 
