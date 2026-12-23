@@ -117,14 +117,16 @@ public sealed class TelnetServer : IDisposable
         // the program and its version before "is operated by": Aggregator 6.x accepts only CW Skimmer 1.71+ and
         // Skimmer Server 1.3+, written as Skimmer Server writes it ("Skimmer Server v.1.6.0.145"). JNR_SKM goes
         // in the operator-name field, so the node still shows what is really running.
-        // The operator part must have every field, as CW Skimmer writes it: "<name>, <call> in <qth> (<grid>)".
-        // With an empty QTH the Aggregator read "(GRID)" as the callsign and found no grid square.
+        // Skimmer Server writes the operator on two lines: "... is operated by <name>, <call>" and then
+        // "in <qth> (<grid>)". The Aggregator takes the callsign as the last word of the first one and the grid
+        // square from the brackets of the next one: on one line it read "(GRID)" as the callsign and no grid.
         string op = OperatorCall.Length > 0 ? OperatorCall : "NOCALL";
         string grid = OperatorGrid.Length > 0 ? OperatorGrid : "";
         string qth = OperatorQth.Length > 0 ? OperatorQth : (grid.Length > 0 ? grid : "Unknown");
         // no blank lines: the Aggregator reads the banner line by line and stops at an empty one
         return "Welcome to the Skimmer Server Telnet cluster port!\r\n" +
-               $"{CompatibleAs} is operated by JNR_SKM, {op} in {qth} ({grid})\r\n" +
+               $"{CompatibleAs} is operated by JNR_SKM, {op}\r\n" +
+               $"in {qth} ({grid})\r\n" +
                "Please enter your callsign: ";
     }
 

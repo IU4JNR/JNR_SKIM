@@ -2,6 +2,12 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.4.0-beta7
+
+Pre-release.
+
+- RBN Aggregator: corretto definitivamente "Primary Skimmer Callsign Or Grid Square Is Invalid". Skimmer Server scrive l'operatore su due righe ("... is operated by JNR_SKM, NOMINATIVO" e poi "in PAESE (LOCATORE)"): Aggregator prende il nominativo come ultima parola della prima riga e il locatore dalla seconda. (Anche nella 1.3.8.)
+
 ## 1.4.0-beta6
 
 Pre-release.
@@ -41,6 +47,10 @@ Pre-release.
 - Con lo split attivo il filtro caratteri fantasma passa da solo a Forte e, quando lo split si spegne, torna al livello impostato da te (l'impostazione salvata non cambia).
 - Finestra "Novità" al primo avvio di una nuova versione, con le modifiche di questa release e di quella precedente; si riapre dal menu del tasto destro.
 - Changelog in inglese e in italiano (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.8
+
+- RBN Aggregator: corretto definitivamente "Primary Skimmer Callsign Or Grid Square Is Invalid". Skimmer Server scrive l'operatore su due righe ("... is operated by JNR_SKM, NOMINATIVO" e poi "in PAESE (LOCATORE)"): Aggregator prende il nominativo come ultima parola della prima riga e il locatore dalla seconda.
 
 ## 1.3.7
 
