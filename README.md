@@ -1,4 +1,4 @@
-# JNR_SKM by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR)
+# JNR_SKM by IU4JNR — CW / RTTY skimmer for SunSDR2 (TCI), FlexRadio (SmartSDR) and SDRplay (SDRconnect)
 
 *(formerly SunSkim)* · [Italiano](README_IT.md) · **[User guide](docs/HELP.md)** · [Guida](docs/HELP_IT.md)
 
@@ -117,9 +117,9 @@ them, and checks GitHub for a new program release. When there is one, a green **
 menu bar: one click downloads the installer, runs it silently and restarts the program. Settings → *Updates* has the
 options and a *Check now* button.
 
-## Radio sources: TCI or SmartSDR
+## Radio sources: TCI, SmartSDR or SDRconnect
 
-Choose the IQ source in the toolbar (**TCI / Flex**) or in Settings → *Connection*:
+Choose the IQ source in the toolbar (**TCI / Flex / SDRc**) or in Settings → *Connection*:
 
 - **TCI** — SunSDR2 / ExpertSDR3 (WebSocket, port 40001).
 - **SmartSDR** — FlexRadio 6000/8000/Aurora: JNR_SKM connects to the TCP API (port 4992), binds to the SmartSDR client
@@ -133,6 +133,9 @@ Choose the IQ source in the toolbar (**TCI / Flex**) or in Settings → *Connect
   - IQ sample byte order is detected automatically; lost UDP packets are replaced with silence of the same length so
     Morse timing stays right (8 MB UDP receive buffer; lost packets are shown in the status line).
   - The installer adds the Windows firewall rule; with the portable version allow JNR_SKM when Windows asks.
+- **SDRconnect** (beta) — SDRplay RSP receivers through the SDRconnect WebSocket API (port 5454, SDRconnect 1.0.6 or later,
+  WebSocket server and Full IQ on). The IQ stream at the device rate is mixed and decimated to a 48–384 kHz band around the
+  SDRconnect VFO, which follows the VFO when it nears the edge. A click tunes the VFO; no split, no spots on the SDRconnect display.
   - Diagnostics: the radio traffic is logged to `%APPDATA%\JNR_SKM\smartsdr.log` (right-click → *Open SmartSDR log*).
 
 ## Several sessions at once

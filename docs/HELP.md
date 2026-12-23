@@ -38,6 +38,16 @@ Press **F1** in the program to open this guide.
    to the panadapter of the active slice.
 3. The installer adds the Windows firewall rule for the UDP stream; with the portable version allow JNR_SKM when Windows asks.
 
+**SDRplay (SDRconnect)**
+
+1. In SDRconnect (1.0.6 or later) start the device (**Start**), switch on the **WebSocket server** (port **5454**) and **Full IQ**.
+2. Choose **SDRc** in the toolbar (or Settings → Connection → SDRconnect). Host `127.0.0.1`, or the address of the PC that runs
+   SDRconnect (allow port 5454 in its firewall).
+3. JNR_SKM takes the IQ stream at the device rate and decodes a band (48 / 96 / **192** / 384 kHz, Settings → Connection →
+   *Decoded band*) around the SDRconnect VFO. When the VFO gets near the edge the band moves with it.
+4. Clicking a station tunes the SDRconnect VFO. There is no split and the spots do not appear on the SDRconnect waterfall;
+   telnet, external cluster and RBN work as with the other radios.
+
 ## The main window
 
 - The window takes the full screen width and 1/4 of the height, at the **top** of the screen. Drag its edges to resize it;

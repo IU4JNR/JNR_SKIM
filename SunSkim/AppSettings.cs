@@ -6,13 +6,17 @@ namespace SunSkim;
 
 public sealed class AppSettings
 {
-    // radio source: "Tci" (SunSDR2 / ExpertSDR3) or "Flex" (FlexRadio SmartSDR, DAX IQ)
+    // radio source: "Tci" (SunSDR2 / ExpertSDR3), "Flex" (FlexRadio SmartSDR, DAX IQ) or "SdrConnect" (SDRplay)
     public string Source { get; set; } = "Tci";
     public string FlexHost { get; set; } = "";        // empty = automatic discovery
     public int FlexPort { get; set; } = 4992;
     public int FlexUdpPort { get; set; } = 0;         // 0 = automatic
     public int FlexDiscoveryPort { get; set; } = 4992;
     public int FlexDaxIqChannel { get; set; } = 1;
+    // SDRconnect (SDRplay) WebSocket API
+    public string SdrcHost { get; set; } = "127.0.0.1";
+    public int SdrcPort { get; set; } = 5454;
+    public int SdrcIqKHz { get; set; } = 192;          // width of the band decoded around the VFO
 
     // TCI
     public string Host { get; set; } = "127.0.0.1";

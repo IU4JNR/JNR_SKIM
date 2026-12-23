@@ -72,6 +72,9 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _fPort = Num(1, 65535);
     private readonly NumericUpDown _fUdp = Num(0, 65535);
     private readonly NumericUpDown _fDax = Num(1, 4);
+    private readonly TextBox _sHost = new() { Width = 140 };
+    private readonly NumericUpDown _sPort = Num(1, 65535);
+    private readonly ComboBox _sBand = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100 };
     private readonly TextBox _host = new() { Width = 140 };
     private readonly NumericUpDown _port = Num(1, 65535);
     private readonly NumericUpDown _rx = Num(0, 1);
@@ -271,7 +274,7 @@ public sealed class SettingsForm : Form
         tabs.TabPages.Add(Page(L.T("Connessione"), t =>
         {
             Header(t, L.T("Sorgente del flusso IQ"));
-            _source.Items.AddRange(new object[] { "TCI — SunSDR2 / ExpertSDR3", "SmartSDR — FlexRadio (DAX IQ)" });
+            _source.Items.AddRange(new object[] { "TCI — SunSDR2 / ExpertSDR3", "SmartSDR — FlexRadio (DAX IQ)", "SDRconnect — SDRplay (WebSocket)" });
             Row(t, "Radio", _source);
             Header(t, "TCI (ExpertSDR3)");
             Row(t, "Host", _host);
@@ -288,6 +291,17 @@ public sealed class SettingsForm : Form
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("In SmartSDR assegnare il canale DAX IQ scelto al panadapter da decodificare (menu DAX del panadapter). ") +
                        L.T("Lo split è attivo quando la trasmissione è sulla slice B dello stesso panadapter (VFO A = slice A, VFO B = slice TX).")
+            });
+            Header(t, "SDRconnect (SDRplay)");
+            Row(t, "Host", _sHost);
+            Row(t, L.T("Porta WebSocket"), _sPort);
+            _sBand.Items.AddRange(new object[] { "48 kHz", "96 kHz", "192 kHz", "384 kHz" });
+            Row(t, L.T("Banda decodificata"), _sBand);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
+                Text = L.T("In SDRconnect (1.0.6 o successiva) premere Start e abilitare il WebSocket server (porta 5454) e il Full IQ. ") +
+                       L.T("JNR_SKM decodifica la banda scelta attorno al VFO e la segue quando il VFO si avvicina al bordo. Con SDRconnect non c'è split e gli spot non appaiono sul suo waterfall.")
             });
             Header(t, L.T("Comune"));
             Row(t, L.T("Campionamento IQ"), _sr);
@@ -345,7 +359,9 @@ public sealed class SettingsForm : Form
     private void LoadValues()
     {
         var s = Result;
-        _source.SelectedIndex = s.Source == "Flex" ? 1 : 0;
+        _source.SelectedIndex = s.Source == "Flex" ? 1 : s.Source == "SdrConnect" ? 2 : 0;
+        _sHost.Text = s.SdrcHost; _sPort.Value = Clamp(s.SdrcPort, _sPort);
+        _sBand.SelectedIndex = s.SdrcIqKHz switch { <= 48 => 0, <= 96 => 1, <= 192 => 2, _ => 3 };
         _fHost.Text = s.FlexHost; _fPort.Value = Clamp(s.FlexPort, _fPort); _fUdp.Value = Clamp(s.FlexUdpPort, _fUdp);
         _fDax.Value = Clamp(s.FlexDaxIqChannel, _fDax);
         _host.Text = s.Host; _port.Value = Clamp(s.Port, _port); _rx.Value = Clamp(s.Receiver, _rx);
@@ -433,7 +449,9 @@ public sealed class SettingsForm : Form
     private void StoreValues()
     {
         var s = Result;
-        s.Source = _source.SelectedIndex == 1 ? "Flex" : "Tci";
+        s.Source = _source.SelectedIndex switch { 1 => "Flex", 2 => "SdrConnect", _ => "Tci" };
+        s.SdrcHost = _sHost.Text.Trim().Length > 0 ? _sHost.Text.Trim() : "127.0.0.1"; s.SdrcPort = (int)_sPort.Value;
+        s.SdrcIqKHz = _sBand.SelectedIndex switch { 0 => 48, 1 => 96, 3 => 384, _ => 192 };
         s.FlexHost = _fHost.Text.Trim(); s.FlexPort = (int)_fPort.Value; s.FlexUdpPort = (int)_fUdp.Value;
         s.FlexDaxIqChannel = (int)_fDax.Value;
         s.Host = _host.Text.Trim().Length > 0 ? _host.Text.Trim() : "127.0.0.1";

@@ -797,8 +797,112 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("Menu style")) && it[0].Lines.Any(l => l.Contains("Stile del menu")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("SDRconnect")) && it[0].Lines.Any(l => l.Contains("SDRconnect")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
+}
+
+// ---- Test 15: SDRconnect (SDRplay) WebSocket API, 768 kS/s full IQ decimated around the VFO ----
+{
+    Console.WriteLine("=== SDRconnect (mock server) ===");
+    int port = 40155, Fd = 768_000;
+    double center = 14_000_000, vfo = 14_025_000, secs = 22;
+    int Nd = (int)(secs * Fd);
+    var raw = new short[2 * Nd];
+    var rr = new Random(77);
+    var eA = CwEnvelope("CQ TEST IU4JNR IU4JNR ", 28, secs, 0.5);
+    var eB = CwEnvelope("CQ W1AW W1AW ", 25, secs, 0.7);
+    var eZ = CwEnvelope("CQ ZZ9ZZ ZZ9ZZ ", 25, secs, 0.3);
+    // (freq, amplitude, envelope): ZZ9ZZ is 97 kHz above the VFO, outside the 96 kHz band: it would alias onto 14026 kHz without the filter
+    var sigs = new (double f, double a, float[] env)[] { (14_026_000, 0.010, eA), (14_024_000, 0.020, eB), (14_122_000, 0.20, eZ) };
+    var ph = new double[sigs.Length];
+    for (int i = 0; i < Nd; i++)
+    {
+        double u1 = 1.0 - rr.NextDouble(), u2 = rr.NextDouble();
+        double ni = 0.02 * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2), nq = 0.02 * Math.Sqrt(-2 * Math.Log(u1)) * Math.Sin(2 * Math.PI * u2);
+        double vi = ni, vq = nq;
+        int k48 = Math.Min(eA.Length - 1, i / 16);
+        for (int j = 0; j < sigs.Length; j++)
+        {
+            ph[j] += 2 * Math.PI * (sigs[j].f - center) / Fd;
+            double a = sigs[j].a * sigs[j].env[k48];
+            if (a == 0) continue;
+            vi += a * Math.Cos(ph[j]); vq += a * Math.Sin(ph[j]);
+        }
+        raw[2 * i] = (short)Math.Clamp(vi * 32767, -32768, 32767);
+        raw[2 * i + 1] = (short)Math.Clamp(vq * 32767, -32768, 32767);
+    }
+    var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+    var listener = new System.Net.HttpListener();
+    listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+    listener.Start();
+    var server = System.Threading.Tasks.Task.Run(async () =>
+    {
+        var ctx = await listener.GetContextAsync();
+        var ws = (await ctx.AcceptWebSocketAsync(null)).WebSocket;
+        async System.Threading.Tasks.Task Txt(string t) =>
+            await ws.SendAsync(System.Text.Encoding.UTF8.GetBytes(t), System.Net.WebSockets.WebSocketMessageType.Text, true, default);
+        var rbuf = new byte[8192];
+        var recv = System.Threading.Tasks.Task.Run(async () =>
+        {
+            try
+            {
+                while (ws.State == System.Net.WebSockets.WebSocketState.Open)
+                {
+                    var r = await ws.ReceiveAsync(rbuf, default);
+                    if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) break;
+                    got.Enqueue(System.Text.Encoding.UTF8.GetString(rbuf, 0, r.Count));
+                }
+            }
+            catch { }
+        });
+        var t0 = Stopwatch.StartNew();
+        while (!got.Any(m => m.Contains("iq_stream_enable")) && t0.ElapsedMilliseconds < 5000) await System.Threading.Tasks.Task.Delay(20);
+        await Txt("{\"event_type\":\"get_property_response\",\"property\":\"device_sample_rate\",\"value\":\"768000\"}");
+        await Txt("{\"event_type\":\"get_property_response\",\"property\":\"device_center_frequency\",\"value\":\"14000000\"}");
+        await Txt("{\"event_type\":\"property_changed\",\"property\":\"device_vfo_frequency\",\"value\":\"14025000\"}");
+        await Txt("{\"event_type\":\"get_property_response\",\"property\":\"started\",\"value\":\"true\"}");
+        await System.Threading.Tasks.Task.Delay(200);
+        int blk = 16384;
+        var frame = new byte[2 + blk * 4];
+        var sw1 = Stopwatch.StartNew();
+        for (int s = 0; s + blk <= Nd; s += blk)
+        {
+            frame[0] = 2; frame[1] = 0;                          // type 2 = IQ
+            Buffer.BlockCopy(raw, s * 4, frame, 2, blk * 4);
+            await ws.SendAsync(frame, System.Net.WebSockets.WebSocketMessageType.Binary, true, default);
+            // pace at about 4x real time, so the measured rate is a real rate
+            double due = (s + blk) / (double)Fd / 4 * 1000;
+            int wait = (int)(due - sw1.ElapsedMilliseconds);
+            if (wait > 0) await System.Threading.Tasks.Task.Delay(wait);
+        }
+        await System.Threading.Tasks.Task.Delay(1500);
+    });
+    var st = new SunSkim.AppSettings { Source = "SdrConnect", SdrcHost = "127.0.0.1", SdrcPort = port, SdrcIqKHz = 96, Mode = "Cw" };
+    var radio = new SunSkim.SdrConnectRadio(() => st);
+    var eng = new SkimmerEngine { Mode = DecodeMode.Cw };
+    var calls = new System.Collections.Concurrent.ConcurrentBag<(string c, double f)>();
+    eng.CallsignFound += c => calls.Add((c.Callsign!, c.FreqHz));
+    int outRate = 0;
+    radio.IqReceived += (d, n, fs) =>
+    {
+        outRate = fs;
+        eng.DdsHz = radio.DdsHz; eng.VfoAHz = radio.VfoAHz; eng.VfoBHz = radio.VfoBHz; eng.Split = false;
+        eng.ProcessIq(d, n, fs);
+    };
+    radio.Start();
+    server.Wait(120000);
+    System.Threading.Thread.Sleep(300);
+    Console.WriteLine($"    {radio.Diagnostics}; calls: {string.Join(", ", calls.Select(x => $"{x.c}@{x.f:F0}").Distinct())}");
+    radio.Tune(0, 14_027_500);
+    System.Threading.Thread.Sleep(300);
+    radio.Dispose();
+    listener.Stop();
+    Check(got.Any(m => m.Contains("\"iq_stream_enable\"") && m.Contains("true")), "SDRconnect: IQ stream requested");
+    Check(outRate == 96000 && Math.Abs(radio.DdsHz - 14_025_000) < 1, $"SDRconnect: 768 kS/s decimated to {outRate} S/s around the VFO");
+    Check(calls.Any(x => x.c == "IU4JNR" && Math.Abs(x.f - 14_026_000) < 40) && calls.Any(x => x.c == "W1AW" && Math.Abs(x.f - 14_024_000) < 40),
+        "SDRconnect: IU4JNR and W1AW decoded at the right frequency");
+    Check(!calls.Any(x => x.c == "ZZ9ZZ"), "SDRconnect: strong station outside the band filtered out (no alias)");
+    Check(got.Any(m => m.Contains("device_vfo_frequency") && m.Contains("14027500")), "SDRconnect: click tunes the VFO (set_property)");
 }
 
 // ---- Test 11: update check (versions, GitHub release JSON) ----

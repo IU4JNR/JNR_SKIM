@@ -350,7 +350,7 @@ public sealed class MainForm : Form
         _bar = bar;
         _cmbMode.Items.AddRange(new object[] { "CW", "RTTY", "CW+RTTY" });
         foreach (int bw in BwChoices) _cmbBw.Items.Add(bw >= 1000 ? $"{bw / 1000.0:0.#} kHz" : $"{bw} Hz");
-        _cmbSrc.Items.AddRange(new object[] { "TCI", "Flex" });
+        _cmbSrc.Items.AddRange(new object[] { "TCI", "Flex", "SDRc" });
         foreach (Control c in new Control[] { _cmbSrc, _cmbMode, _cmbBw, _numThr })
         {
             c.BackColor = Color.FromArgb(34, 38, 48); c.ForeColor = Color.Gainsboro;
@@ -366,7 +366,7 @@ public sealed class MainForm : Form
         _btnUpdate.FlatAppearance.BorderColor = Color.FromArgb(80, 200, 110);
         var tip = new ToolTip();
         tip.SetToolTip(_cmbMode, L.T("Modo di decodifica"));
-        tip.SetToolTip(_cmbSrc, L.T("Sorgente IQ: TCI (SunSDR2/ExpertSDR3) o SmartSDR (FlexRadio DAX IQ)"));
+        tip.SetToolTip(_cmbSrc, L.T("Sorgente IQ: TCI (SunSDR2/ExpertSDR3), SmartSDR (FlexRadio DAX IQ) o SDRconnect (SDRplay)"));
         tip.SetToolTip(_cmbBw, L.T("Larghezza finestra di decodifica in split (da VFO A + offset)"));
         tip.SetToolTip(_numThr, L.T("Soglia di rilevamento (dB sopra il rumore)"));
         tip.SetToolTip(_lblSplit, L.T("Stato split letto dalla radio"));
@@ -547,7 +547,7 @@ public sealed class MainForm : Form
 
     private void ApplySettings()
     {
-        _cmbSrc.SelectedIndex = _s.Source == "Flex" ? 1 : 0;
+        _cmbSrc.SelectedIndex = _s.Source == "Flex" ? 1 : _s.Source == "SdrConnect" ? 2 : 0;
         _cmbMode.SelectedIndex = _s.Mode switch { "Rtty" => 1, "Both" => 2, _ => 0 };
         int bwIdx = Array.IndexOf(BwChoices, _s.SplitBwHz);
         _cmbBw.SelectedIndex = bwIdx >= 0 ? bwIdx : 3;
@@ -625,7 +625,7 @@ public sealed class MainForm : Form
     {
         _cmbSrc.SelectedIndexChanged += (_, _) =>
         {
-            string src = _cmbSrc.SelectedIndex == 1 ? "Flex" : "Tci";
+            string src = _cmbSrc.SelectedIndex switch { 1 => "Flex", 2 => "SdrConnect", _ => "Tci" };
             if (src == _s.Source) return;
             _s.Source = src;
             _s.Save();
@@ -767,7 +767,8 @@ public sealed class MainForm : Form
             bool sourceChanged = old.Source != _s.Source;
             bool reconnect = sourceChanged || old.Host != _s.Host || old.Port != _s.Port || old.Receiver != _s.Receiver ||
                              old.IqSampleRate != _s.IqSampleRate || old.SwapIq != _s.SwapIq || old.FlexHost != _s.FlexHost ||
-                             old.FlexPort != _s.FlexPort || old.FlexUdpPort != _s.FlexUdpPort || old.FlexDaxIqChannel != _s.FlexDaxIqChannel;
+                             old.FlexPort != _s.FlexPort || old.FlexUdpPort != _s.FlexUdpPort || old.FlexDaxIqChannel != _s.FlexDaxIqChannel ||
+                             old.SdrcHost != _s.SdrcHost || old.SdrcPort != _s.SdrcPort || old.SdrcIqKHz != _s.SdrcIqKHz;
             ApplySettings();
             bool side = !string.Equals(_s.MenuStyle, "BAR", StringComparison.OrdinalIgnoreCase);
             if (side != _side) ApplyMenuStyle(side);
@@ -782,7 +783,12 @@ public sealed class MainForm : Form
 
     private IRadioSource CreateRadio()
     {
-        IRadioSource r = _s.Source == "Flex" ? new FlexRadio(() => _s) : new TciRadio(() => _s);
+        IRadioSource r = _s.Source switch
+        {
+            "Flex" => new FlexRadio(() => _s),
+            "SdrConnect" => new SdrConnectRadio(() => _s),
+            _ => new TciRadio(() => _s),
+        };
         r.ConnectionChanged += OnRadioConnection;
         r.IqReceived += OnRadioIq;
         return r;
@@ -898,6 +904,8 @@ public sealed class MainForm : Form
         _map.Channels = snap;
         string hint = radio.Kind == "Flex"
             ? L.F("Avviare SmartSDR e assegnare DAX IQ {0} al panadapter.", _s.FlexDaxIqChannel)
+            : radio.Kind == "SDRc"
+            ? L.T("Avviare SDRconnect, premere Start e abilitare il WebSocket server (porta 5454).")
             : L.T("Avviare ExpertSDR3 e abilitare TCI.");
         _map.Message = !up
             ? $"{L.T("Non connesso a")} {radio.Kind} {(radio.Endpoint.Length > 0 ? radio.Endpoint : "")}\n{radio.LastError}\n{hint}"

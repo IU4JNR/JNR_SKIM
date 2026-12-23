@@ -1,4 +1,4 @@
-# JNR_SKM by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI) e FlexRadio (SmartSDR)
+# JNR_SKM by IU4JNR — Skimmer CW / RTTY per SunSDR2 (TCI), FlexRadio (SmartSDR) e SDRplay (SDRconnect)
 
 *(ex SunSkim)* · [English](README.md) · **[Guida all'uso](docs/HELP_IT.md)**
 
@@ -90,7 +90,8 @@ incluso nel programma e aggiornabile da Impostazioni o automaticamente.
 
 ## Sorgenti, sessioni, lingua
 
-- **TCI** (SunSDR2 / ExpertSDR3, porta 40001) o **SmartSDR** (FlexRadio, API TCP 4992 + DAX IQ via UDP).
+- **TCI** (SunSDR2 / ExpertSDR3, porta 40001), **SmartSDR** (FlexRadio, API TCP 4992 + DAX IQ via UDP) o **SDRconnect**
+  (SDRplay, WebSocket API porta 5454 con Full IQ; banda di 48–384 kHz attorno al VFO, senza split; in beta).
 - Fino a 9 **sessioni** contemporanee, ognuna con le proprie impostazioni (`JNR_SKM.exe --sessione 2`).
 - Lingua scelta nell'installer, modificabile in Impostazioni → *Visualizzazione* → *Lingua*.
 
