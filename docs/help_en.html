@@ -203,7 +203,8 @@ and whether the country filter also applies to cluster spots.</p>
    <code>CALL-#</code> (e.g. <code>IU4JNR-#</code>); enter your <strong>locator</strong> (required by the Aggregator). The telnet server then behaves like CW Skimmer Server:
    sign-in banner, answer to <code>SKIMMER/SETT</code> (the Aggregator forwards nothing without it) and spot lines with SNR, speed and
    CQ/DE (<code>DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z</code>). A station still on the air is
-   reported again every 10 minutes.</li>
+   reported again every 10 minutes; within those 10 minutes the same callsign is sent again only if its frequency has
+   changed by 200 Hz or more.</li>
 <li>Keep the telnet server on (port 7300 or your choice).</li>
 <li>Install RBN Aggregator (reversebeacon.net, needs .NET Framework 4) and add a skimmer connection to <code>127.0.0.1</code> and that port.</li>
 <li>Check the <em>Status</em> page of Aggregator: your spots should appear there.</li>

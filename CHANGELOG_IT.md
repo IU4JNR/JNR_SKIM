@@ -2,6 +2,11 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.5.1
+
+- RBN: lo stesso nominativo non viene inviato di nuovo a RBN Aggregator prima che siano passati 10 minuti, a meno che la frequenza sia cambiata di almeno 200 Hz (prima un nuovo spot della stessa stazione partiva subito).
+- Le note di rilascio citano SDRplay (SDRconnect) tra le radio supportate.
+
 ## 1.5
 
 - **JNR_SKM ora funziona anche con SDRconnect**, quindi con i ricevitori SDRplay RSP: nuova sorgente IQ **SDRc** (barra, o Impostazioni → Connessione → SDRconnect). JNR_SKM si collega alla WebSocket API di SDRconnect (porta 5454; SDRconnect 1.0.6 o successiva con WebSocket server e Full IQ attivi), prende il flusso IQ alla velocità del dispositivo e decodifica una banda di 48 / 96 / 192 / 384 kHz attorno al VFO di SDRconnect; la banda segue il VFO quando si avvicina al bordo. Un clic su una stazione sintonizza il VFO. Niente split e niente spot sul waterfall di SDRconnect; telnet, cluster esterno e RBN funzionano come sempre.

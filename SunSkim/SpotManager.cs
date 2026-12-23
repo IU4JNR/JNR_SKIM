@@ -101,8 +101,13 @@ public sealed class SpotManager
             if (s.RbnEnabled)
             {
                 // CW Skimmer / Skimmer Server line, as the RBN Aggregator reads it: SNR first, no mode, CQ or DE
+                // the same call goes to the Aggregator again only after 10 minutes, or when it has moved by 200 Hz or more
                 var r = (freqHz, mode, snrDb, wpm, cq || fiveNn, now);
-                lock (_lock) _rbn[label] = r;
+                lock (_lock)
+                {
+                    if (!RbnDue(label, freqHz, now)) return;
+                    _rbn[label] = r;
+                }
                 SendRbn(s, label, r);
                 return;
             }
@@ -117,6 +122,13 @@ public sealed class SpotManager
     }
 
     private readonly Dictionary<string, (double freq, SigMode mode, double snr, double wpm, bool cq, DateTime last)> _rbn = new();
+
+    /// <summary>RBN: minimum time and frequency change before the same call is sent to the Aggregator again.</summary>
+    public static readonly TimeSpan RbnRepeat = TimeSpan.FromMinutes(10);
+    public const double RbnMoveHz = 200;
+
+    private bool RbnDue(string label, double freqHz, DateTime now) =>
+        !_rbn.TryGetValue(label, out var p) || now - p.last >= RbnRepeat || Math.Abs(freqHz - p.freq) >= RbnMoveHz;
 
     private void SendRbn(AppSettings s, string label, (double freq, SigMode mode, double snr, double wpm, bool cq, DateTime last) r)
     {
@@ -145,7 +157,7 @@ public sealed class SpotManager
         lock (_lock)
         {
             if (!s.RbnEnabled || _telnet == null || !s.TelnetEnabled || !_rbn.TryGetValue(label, out r) ||
-                DateTime.UtcNow - r.last < TimeSpan.FromMinutes(10)) return;
+                !RbnDue(label, freqHz, DateTime.UtcNow)) return;
             r = (freqHz, r.mode, r.snr, r.wpm, r.cq, DateTime.UtcNow);
             _rbn[label] = r;
         }

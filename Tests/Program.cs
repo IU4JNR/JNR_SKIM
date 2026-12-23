@@ -763,15 +763,21 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     rsm.Spot("IK2ABC", 14_026_400, SigMode.Cw, false, 29, 34, true);
     rsm.Spot("JA1ZZZ", 14_027_100, SigMode.Cw, false, 22, 28, true);       // not in MASTER.DTA: not sent
     rsm.Spot("5NN", 14_028_000, SigMode.Cw, true, 20, 30);
+    // the same call again within 10 minutes: not sent if it moved less than 200 Hz, sent if it moved 200 Hz or more
+    rsm.Spot("IK2ABC", 14_026_550, SigMode.Cw, false, 29, 34, true);     // +150 Hz: not sent
+    rsm.Touch("IK2ABC", 14_026_550);                                       // still on the air, +150 Hz: not sent
+    rsm.Spot("IK2ABC", 14_026_700, SigMode.Cw, false, 29, 34, true);     // +300 Hz: sent
     rd.Wait(6000); tr.Stop();
     var rl = lines.Where(l => l.StartsWith("DX de")).ToList();
     foreach (var l in rl) Console.WriteLine("    rbn <- " + l);
     Check(greet.Contains("Please enter your callsign:") && greet.StartsWith("Welcome to the Skimmer Server Telnet cluster port!\r\nSkimmer Server v.1.6.0.145 is operated by") && !greet.Contains("\r\n\r\n") && greet.Contains("Skimmer Server v.1.6.0.145 is operated by JNR_SKM, IU4JNR\r\nin Italy (JN54AB)\r\nPlease enter your callsign:") &&
-          rl.Count == 1 && rl[0].StartsWith("DX de IU4JNR-#:") && rl[0].Contains("IK2ABC") && rl[0].Contains("CQ"),
+          rl.Count == 2 && rl[0].StartsWith("DX de IU4JNR-#:") && rl[0].Contains("IK2ABC") && rl[0].Contains("CQ"),
           "RBN Aggregator output: Skimmer Server greeting, spotter IU4JNR-#, only confirmed known calls, no 5NN");
     Check(lines.Any(l => l.Trim().StartsWith("SETT: vlNormal 14000.0-14070.0")), "RBN: SKIMMER/SETT answered (the Aggregator forwards nothing without it)");
     // SNR first and no mode, time at column 70, like CW Skimmer: "DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ   1634Z"
-    Check(rl.Count == 1 && !rl[0].Contains(" CW ") && System.Text.RegularExpressions.Regex.IsMatch(rl[0].Substring(39), @"^\s*29 dB  34 WPM  CQ\s+\d{4}Z$") &&
+    Check(rl.Count == 2 && rl[1].Contains("14026.7") && rl[1].Contains("IK2ABC"),
+          "RBN: same call sent again within 10 minutes only after moving 200 Hz or more");
+    Check(rl.Count >= 1 && !rl[0].Contains(" CW ") && System.Text.RegularExpressions.Regex.IsMatch(rl[0].Substring(39), @"^\s*29 dB  34 WPM  CQ\s+\d{4}Z$") &&
           rl[0].Length == 75 && rl[0][74] == 'Z', "RBN: spot line in CW Skimmer layout (SNR before speed, no mode, fixed columns)");
 }
 

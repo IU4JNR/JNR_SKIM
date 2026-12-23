@@ -203,7 +203,8 @@ nominativo. Dallo stesso server passano anche gli spot del cluster esterno (vedi
    diventa <code>NOMINATIVO-#</code> (es. <code>IU4JNR-#</code>); inserisci il <strong>locatore</strong> (obbligatorio per Aggregator). Il server telnet si comporta allora
    come CW Skimmer Server: banner di accesso, risposta a <code>SKIMMER/SETT</code> (senza, Aggregator non inoltra nulla) e righe di
    spot con SNR, velocità e CQ/DE (<code>DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z</code>). Una
-   stazione ancora in aria viene ripetuta ogni 10 minuti.</li>
+   stazione ancora in aria viene ripetuta ogni 10 minuti; entro
+   quei 10 minuti lo stesso nominativo viene inviato di nuovo solo se la frequenza è cambiata di almeno 200 Hz.</li>
 <li>Tieni acceso il server telnet (porta 7300 o quella scelta).</li>
 <li>Installa RBN Aggregator (reversebeacon.net, serve .NET Framework 4) e aggiungi uno skimmer su <code>127.0.0.1</code> con quella porta.</li>
 <li>Controlla la pagina <em>Status</em> di Aggregator: devono comparire i tuoi spot.</li>

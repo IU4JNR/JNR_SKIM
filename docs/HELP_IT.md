@@ -169,7 +169,8 @@ RBN accetta spot solo tramite il programma ufficiale **RBN Aggregator**, che leg
    diventa `NOMINATIVO-#` (es. `IU4JNR-#`); inserisci il **locatore** (obbligatorio per Aggregator). Il server telnet si comporta allora
    come CW Skimmer Server: banner di accesso, risposta a `SKIMMER/SETT` (senza, Aggregator non inoltra nulla) e righe di
    spot con SNR, velocità e CQ/DE (`DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z`). Una
-   stazione ancora in aria viene ripetuta ogni 10 minuti.
+   stazione ancora in aria viene ripetuta ogni 10 minuti; entro
+   quei 10 minuti lo stesso nominativo viene inviato di nuovo solo se la frequenza è cambiata di almeno 200 Hz.
 2. Tieni acceso il server telnet (porta 7300 o quella scelta).
 3. Installa RBN Aggregator (reversebeacon.net, serve .NET Framework 4) e aggiungi uno skimmer su `127.0.0.1` con quella porta.
 4. Controlla la pagina *Status* di Aggregator: devono comparire i tuoi spot.

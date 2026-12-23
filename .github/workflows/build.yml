@@ -63,7 +63,7 @@ jobs:
         run: |
           $short = "${{ steps.ver.outputs.short }}"; $v = "${{ steps.ver.outputs.version }}"
           $head = @(
-            "JNR_SKM V$short by IU4JNR — CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR).",
+            "JNR_SKM V$short by IU4JNR — CW/RTTY skimmer for SunSDR2 (TCI), FlexRadio (SmartSDR) and SDRplay (SDRconnect).",
             "",
             "- **JNR_SKM_V$($short)_Setup.exe** — installer: choose English or Italian at the start; installs to Program Files with a Start menu entry, optional desktop icon, Windows firewall rule and uninstaller.",
             "- **JNR_SKM_V$short.exe** — portable single executable, no installation needed.",

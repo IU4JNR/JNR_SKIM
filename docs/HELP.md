@@ -169,7 +169,8 @@ The RBN accepts spots only through the official **RBN Aggregator** program, whic
    `CALL-#` (e.g. `IU4JNR-#`); enter your **locator** (required by the Aggregator). The telnet server then behaves like CW Skimmer Server:
    sign-in banner, answer to `SKIMMER/SETT` (the Aggregator forwards nothing without it) and spot lines with SNR, speed and
    CQ/DE (`DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z`). A station still on the air is
-   reported again every 10 minutes.
+   reported again every 10 minutes; within those 10 minutes the same callsign is sent again only if its frequency has
+   changed by 200 Hz or more.
 2. Keep the telnet server on (port 7300 or your choice).
 3. Install RBN Aggregator (reversebeacon.net, needs .NET Framework 4) and add a skimmer connection to `127.0.0.1` and that port.
 4. Check the *Status* page of Aggregator: your spots should appear there.
