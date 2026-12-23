@@ -3,6 +3,10 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.3.3
+
+- RBN Aggregator: the sign-in banner is now exactly the one of Skimmer Server ("Welcome to the Skimmer Server Telnet cluster port!", then "Skimmer Server JNR_SKM-x.y is operated by , CALL in (GRID)"). With the previous banner the Aggregator stopped after the first line and never signed in.
+
 ## 1.3.2
 
 - RBN Aggregator output fixed: the Aggregator connected but forwarded no spots. The telnet server now behaves like CW Skimmer Server:

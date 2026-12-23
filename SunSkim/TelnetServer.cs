@@ -109,10 +109,14 @@ public sealed class TelnetServer : IDisposable
     private string Banner()
     {
         if (!AggregatorMode) return "JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ";
-        // CW Skimmer Server's greeting: the Aggregator reads the program name before "is operated by"
+        // exactly Skimmer Server's greeting: the Aggregator recognises the skimmer from the first line
+        // ("Welcome to the Skimmer Server Telnet cluster port!") and reads the program name before "is operated by";
+        // name and QTH are left empty, as other third-party skimmers do: "is operated by , CALL in (GRID)"
         string op = OperatorCall.Length > 0 ? OperatorCall : "JNR_SKM";
-        string where = OperatorGrid.Length > 0 ? $" in {OperatorGrid} ({OperatorGrid})" : "";
-        return $"Welcome to the JNR_SKM Telnet cluster port!\r\n\r\nSkimmer Server JNR_SKM-{SoftwareVersion} is operated by {op}{where}\r\n\r\nPlease enter your callsign: ";
+        string grid = OperatorGrid.Length > 0 ? $" in ({OperatorGrid})" : "";
+        return "Welcome to the Skimmer Server Telnet cluster port!\r\n\r\n" +
+               $"Skimmer Server JNR_SKM-{SoftwareVersion} is operated by , {op}{grid}\r\n\r\n" +
+               "Please enter your callsign: ";
     }
 
     private string Prompt(string who) => AggregatorMode
