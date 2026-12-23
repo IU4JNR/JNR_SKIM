@@ -11,8 +11,8 @@
     <AssemblyName>JNR_SKM</AssemblyName>
     <RootNamespace>SunSkim</RootNamespace>
     <ApplicationIcon>sunskim.ico</ApplicationIcon>
-    <Version>1.5.3</Version>
-    <InformationalVersion>1.5.3</InformationalVersion>
+    <Version>1.5.4</Version>
+    <InformationalVersion>1.5.4</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>JNR_SKM</Product>
     <Description>JNR_SKM - CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR) by IU4JNR</Description>

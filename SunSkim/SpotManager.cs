@@ -17,6 +17,9 @@ public sealed class SpotManager
     private readonly TelnetServer? _telnet;
     private readonly Dictionary<string, (double freq, DateTime sent, bool five, DateTime heard)> _sent = new();
     private readonly object _lock = new();
+    /// <summary>Decoder channel that produced each spot: the spot lives while that channel is on the air,
+    /// whatever call the channel shows at the moment.</summary>
+    private readonly Dictionary<string, int> _chanOf = new();
 
     // split window markers
     private bool _markersShown;
@@ -32,16 +35,50 @@ public sealed class SpotManager
     private bool Connected => _radio()?.IsConnected == true;
     private void Del(string label) => _radio()?.DeleteSpot(label);
 
-    /// <summary>Delete one spot (a busted copy replaced by the right call).</summary>
-    public void Remove(string label, double nearHz)
+    // ---- spot log (AppData\JNR_SKM\spots.log): every spot sent and removed, with the reason ----
+    public static string LogPath =>
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "JNR_SKM", $"spots{AppSettings.SessionSuffix}.log");
+    private static System.IO.StreamWriter? _log;
+    private static readonly object _logLock = new();
+    public static void Log(string line)
+    {
+        lock (_logLock)
+            try
+            {
+                if (_log == null)
+                {
+                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(LogPath)!);
+                    _log = new System.IO.StreamWriter(LogPath, false, System.Text.Encoding.UTF8) { AutoFlush = true };
+                }
+                _log.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {line}");
+            }
+            catch { }
+    }
+    private static string Ago(DateTime t) => ((DateTime.UtcNow - t).TotalSeconds).ToString("0", CultureInfo.InvariantCulture) + " s";
+
+    /// <summary>Delete one spot (a busted copy replaced by the right call, a speed that stays too high).</summary>
+    public void Remove(string label, double nearHz, string reason = "")
     {
         label = Sanitize(label);
         lock (_lock)
         {
             if (!_sent.TryGetValue(label, out var v) || Math.Abs(v.freq - nearHz) > 300) return;
             _sent.Remove(label);
+            _chanOf.Remove(label);
+            Log($"- {label} {v.freq / 1000:F2}: {reason} (inviato {Ago(v.sent)} fa, sentito {Ago(v.heard)} fa)");
         }
         Del(label);
+    }
+
+    /// <summary>The decoder channel that produced these spots is still on the air.</summary>
+    public void TouchChannel(int channelId, double freqHz)
+    {
+        if (channelId < 0) return;
+        var now = DateTime.UtcNow;
+        lock (_lock)
+            foreach (var kv in _chanOf.Where(kv => kv.Value == channelId).ToList())
+                if (_sent.TryGetValue(kv.Key, out var v) && Math.Abs(v.freq - freqHz) < 300)
+                    _sent[kv.Key] = (v.freq, v.sent, v.five, now);
     }
 
     public bool MarkersShown => _markersShown;
@@ -57,7 +94,7 @@ public sealed class SpotManager
         return c + "-#";
     }
 
-    public void Spot(string label, double freqHz, SigMode mode, bool fiveNn, double snrDb, double wpm, bool cq = false)
+    public void Spot(string label, double freqHz, SigMode mode, bool fiveNn, double snrDb, double wpm, bool cq = false, int channelId = -1)
     {
         var s = _settings();
         if (fiveNn && !s.Spot5nn) fiveNn = false;
@@ -66,12 +103,28 @@ public sealed class SpotManager
         if (mode == SigMode.Cw && wpm > SkimmerEngine.DefaultMaxWpm) return;   // faster than 44 WPM: noise, not a station
         var now = DateTime.UtcNow;
         bool dropAnon = false;
+        var busted = new List<string>();
         lock (_lock)
         {
             if (_sent.TryGetValue(label, out var old) && Math.Abs(old.freq - freqHz) < 40 &&
                 ((old.five == fiveNn && (now - old.sent).TotalSeconds < (fiveNn ? 30 : 90)) || (old.five && !fiveNn && (now - old.sent).TotalSeconds < 60)))
                 return;
+            bool fresh = !_sent.ContainsKey(label);
             _sent[label] = (freqHz, now, fiveNn, now);
+            if (channelId >= 0)
+            {
+                // a busted copy spotted earlier by the same channel (RA6LIE for RA6LUU) goes; another station
+                // sharing the channel in a pile-up (the DX and its callers) stays
+                foreach (var kv in _chanOf.Where(kv => kv.Value == channelId && kv.Key != label && CloseCall(kv.Key, label)).ToList())
+                {
+                    if (_sent.TryGetValue(kv.Key, out var bv))
+                        Log($"- {kv.Key} {bv.freq / 1000:F2}: copia sbagliata, sostituita da {label} (inviato {Ago(bv.sent)} fa)");
+                    _sent.Remove(kv.Key); _chanOf.Remove(kv.Key); busted.Add(kv.Key);
+                }
+                _chanOf[label] = channelId;
+            }
+            if (fresh) Log(string.Format(CultureInfo.InvariantCulture, "+ {0} {1:F2} {2:0} dB {3:0} WPM{4}{5}", label, freqHz / 1000, snrDb, wpm,
+                fiveNn ? " 5NN" : "", channelId >= 0 ? $" canale {channelId}" : ""));
             // a generic "5NN" marker is replaced by the real callsign once it is known
             if (label != "5NN" && _sent.TryGetValue("5NN", out var anon) && Math.Abs(anon.freq - freqHz) < 50)
             {
@@ -80,6 +133,7 @@ public sealed class SpotManager
             }
         }
 
+        foreach (var b in busted) Del(b);
         var radio = _radio();
         bool toRadio = s.SendSpots && radio != null && radio.IsConnected && (radio.Kind != "Flex" || s.FlexSendSpots);
         if (toRadio)
@@ -165,6 +219,16 @@ public sealed class SpotManager
             }
     }
 
+    /// <summary>Two readings of the same callsign: related (TextAnalyzer) or same length with at most two characters different.</summary>
+    internal static bool CloseCall(string a, string b)
+    {
+        if (TextAnalyzer.Related(a, b)) return true;
+        if (a.Length != b.Length || a.Length < 4 || a[..2] != b[..2]) return false;
+        int d = 0;
+        for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) d++;
+        return d <= 2;
+    }
+
     private static bool ContainsCall(string text, string call)
     {
         for (int i = text.IndexOf(call, StringComparison.Ordinal); i >= 0; i = text.IndexOf(call, i + 1, StringComparison.Ordinal))
@@ -212,7 +276,15 @@ public sealed class SpotManager
             // with the silence rule on, a spot lives as long as its station keeps transmitting
             old = _sent.Where(kv => silenceSec > 0 ? now - kv.Value.heard > silence : now - kv.Value.sent > life)
                 .Select(kv => kv.Key).ToList();
-            foreach (var k in old) _sent.Remove(k);
+            foreach (var k in old)
+            {
+                var v = _sent[k];
+                Log(silenceSec > 0
+                    ? $"- {k} {v.freq / 1000:F2}: silenzio oltre {silenceSec} s ({(s.IsTest ? "TEST" : "Nor/DXPed")}; inviato {Ago(v.sent)} fa, sentito {Ago(v.heard)} fa)"
+                    : $"- {k} {v.freq / 1000:F2}: durata {s.SpotLifetimeMin} min scaduta");
+                _sent.Remove(k);
+                _chanOf.Remove(k);
+            }
         }
         foreach (var k in old) Del(k);
     }
@@ -221,7 +293,8 @@ public sealed class SpotManager
     public void DeleteAll()
     {
         List<string> all;
-        lock (_lock) { all = _sent.Keys.ToList(); _sent.Clear(); }
+        lock (_lock) { all = _sent.Keys.ToList(); _sent.Clear(); _chanOf.Clear(); }
+        if (all.Count > 0) Log($"- tutti gli spot ({all.Count}): pulisci / chiusura / cambio radio");
         foreach (var k in all) Del(k);
         UpdateMarkers(false, 0, 0);
     }

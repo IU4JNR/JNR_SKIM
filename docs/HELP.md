@@ -248,5 +248,6 @@ Settings are stored in `%APPDATA%\JNR_SKM` (`settings.json`, `settings_2.json`�
 | Aggregator connected but no spots | update to 1.3.8 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines |
 | Flex: lost packets | network load; a wired connection is best |
 | SmartSDR log | right-click → Open SmartSDR log (`%APPDATA%\JNR_SKM\smartsdr.log`) |
+| Spot log | right-click → Open spot log (`%APPDATA%\JNR_SKM\spots.log`): every spot sent and removed, with the reason (silence, busted copy, speed) — TCI and SmartSDR |
 
 73 de IU4JNR

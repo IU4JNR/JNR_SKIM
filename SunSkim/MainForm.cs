@@ -678,6 +678,11 @@ public sealed class MainForm : Form
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(FlexRadio.LogPath) { UseShellExecute = true }); }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "JNR_SKM"); }
         });
+        menu.Items.Add(L.T("Apri log degli spot"), null, (_, _) =>
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(SpotManager.LogPath) { UseShellExecute = true }); }
+            catch (Exception ex) { MessageBox.Show(this, ex.Message, "JNR_SKM"); }
+        });
         _map.ContextMenuStrip = menu;
 
         _map.MenuHandleClicked += () => ShowBar(4);
@@ -725,19 +730,21 @@ public sealed class MainForm : Form
             string tail = ch.Text.Length > 60 ? ch.Text.ToString(ch.Text.Length - 60, 60) : ch.Text.ToString();
             bool cq = tail.Contains("CQ") || tail.Contains("TEST") || tail.Contains("QRZ");
             bool calling = _eng.IsCallingCq(ch);
+            bool correction = ch.PreviousCallsign is { } pc && TextAnalyzer.Related(pc, ch.Callsign!) && _spots.Has(pc);
             // the vote replaced a partial/busted copy: its spot goes away at once
             // ...unless another channel (the real station, when this one is a weak ghost of it) still decodes that call
             if (ch.PreviousCallsign is { } prev && TextAnalyzer.Related(prev, ch.Callsign!) && !SpotManager.StillHeard(_lastSnap, prev, ch.FreqHz, ch.Id))
-                _spots.Remove(prev, ch.FreqHz);
-            // TEST mode: only stations calling CQ / TEST / QRZ are spotted (the rest is picked up once they call)
-            if (_s.IsTest && !calling) return;
-            _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq || calling);
+                _spots.Remove(prev, ch.FreqHz, $"voto: corretto in {ch.Callsign}");
+            // TEST mode: only stations calling CQ / TEST / QRZ are spotted (the rest is picked up once they call).
+            // A correction of a station already spotted is always sent, or the station would lose its spot.
+            if (_s.IsTest && !calling && !correction) return;
+            _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq || calling, ch.Id);
         };
         _eng.FiveNnFound += ch =>
         {
             if (_s.IsTest) return;                         // no 5NN function in TEST mode
             string label = ch.Callsign ?? "5NN";
-            _spots.Spot(label, ch.FreqHz, ch.Mode, true, ch.SnrDb, ch.Wpm);
+            _spots.Spot(label, ch.FreqHz, ch.Mode, true, ch.SnrDb, ch.Wpm, false, ch.Id);
             _alerts.Enqueue($"5NN  {ch.FreqHz / 1000.0:F2}  {ch.Callsign ?? ""}".Trim());
         };
 
@@ -986,18 +993,21 @@ public sealed class MainForm : Form
                 // (a weak ghost of a strong station, 20 Hz away, can read wild speeds: it does not delete the station's spot)
                 if (c.TooFast && c.Callsign != null)
                 {
-                    if (_spots.Has(c.Callsign) && !SpotManager.StillHeard(snap, c.Callsign, c.FreqHz, c.Id)) _spots.Remove(c.Callsign, c.FreqHz);
+                    if (_spots.Has(c.Callsign) && !SpotManager.StillHeard(snap, c.Callsign, c.FreqHz, c.Id)) _spots.Remove(c.Callsign, c.FreqHz, $"velocità sopra {_eng.MaxSpotWpm:0} WPM per {SkimmerEngine.FastHoldSec:0} s");
                     continue;
                 }
                 if (c.LastCharAgo > 5) continue;
                 // pile-up: several stations on one frequency take turns on one channel. A spot whose call is still
                 // in the channel's recent text is still on the air, even if the channel now shows another call.
                 _spots.TouchHeard(c.FreqHz, c.Text);
+                // the channel that produced a spot is still on the air: the spot stays, even if the channel now shows
+                // the call of a station it is working (a run station often does not send its own call every over)
+                _spots.TouchChannel(c.Id, c.FreqHz);
                 if (c.Callsign != null)
                 {
                     if (_spots.Has(c.Callsign)) _spots.Touch(c.Callsign, c.FreqHz);
                     else if (c.Visible && (!_s.IsTest || c.Cq))   // back on the air (TEST: once it calls CQ/TEST/QRZ)
-                        _spots.Spot(c.Callsign, c.FreqHz, c.Mode, !_s.IsTest && c.FiveNnAgo < _s.FiveNnHoldSec, c.SnrDb, c.Wpm, c.Cq);
+                        _spots.Spot(c.Callsign, c.FreqHz, c.Mode, !_s.IsTest && c.FiveNnAgo < _s.FiveNnHoldSec, c.SnrDb, c.Wpm, c.Cq, c.Id);
                 }
                 _spots.Touch("5NN", c.FreqHz);
             }

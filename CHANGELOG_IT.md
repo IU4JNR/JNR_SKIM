@@ -2,6 +2,14 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.5.4
+
+- Uno spot ora resta finché è in aria il canale del decoder che ha trovato la stazione, qualunque nominativo il canale mostri in quel momento. Una stazione che fa run spesso non trasmette il proprio nominativo a ogni passaggio ("TU", "5NN", il nominativo di chi chiama) e il suo spot veniva cancellato allo scadere del silenzio mentre trasmetteva ancora (per esempio HA8RM a 57 dB, cancellato dopo 26 s).
+- Una copia sbagliata spottata dallo stesso canale (RA6LIE al posto di RA6LUU) viene cancellata appena viene spottato il nominativo giusto; prima restava.
+- Modo TEST: quando il voto corregge il nominativo di una stazione già spottata, il nominativo corretto viene spottato subito; prima il vecchio spot veniva cancellato e la stazione restava senza spot finché non chiamava di nuovo CQ.
+- Nuovo log degli spot per TCI e SmartSDR (tasto destro → Apri log degli spot, %APPDATA%\JNR_SKM\spots.log): ogni spot inviato e cancellato, con il motivo e da quanto era stato inviato e sentito l'ultima volta.
+- Il limite dei 44 WPM conta solo il tempo in cui la stazione manipola. Mentre una stazione ascolta, il rumore fa salire la stima della velocità senza decodificare nulla; dopo 8 s il suo spot veniva cancellato molto prima del tempo di silenzio (60 s), per esempio OM6RLL cancellato dopo 29 s.
+
 ## 1.5.3
 
 - Lo spot di una stazione forte non viene più cancellato da un suo "fantasma" debole. Un decoder a 20 Hz da un segnale forte può leggere lo stesso nominativo a pochi dB e con una velocità assurda; quando quel fantasma superava i 44 WPM, o la sua copia cambiava, cancellava lo spot della stazione vera, che tornava poco dopo con i valori del fantasma (per esempio S53R: 46 dB, cancellato dopo 26 s, ritornato a 2 dB). Ora uno spot viene cancellato in questo modo solo se nessun altro canale entro 300 Hz decodifica ancora quel nominativo o lo ha ancora nel suo testo.

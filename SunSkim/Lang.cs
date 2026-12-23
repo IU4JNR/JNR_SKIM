@@ -70,6 +70,7 @@ public static class L
         ["Cancella stazioni e spot"] = "Clear stations and spots",
         ["Scarica / aggiorna MASTER.DTA"] = "Download / update MASTER.DTA",
         ["Apri log SmartSDR"] = "Open SmartSDR log",
+        ["Apri log degli spot"] = "Open spot log",
         ["Errore DSP: "] = "DSP error: ",
         ["Avviare SmartSDR e assegnare DAX IQ {0} al panadapter."] = "Start SmartSDR and assign DAX IQ {0} to the panadapter.",
         ["Avviare SDRconnect, premere Start e abilitare il WebSocket server (porta 5454)."] = "Start SDRconnect, press Start and enable the WebSocket server (port 5454).",

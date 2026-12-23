@@ -810,8 +810,15 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
 
     // one wild speed reading does not delete a station; a speed that stays above 44 WPM does
     var fch = new SkimChannel { Mode = SigMode.Cw, Cw = new CwDecoder(1000) };   // speed 25: limit -1 makes it "too fast"
-    Check(!fch.TooFast(-1, 1) && !fch.TooFast(-1, 7.9) && fch.TooFast(-1, 9.1) && !fch.TooFast(1000, 9.2),
-          $"speed above the limit deletes a station only after {SkimmerEngine.FastHoldSec:0} s");
+    bool Step(double t, bool keying) { if (keying) fch.LastChar = t; return fch.TooFast(-1, t); }
+    bool early = false;
+    for (double t = 1; t < 8.9; t += 0.5) early |= Step(t, true);
+    bool late = Step(9.5, true), reset = !fch.TooFast(1000, 9.6);
+    var sil = new SkimChannel { Mode = SigMode.Cw, Cw = new CwDecoder(1000), LastChar = 0 };   // listening: nothing decoded
+    bool silentFast = false;
+    for (double t = 3; t < 60; t += 0.5) silentFast |= sil.TooFast(-1, t);
+    Check(!early && late && reset && !silentFast,
+          $"speed above the limit deletes a station only after {SkimmerEngine.FastHoldSec:0} s of keying, never while it is silent");
 }
 
 // ---- Test 13c: a weak ghost of a strong station does not delete its spot (IU4JNR log 23/12, S53R 3506.587 / 3506.608) ----
@@ -825,6 +832,23 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     var working = real with { Callsign = "LZ1FA", Text = "CQ S53R LZ1FA 5NN TU S53R" };     // the real channel now shows the station it works
     Check(SunSkim.SpotManager.StillHeard(new List<ChannelView> { working, ghost }, "S53R", ghost.FreqHz, ghost.Id),
           "...also when the real channel shows the call of the station it is working");
+}
+
+// ---- Test 13d: a spot lives while its channel is on the air; a busted copy from the same channel is replaced ----
+{
+    var cs = new SunSkim.AppSettings { TelnetEnabled = false, SendSpots = false, SpotSilenceSec = 1 };
+    var csm = new SunSkim.SpotManager(() => null, () => cs);
+    csm.Spot("HA8RM", 3_504_948, SigMode.Cw, false, 57, 25, true, 7);    // run station, channel 7
+    csm.Spot("VK6LW", 3_504_960, SigMode.Cw, false, 30, 22, true, 7);    // another station on the same channel (pile-up)
+    csm.Spot("RA6LIE", 3_521_028, SigMode.Cw, false, 21, 36, true, 9);   // busted copy, channel 9
+    csm.Spot("RA6LUU", 3_521_028, SigMode.Cw, false, 31, 20, true, 9);   // right copy, same channel
+    bool bustedGone = !csm.Has("RA6LIE") && csm.Has("RA6LUU");
+    for (int i = 0; i < 4; i++) { System.Threading.Thread.Sleep(500); csm.TouchChannel(7, 3_504_950); csm.TouchChannel(9, 3_521_030); csm.Expire(); }
+    bool kept = csm.Has("HA8RM") && csm.Has("VK6LW") && csm.Has("RA6LUU");
+    System.Threading.Thread.Sleep(1300); csm.Expire();
+    Check(bustedGone && kept && !csm.Has("HA8RM") && SunSkim.SpotManager.CloseCall("RA6LIE", "RA6LUU") && !SunSkim.SpotManager.CloseCall("HA8RD", "HB9BLQ"),
+          "spot kept while its channel is on the air (whatever call it shows), busted copy replaced, deleted after the silence");
+    Console.WriteLine("    spot log: " + SunSkim.SpotManager.LogPath);
 }
 
 // ---- Test 13b: spot lifetime is the same with RBN on or off ----
@@ -850,7 +874,7 @@ foreach (bool rbnOn in new[] { false, true })
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("44 WPM")) && it[0].Lines.Any(l => l.Contains("44 WPM")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("spot log")) && it[0].Lines.Any(l => l.Contains("log degli spot")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 

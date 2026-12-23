@@ -35,14 +35,17 @@ public sealed class SkimChannel
     public string? Callsign => Ta.Callsign;
     public string? PreviousCallsign => Ta.PreviousCallsign;
     public double Wpm => Cw?.Wpm ?? 45.45;
-    internal double FastSince = -1;
-    /// <summary>The speed has stayed above max for FastHoldSec: noise, not a station. A single wild reading
-    /// (weak signal, two stations on the same frequency) does not count.</summary>
+    internal double FastAcc, FastLastT = -1;
+    /// <summary>The speed has stayed above max for FastHoldSec of keying: noise, not a station. A single wild reading
+    /// (weak signal, two stations on the same frequency) does not count, and neither does the time the station is
+    /// silent (listening): noise in the pauses drives the speed estimate up without any character being decoded.</summary>
     internal bool TooFast(double max, double now)
     {
-        if (Mode != SigMode.Cw || Wpm <= max) { FastSince = -1; return false; }
-        if (FastSince < 0) FastSince = now;
-        return now - FastSince >= SkimmerEngine.FastHoldSec;
+        double dt = FastLastT < 0 ? 0 : Math.Clamp(now - FastLastT, 0, 2);
+        FastLastT = now;
+        if (Mode != SigMode.Cw || Wpm <= max) { FastAcc = 0; return false; }
+        if (LastChar >= 0 && now - LastChar <= 2) FastAcc += dt;     // only while characters are being decoded
+        return FastAcc >= SkimmerEngine.FastHoldSec;
     }
     /// <summary>The call last seen calling CQ / TEST / QRZ on this channel (sticky).</summary>
     internal string? CqCall;

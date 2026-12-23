@@ -3,6 +3,14 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.5.4
+
+- A spot now stays while the decoder channel that found the station is on the air, whatever callsign the channel shows at that moment. A run station often does not send its own call every over ("TU", "5NN", the caller's call), and its spot was deleted after the silence time while it was still transmitting (e.g. HA8RM at 57 dB, deleted after 26 s).
+- A busted copy spotted by the same channel (RA6LIE for RA6LUU) is deleted as soon as the right call is spotted; before, it stayed.
+- TEST mode: when the vote corrects the callsign of a station already spotted, the corrected call is spotted at once; before, the old spot was deleted and the station stayed without a spot until it called CQ again.
+- New spot log for TCI and SmartSDR (right-click → Open spot log, %APPDATA%\JNR_SKM\spots.log): every spot sent and removed, with the reason and how long ago it was sent and last heard.
+- The 44 WPM limit counts only the time the station is keying. While a station listens, noise drives the speed estimate up with nothing decoded; after 8 s of that its spot was deleted well before the silence time (60 s), e.g. OM6RLL deleted after 29 s.
+
 ## 1.5.3
 
 - A strong station's spot is no longer deleted by a weak ghost of it. A decoder 20 Hz from a strong signal can pick up the same callsign at a few dB with a wild speed reading; when that ghost went above 44 WPM, or its copy changed, it deleted the real station's spot, which came back a moment later with the ghost's values (e.g. S53R: 46 dB, deleted after 26 s, back at 2 dB). Now a spot is deleted that way only when no other channel within 300 Hz still decodes that callsign or still has it in its text.
