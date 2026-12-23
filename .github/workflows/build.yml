@@ -88,7 +88,8 @@ jobs:
           $body | Set-Content -Encoding utf8 out\release-notes.md
 
       - name: Release
-        # the beta branch publishes a draft only for a pre-release version (e.g. 1.2.0-beta1), so it never takes the tag of a public release
+        # the beta branch publishes a visible pre-release (not latest) only for a pre-release version (e.g. 1.4.0-beta1),
+        # so it never takes the tag of a public release; the in-app updater ignores pre-releases
         if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/beta' && contains(steps.ver.outputs.short, '-')))
         uses: softprops/action-gh-release@v2
         with:
@@ -96,7 +97,7 @@ jobs:
           name: JNR_SKM V${{ steps.ver.outputs.short }}
           target_commitish: ${{ github.sha }}
           make_latest: ${{ steps.ver.outputs.beta == 'true' && 'false' || 'true' }}
-          draft: ${{ steps.ver.outputs.beta == 'true' }}
+          draft: false
           prerelease: ${{ steps.ver.outputs.beta == 'true' }}
           files: |
             out/JNR_SKM_V${{ steps.ver.outputs.short }}_Setup.exe

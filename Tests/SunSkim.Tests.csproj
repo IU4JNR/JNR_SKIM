@@ -8,7 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../SunSkim/Data/cty.dat" LogicalName="cty.dat" />
+    <EmbeddedResource Include="../CHANGELOG.md" LogicalName="changelog_en.md" />
+    <EmbeddedResource Include="../CHANGELOG_IT.md" LogicalName="changelog_it.md" />
     <Compile Include="../SunSkim/Dsp/*.cs" Link="Dsp/%(Filename)%(Extension)" />
-    <Compile Include="../SunSkim/TciClient.cs;../SunSkim/SpotManager.cs;../SunSkim/AppSettings.cs;../SunSkim/MasterDb.cs;../SunSkim/TelnetServer.cs;../SunSkim/RadioSource.cs;../SunSkim/FlexRadio.cs;../SunSkim/Lang.cs;../SunSkim/LabelLayout.cs;../SunSkim/CtyDb.cs;../SunSkim/ClusterClient.cs;../SunSkim/UpdateChecker.cs" Link="App/%(Filename)%(Extension)" />
+    <Compile Include="../SunSkim/TciClient.cs;../SunSkim/SpotManager.cs;../SunSkim/AppSettings.cs;../SunSkim/MasterDb.cs;../SunSkim/TelnetServer.cs;../SunSkim/RadioSource.cs;../SunSkim/FlexRadio.cs;../SunSkim/Lang.cs;../SunSkim/LabelLayout.cs;../SunSkim/CtyDb.cs;../SunSkim/ClusterClient.cs;../SunSkim/UpdateChecker.cs;../SunSkim/WhatsNew.cs" Link="App/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

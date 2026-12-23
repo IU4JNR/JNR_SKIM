@@ -1,0 +1,101 @@
+# Novità
+
+Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
+
+## 1.4.0-beta1
+
+Pre-release.
+
+- Menu fisso al posto della barra a scomparsa, in due colonne strette ai lati del waterfall: a sinistra la radio (connetti, TCI/Flex, modo, larghezza di decodifica, soglia dB, stato dello split), a destra gli strumenti (pulisci, sempre in primo piano, impostazioni, nuova sessione, guida, indicatori, aggiornamento). Le colonne si ingrandiscono con Ctrl + rotella.
+- Gli indicatori TEST, Cluster, CTY FLT ON e RBN sono nella colonna destra: sopra il waterfall non viene più disegnato nulla.
+- Con lo split attivo il filtro caratteri fantasma passa da solo a Forte e, quando lo split si spegne, torna al livello impostato da te (l'impostazione salvata non cambia).
+- Finestra "Novità" al primo avvio di una nuova versione, con le modifiche di questa release e di quella precedente; si riapre dal menu del tasto destro.
+- Changelog in inglese e in italiano (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.2
+
+- Corretta l'uscita per RBN Aggregator: Aggregator si collegava ma non inoltrava gli spot. Il server telnet ora si comporta come CW Skimmer Server:
+  - banner di accesso "Skimmer Server JNR_SKM-x.y is operated by NOMINATIVO" (locatore facoltativo nelle impostazioni);
+  - risponde a SKIMMER/SETT, anche prima del login (Aggregator non inoltra nulla da uno skimmer che non risponde);
+  - righe di spot con l'SNR per primo e senza modo ("29 dB  34 WPM  CQ", oppure DE per una stazione che non chiama), a colonne fisse;
+  - una stazione ancora in aria viene ripetuta ogni 10 minuti; sh/dx mostra gli ultimi spot.
+
+## 1.3.1
+
+- Etichette dei nominativi stabili: ognuna mantiene la sua riga finché resta visibile, e nessuna sparisce con lo zoom (Ctrl + rotella) o quando le righe sono piene.
+- Restringendo la finestra di decodifica le stazioni non vengono più eliminate: quelle fuori vista restano in pausa e ricompaiono con il nominativo quando si allarga di nuovo (entro 30 s).
+- Le letture CW sopra i 44 WPM sono considerate rumore: non vengono spottate e lo spot già inviato viene cancellato.
+- Connetti/Disconnetti, Pulisci e gli altri tasti della barra sono alti come i menu a tendina.
+- La modalità DXPed ora si chiama Nor/DXPed (le impostazioni restano).
+
+## 1.3
+
+- Modalità operativa in Impostazioni → Spot / Telnet:
+  - **TEST**: si spotta solo chi chiama CQ / TEST / QRZ (parola prima o dopo il nominativo); dopo 30 s di silenzio l'etichetta ha il bordo bianco, dopo altri 10 s etichetta e spot vengono cancellati; split e 5NN disattivati.
+  - **DXPed**: spot cancellati dopo 60 s di silenzio (come prima); split e 5NN come prima.
+- **Uscita per RBN Aggregator** (attivabile/disattivabile): il server telnet si presenta come CW Skimmer e gli spot partono come NOMINATIVO-#, solo nominativi decodificati e confermati (facoltativamente solo quelli in MASTER.DTA), mai 5NN o spot del cluster. Con l'uscita attiva il DX cluster esterno è spento e non si può attivare.
+- Righe dei nominativi: trascina il divisore fra waterfall e nominativi per averne da 1 a 12.
+- Scheda Cluster: pulsante **Riconnetti**.
+- Guida in inglese e italiano (HTML), con F1, il pulsante "?" o il menu del tasto destro; anche nel repository (docs/HELP.md, docs/HELP_IT.md).
+- Cliccando un nominativo la linea del VFO si sposta subito (SmartSDR non sempre conferma la sintonia fatta da JNR_SKM).
+
+## 1.2.1
+
+- Split (funzione 5NN attiva): il waterfall mostra insieme la stazione DX (VFO A) e la finestra di decodifica, e resta fermo.
+- La linea della stazione DX (VFO A) è gialla; il suo nominativo è rosso su bianco, letto da un decoder dedicato sul VFO A o, se non ancora letto, preso dall'ultimo spot del cluster telnet su quella frequenza ("(cluster)").
+- La linea TX (VFO B) è rossa piena e segue il VFO B della radio; in split il clic su uno spot sposta solo la linea TX.
+- La stazione DX non viene mai spottata e il suo 5NN non viene evidenziato.
+
+## 1.2
+
+- Decodifica dei nominativi migliorata: ogni lettura è un voto e vince la copia più sensata. Le copie parziali o sbagliate (I8EYP, IZ8E per IZ8EYP; V4RTG, SV4I per SV4RTG; H3GD per OH3GD) si sommano al nominativo completo invece di diventare spot separati; aiutano MASTER.DTA e i prefissi del cty.dat.
+- Le parole attaccate al nominativo vengono tolte (EA5AAFK → EA5AAF, DF1XCDE → DF1XC).
+- Quando il voto corregge un nominativo, lo spot della copia sbagliata viene cancellato subito.
+- Le letture CW sopra i 60 WPM sono considerate rumore e non vengono spottate.
+- SmartSDR: la radio non cancella più gli spot prima che lo faccia JNR_SKM ("Invalid spot index").
+- Indicatore del collegamento al cluster nella barra e sopra il waterfall: verde = collegato, giallo = collegamento o nessun dato da 5 minuti, rosso = errore (nuovo tentativo); il tooltip mostra host, spot ricevuti e ultimo spot.
+- Indicatore "CTY FLT ON" quando il filtro country è attivo.
+- Preset del filtro country: salva i country spuntati con un nome (es. per un contest regionale), richiamali, modificali o eliminali nella scheda Country.
+- La finestra si apre in alto sullo schermo (le altre sessioni sotto); la finestra delle impostazioni è più larga.
+
+## 1.1.2
+
+- Cliccando uno spot il waterfall si centra sulla sua frequenza (la cronologia scorre di lato invece di cancellarsi). Fuori dalla finestra di decodifica il waterfall è scurito, così resta chiaro cosa viene decodificato.
+- Il tasto Home, o "Waterfall sulla finestra di decodifica" nel menu del tasto destro, torna alla vista normale; lo stesso succede sintonizzando altrove il VFO A.
+
+## 1.1
+
+- Interfaccia orizzontale (dalla 1.1.0-beta1): tutta la larghezza dello schermo, 1/4 dell'altezza, waterfall a caduta, nominativi su un massimo di 3 righe, barra a scomparsa, sempre in primo piano, ingrandimento con Ctrl + rotella.
+- Filtro country: scegli più country DXCC nelle impostazioni; si vedono e si spottano solo le stazioni di quei country (radio, SmartSDR, telnet). Opzione per mostrare le stazioni senza nominativo.
+- Country ricavato dal cty.dat di AD1C (copia inclusa); aggiornabile da impostazioni, automaticamente o da file. Il country compare nel tooltip del nominativo.
+- DX cluster telnet esterno: JNR_SKM si collega a un cluster e inoltra i suoi spot dal proprio server telnet insieme a quelli dello skimmer, con lo stesso filtro country.
+- Verifica automatica di nuove versioni di MASTER.DTA e cty.dat sui server.
+- Nuove release su GitHub: nella barra compare il pulsante "Aggiorna a Vx.y", che installa l'aggiornamento con un clic.
+
+## 1.1.0-beta1
+
+- Nuova interfaccia orizzontale: tutta la larghezza dello schermo, 1/4 dell'altezza, ridimensionabile; Ctrl + rotella ingrandisce testo ed etichette.
+- Waterfall a caduta (frequenza da sinistra a destra, riga più recente in alto); clic sul waterfall per sintonizzare.
+- Nominativi decodificati sotto il waterfall, su un massimo di 3 righe se si sovrappongono (prima 5NN e nominativi noti).
+- Barra comandi minimale a scomparsa: mouse sul bordo alto o clic sulla linguetta "menu".
+- "Sempre in primo piano" attivabile dalla barra o dal menu del tasto destro.
+
+## 1.0.2
+
+- Interfaccia in italiano e inglese; la lingua si sceglie nell'installer e si cambia nelle impostazioni.
+- Installer con scelta della lingua; README in inglese.
+
+## 1.0.1
+
+- Più sessioni contemporanee (fino a 9), ognuna con impostazioni, porta telnet, canale DAX IQ e posizione della finestra propri.
+
+## 1.0.0
+
+- SunSkim rinominato in JNR_SKM; le impostazioni vengono migrate da sole e l'installer sostituisce la vecchia installazione.
+
+## Versioni SunSkim precedenti (1.0 – 1.2.5)
+
+- Skimmer CW e RTTY multicanale per SunSDR2 via TCI e FlexRadio via SmartSDR (DAX IQ).
+- Finestra di decodifica in split da VFO A +500 Hz, evidenziazione 5NN, marcatori della finestra split sul panadapter.
+- Spot al panadapter della radio, server telnet DX cluster per i log, supporto MASTER.DTA.
+- Filtri caratteri fantasma, limiti del band plan, eliminazione dei doppioni, gestione dei pacchetti UDP persi per FlexRadio.

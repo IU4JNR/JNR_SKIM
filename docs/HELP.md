@@ -53,7 +53,7 @@ Press **F1** in the program to open this guide.
 - **Tooltip** on a label: frequency, mode, SNR, speed, country and decoded text.
 - **Colours**: green = CW, light blue = RTTY, red/yellow flashing = 5NN, grey = not heard for a while,
   **white border** = TEST mode, silent and about to be deleted.
-- **Indicators** over the waterfall: `TEST`, `● Cluster`, `CTY FLT ON`, `RBN`.
+- **Indicators** in the right-hand menu column: `TEST`, `● Cluster`, `CTY FLT ON`, `RBN`.
 
 **Clicking**
 
@@ -64,9 +64,16 @@ Press **F1** in the program to open this guide.
 
 ## Toolbar and keys
 
-The toolbar hides itself: move the mouse to the top edge or click the **▾ menu** tab. It holds connect/disconnect, TCI/Flex,
-mode (CW, RTTY, CW+RTTY), decode width, clear, settings, always on top, new session, the cluster and filter indicators
-and, when there is a new release, the green **Update** button.
+The menu sits in two narrow columns beside the waterfall (from 1.4):
+
+- **Left — the radio**: connection state, TCI / Flex, Connect/Disconnect, mode (CW, RTTY, CW+RTTY), decode width,
+  dB threshold, SPLIT state.
+- **Right — the tools**: Clear, Always on top, Settings ⚙, New session +, Guide ?, the indicators (TEST, ● Cluster,
+  CTY FLT ON, RBN) and, when there is a new release, the green **Update** button.
+
+The columns scale with Ctrl + wheel. Right-click → *What's new* shows the changes of the last two releases (also shown once
+at the first start of a new version). With split on, the ghost filter switches to Strong by itself and goes back to your
+level when split goes off.
 
 | Key | Action |
 |---|---|

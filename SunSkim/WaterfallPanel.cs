@@ -44,6 +44,8 @@ public sealed class WaterfallPanel : Control
     public event Action<int>? WheelSteps;
     public event Action<int>? ScaleSteps;
     public event Action? MenuHandleClicked;
+    /// <summary>Draw the "▾ menu" tab (only for the old auto-hiding toolbar).</summary>
+    public bool ShowMenuHandle { get; set; } = true;
     /// <summary>The divider between waterfall and callsigns was dragged: new number of rows.</summary>
     public event Action<int>? RowsChanged;
     /// <summary>TEST mode: labels silent this long get a white border (0 = off).</summary>
@@ -293,11 +295,15 @@ public sealed class WaterfallPanel : Control
         }
 
         // menu handle (top centre of the scale strip)
-        string mh = "▾ menu";
-        var msz = TextRenderer.MeasureText(mh, small);
-        _menuHandle = new Rectangle(w / 2 - msz.Width / 2 - 8, 0, msz.Width + 16, wfTop - 2);
-        using (var mb = new SolidBrush(Color.FromArgb(40, 46, 62))) g.FillRectangle(mb, _menuHandle);
-        TextRenderer.DrawText(g, mh, small, new Point(_menuHandle.Left + 8, 2), Color.FromArgb(190, 200, 220));
+        if (ShowMenuHandle)
+        {
+            string mh = "▾ menu";
+            var msz = TextRenderer.MeasureText(mh, small);
+            _menuHandle = new Rectangle(w / 2 - msz.Width / 2 - 8, 0, msz.Width + 16, wfTop - 2);
+            using (var mb = new SolidBrush(Color.FromArgb(40, 46, 62))) g.FillRectangle(mb, _menuHandle);
+            TextRenderer.DrawText(g, mh, small, new Point(_menuHandle.Left + 8, 2), Color.FromArgb(190, 200, 220));
+        }
+        else _menuHandle = Rectangle.Empty;
 
         // labels area
         using (var lb = new SolidBrush(Color.FromArgb(14, 16, 24))) g.FillRectangle(lb, 0, labTop, w, h - labTop);

@@ -790,6 +790,16 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(fastDropped && wsm.Has("IK2ABC") && SkimmerEngine.DefaultMaxWpm == 44, "CW faster than 44 WPM is never spotted");
 }
 
+// ---- Test 14: what's new (two languages, this release and the previous one) ----
+{
+    var en = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(true), 2);
+    var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
+    Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
+    Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
+          en[0].Lines.Any(l => l.Contains("Fixed menu")) && it[0].Lines.Any(l => l.Contains("Menu fisso")) && !it[0].Lines.Any(l => l.Contains("**")),
+          "what's new: latest and previous release, English and Italian changelogs in step");
+}
+
 // ---- Test 11: update check (versions, GitHub release JSON) ----
 {
     var V = SunSkim.UpdateChecker.ParseVersion;

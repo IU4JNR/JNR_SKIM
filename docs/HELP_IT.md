@@ -53,7 +53,7 @@ Premi **F1** nel programma per aprire questa guida.
 - **Tooltip** sull'etichetta: frequenza, modo, SNR, velocità, country e testo decodificato.
 - **Colori**: verde = CW, azzurro = RTTY, rosso/giallo lampeggiante = 5NN, grigio = non sentita da un po',
   **bordo bianco** = modalità TEST, in silenzio e prossima alla cancellazione.
-- **Indicatori** sopra il waterfall: `TEST`, `● Cluster`, `CTY FLT ON`, `RBN`.
+- **Indicatori** nella colonna destra del menu: `TEST`, `● Cluster`, `CTY FLT ON`, `RBN`.
 
 **Clic**
 
@@ -64,9 +64,16 @@ Premi **F1** nel programma per aprire questa guida.
 
 ## Barra comandi e tasti
 
-La barra si nasconde da sola: porta il mouse sul bordo alto o clicca la linguetta **▾ menu**. Contiene collega/scollega,
-TCI/Flex, modo (CW, RTTY, CW+RTTY), larghezza di decodifica, cancella, impostazioni, sempre in primo piano, nuova sessione,
-gli indicatori di cluster e filtro e, quando esce una nuova versione, il pulsante verde **Aggiorna**.
+Il menu è in due colonne strette ai lati del waterfall (dalla 1.4):
+
+- **Sinistra — la radio**: stato della connessione, TCI / Flex, Connetti/Disconnetti, modo (CW, RTTY, CW+RTTY), larghezza di
+  decodifica, soglia dB, stato SPLIT.
+- **Destra — gli strumenti**: Pulisci, In primo piano, Impostazioni ⚙, Nuova sessione +, Guida ?, gli indicatori (TEST,
+  ● Cluster, CTY FLT ON, RBN) e, quando esce una nuova versione, il pulsante verde **Aggiorna**.
+
+Le colonne si ingrandiscono con Ctrl + rotella. Tasto destro → *Novità* mostra le modifiche delle ultime due release (si apre
+anche da sola una volta al primo avvio di una nuova versione). Con lo split attivo il filtro caratteri fantasma passa da solo
+a Forte e torna al tuo livello quando lo split si spegne.
 
 | Tasto | Azione |
 |---|---|

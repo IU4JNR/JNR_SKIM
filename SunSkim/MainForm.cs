@@ -96,6 +96,21 @@ public sealed class MainForm : Form
         _checkTimer.Tick += (_, _) => { _ = CheckDataFiles(); _ = CheckProgram(false); };
         _checkTimer.Start();
         _ = StartupChecks();
+        // first start of a new version: what's new (session 1 only)
+        Shown += (_, _) =>
+        {
+            if (AppSettings.Session != 1 || _s.LastSeenVersion == AppVersion()) return;
+            _s.LastSeenVersion = AppVersion();
+            try { _s.Save(); } catch { }
+            BeginInvoke(new Action(ShowWhatsNew));
+        };
+    }
+
+    private void ShowWhatsNew()
+    {
+        bool top = TopMost; TopMost = false;
+        using (var f = new WhatsNewForm(AppVersion())) f.ShowDialog(this);
+        TopMost = top;
     }
 
     private async System.Threading.Tasks.Task StartupChecks()
@@ -362,27 +377,36 @@ public sealed class MainForm : Form
         tip.SetToolTip(_btnHelp, L.T("Guida (F1)"));
         tip.SetToolTip(_btnClear, L.T("Cancella le stazioni decodificate"));
 
-        bar.Controls.Add(_lblConn);
-        bar.Controls.Add(_cmbSrc);
-        bar.Controls.Add(_btnConnect);
-        bar.Controls.Add(_cmbMode);
-        bar.Controls.Add(_lblSplit);
-        bar.Controls.Add(_lblCty);
-        bar.Controls.Add(_lblCluster);
-        bar.Controls.Add(_cmbBw);
-        bar.Controls.Add(new Label { Text = "dB", AutoSize = true, Margin = new Padding(3, 6, 0, 3) });
-        bar.Controls.Add(_numThr);
-        bar.Controls.Add(_btnClear);
-        bar.Controls.Add(_chkTop);
-        bar.Controls.Add(_btnSettings);
-        bar.Controls.Add(_btnNew);
-        bar.Controls.Add(_btnHelp);
-        bar.Controls.Add(_btnUpdate);
-
+        // fixed menu in two narrow columns beside the waterfall: the radio on the left, the tools on the right
+        bar.Visible = false;
+        _colL = Column(DockStyle.Left);
+        _colR = Column(DockStyle.Right);
+        _colL.Controls.AddRange(new Control[] { _lblConn, _cmbSrc, _btnConnect, _cmbMode, _cmbBw, Pair(new Label { Text = "dB", AutoSize = true, ForeColor = Color.Gainsboro, Margin = new Padding(0, 4, 4, 0) }, _numThr), _lblSplit });
+        _colR.Controls.AddRange(new Control[] { _btnClear, _chkTop, Pair(_btnSettings, _btnNew, _btnHelp), _lblTest, _lblCty, _lblCluster, _lblRbn, _btnUpdate });
+        _map.ShowMenuHandle = false;
         Controls.Add(_map);
-        Controls.Add(bar);
-        bar.BringToFront();
-        Resize += (_, _) => bar.MaximumSize = new Size(ClientSize.Width, 0);
+        Controls.Add(_colL);
+        Controls.Add(_colR);
+        _map.BringToFront();      // fill the space between the two columns
+        FitButtons();
+    }
+
+    private FlowLayoutPanel _colL = null!, _colR = null!;
+    private int _colInner = 100;
+    private readonly Label _lblTest = new() { AutoSize = true, Text = "TEST", Visible = false, ForeColor = Color.Orange, Margin = new Padding(3, 3, 3, 3) };
+    private readonly Label _lblRbn = new() { AutoSize = true, Text = "RBN", Visible = false, Margin = new Padding(3, 3, 3, 3) };
+
+    private static FlowLayoutPanel Column(DockStyle dock) => new()
+    {
+        Dock = dock, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
+        BackColor = Color.FromArgb(20, 23, 31), Padding = new Padding(4, 4, 4, 4), Width = 112
+    };
+
+    private static FlowLayoutPanel Pair(params Control[] cs)
+    {
+        var p = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, WrapContents = false, AutoSize = true, Margin = new Padding(0), Padding = new Padding(0) };
+        p.Controls.AddRange(cs);
+        return p;
     }
 
     private void PlaceWindow()
@@ -419,6 +443,7 @@ public sealed class MainForm : Form
 
     private void ShowBar(double seconds)
     {
+        if (_colL != null) return;               // fixed menu: nothing to show
         if (!_bar.Visible) { _bar.Visible = true; _bar.BringToFront(); }
         var until = DateTime.UtcNow.AddSeconds(seconds);
         if (until > _barHideAt) _barHideAt = until;
@@ -427,6 +452,7 @@ public sealed class MainForm : Form
     /// <summary>The toolbar appears when the mouse is near the top edge and hides again shortly after it leaves.</summary>
     private void UpdateBar()
     {
+        if (_colL != null) return;
         var p = PointToClient(Cursor.Position);
         bool inside = ClientRectangle.Contains(p);
         var zone = _bar.Visible ? Rectangle.Inflate(_bar.Bounds, 6, 10) : new Rectangle(0, 0, ClientSize.Width, 10);
@@ -435,17 +461,30 @@ public sealed class MainForm : Form
         else if (_bar.Visible && DateTime.UtcNow > _barHideAt) _bar.Visible = false;
     }
 
+    /// <summary>Ghost filter in use: Strong while split is on, the user's own level otherwise (the saved setting is not changed).</summary>
+    private int EffectiveGhost() => _eng.Split ? 2 : _s.GhostFilter;
+
     /// <summary>Toolbar buttons as tall as the drop-down lists next to them (not the taller default button height).</summary>
     private void FitButtons()
     {
         int h = Math.Max(18, _cmbMode.Height);
+        if (_colL != null)
+        {
+            // column width follows the font (Ctrl + wheel); everything inside is as wide as the column
+            int cw = Math.Max(TextRenderer.MeasureText("Disconnetti", Font).Width, TextRenderer.MeasureText("CW+RTTY ▾▾", Font).Width) + 26;
+            _colL.Width = _colR.Width = cw;
+            int inner = cw - 8 - SystemInformation.VerticalScrollBarWidth / 3;
+            foreach (Control c in new Control[] { _cmbSrc, _cmbMode, _cmbBw }) c.Width = inner - 6;
+            _numThr.Width = inner - TextRenderer.MeasureText("dB", Font).Width - 14;
+            _colInner = inner - 6;
+        }
         foreach (var b in new[] { _btnClear, _btnSettings, _btnConnect, _btnNew, _btnHelp, _btnUpdate })
         {
             b.AutoSize = false;
             b.Padding = Padding.Empty;
             b.Margin = new Padding(3, _cmbMode.Margin.Top, 3, _cmbMode.Margin.Bottom);
             b.Height = h;
-            b.Width = b.Text.Length <= 2 ? h + 6 : TextRenderer.MeasureText(b.Text, b.Font).Width + 16;
+            b.Width = b.Text.Length <= 2 ? h + 6 : (_colL != null ? _colInner : TextRenderer.MeasureText(b.Text, b.Font).Width + 16);
         }
     }
 
@@ -519,7 +558,7 @@ public sealed class MainForm : Form
         _eng.CwBandwidthHz = _s.CwBandwidthHz;
         _eng.RttyBandwidthHz = _s.RttyBandwidthHz;
         _eng.MinSnrDb = _s.MinSnrDb;
-        _eng.GhostFilter = _s.GhostFilter;
+        _eng.GhostFilter = EffectiveGhost();
         _eng.UseBandLimits = _s.UseBandLimits;
         _eng.CwSegments = AppSettings.ParseSegments(_s.CwSegments);
         _eng.RttySegments = AppSettings.ParseSegments(_s.RttySegments);
@@ -568,6 +607,7 @@ public sealed class MainForm : Form
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(L.T("Guida (F1)"), null, (_, _) => OpenHelp());
+        menu.Items.Add(L.T("Novità"), null, (_, _) => ShowWhatsNew());
         menu.Items.Add(L.T("Waterfall sulla finestra di decodifica (Home)"), null, (_, _) => _viewCenter = null);
         menu.Items.Add(L.T("Impostazioni…"), null, (_, _) => OpenSettings());
         menu.Items.Add(L.T("Apri nuova sessione"), null, (_, _) => OpenNewSession());
@@ -714,7 +754,7 @@ public sealed class MainForm : Form
     private void OnRadioIq(float[] iq, int n, int fs)
     {
         var r = _radio;
-        _eng.DdsHz = r.DdsHz; _eng.VfoAHz = r.VfoAHz; _eng.VfoBHz = r.VfoBHz; _eng.Split = r.Split && !_s.IsTest;
+        _eng.DdsHz = r.DdsHz; _eng.VfoAHz = r.VfoAHz; _eng.VfoBHz = r.VfoBHz; _eng.Split = r.Split && !_s.IsTest; _eng.GhostFilter = EffectiveGhost();
         Interlocked.Increment(ref _iqBlocks);
         try { if (!_iqQueue.TryAdd((iq, n, fs))) Interlocked.Increment(ref _dspDrops); } catch (InvalidOperationException) { }
     }
@@ -756,7 +796,7 @@ public sealed class MainForm : Form
         var radio = _radio;
         bool up = radio.IsConnected;
         bool iqOn = radio.IqRunning;
-        _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split && !_s.IsTest;
+        _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split && !_s.IsTest; _eng.GhostFilter = EffectiveGhost();
         _lblConn.Text = "● " + radio.Kind + (up && iqOn ? " IQ" : "");
         _lblConn.ForeColor = up ? (iqOn ? Color.LimeGreen : Color.Gold) : Color.IndianRed;
         _btnConnect.Text = up ? L.T("Disconnetti") : L.T("Connetti");
@@ -844,19 +884,26 @@ public sealed class MainForm : Form
         bool cluOn = _s.ClusterEnabled && !_s.RbnEnabled;
         _lblCluster.Visible = cluOn;
         string rbn = !_s.RbnEnabled ? "" : _s.TelnetEnabled && _s.RbnCall.Length > 0 ? $"RBN {SpotManager.RbnSpotter(_s.RbnCall)} · {_telnet.ClientCount}" : L.T("RBN: manca nominativo/telnet");
-        _map.Badges = new[]
-        {
-            (_s.IsTest ? "TEST" : "", Color.Orange),
-            (cluOn ? "● " + cluText : "", cluCol),
-            (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)),
-            (rbn, _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed),
-        };
+        // indicators live in the right-hand column (nothing drawn over the waterfall)
+        _lblTest.Visible = _s.IsTest;
+        _lblRbn.Visible = _s.RbnEnabled;
+        _lblRbn.Text = rbn.Replace(" · ", "\n");
+        _lblRbn.ForeColor = _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed;
+        if (_colL == null)
+            _map.Badges = new[]
+            {
+                (_s.IsTest ? "TEST" : "", Color.Orange),
+                (cluOn ? "● " + cluText : "", cluCol),
+                (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)),
+                (rbn, _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed),
+            };
+        else _map.Badges = Array.Empty<(string, Color)>();
         string clu = "", flt = "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
         string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
         string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
-        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}" + (_viewCenter != null ? L.T(" · vista centrata sullo spot (Home = ripristina)") : "");
+        _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT · Ghost " + L.T("Forte") + " " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}" + (_viewCenter != null ? L.T(" · vista centrata sullo spot (Home = ripristina)") : "");
 
         UpdateBar();
 

@@ -3,6 +3,16 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.4.0-beta1
+
+Pre-release.
+
+- Fixed menu instead of the auto-hiding toolbar, in two narrow columns beside the waterfall: the radio on the left (connect, TCI/Flex, mode, decode width, dB threshold, split state), the tools on the right (clear, always on top, settings, new session, guide, indicators, update). The columns scale with Ctrl + wheel.
+- The TEST, Cluster, CTY FLT ON and RBN indicators moved to the right-hand column, so nothing is drawn over the waterfall.
+- With split on, the ghost-character filter switches to Strong by itself and goes back to your own level when split goes off (the saved setting is not changed).
+- "What's new" window at the first start of a new version, with the changes of this release and of the one before; it can be opened again from the right-click menu.
+- Changelog in English and Italian (CHANGELOG.md, CHANGELOG_IT.md).
+
 ## 1.3.2
 
 - RBN Aggregator output fixed: the Aggregator connected but forwarded no spots. The telnet server now behaves like CW Skimmer Server:
