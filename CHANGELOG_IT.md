@@ -2,6 +2,11 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.5.5
+
+- Bande affollate: quando tutti i decoder (Canali massimi, 40 per default) sono occupati, un nuovo segnale più forte di almeno 6 dB prende il posto del canale più debole che non ha prodotto un nominativo o è in silenzio da 20 s. Prima una banda affollata riempiva tutti i decoder di segnali deboli e le nuove stazioni forti non venivano mai decodificate (per esempio IU1CZF nella sessione TCI). La riga di stato mostra "decoder tutti occupati" quando un segnale non trova ancora un decoder: aumentare Canali massimi (Impostazioni → Decodifica).
+- Controllo di continuità del flusso IQ per tutte le radio (TCI, SmartSDR, SDRconnect): quando arriva meno del 97% dei campioni IQ, la riga di stato mostra "IQ ricevuto NN%" e il log degli spot lo registra. Un flusso IQ incompleto rompe i tempi del Morse, quindi alcune stazioni non vengono decodificate anche se forti.
+
 ## 1.5.4
 
 - Uno spot ora resta finché è in aria il canale del decoder che ha trovato la stazione, qualunque nominativo il canale mostri in quel momento. Una stazione che fa run spesso non trasmette il proprio nominativo a ogni passaggio ("TU", "5NN", il nominativo di chi chiama) e il suo spot veniva cancellato allo scadere del silenzio mentre trasmetteva ancora (per esempio HA8RM a 57 dB, cancellato dopo 26 s).

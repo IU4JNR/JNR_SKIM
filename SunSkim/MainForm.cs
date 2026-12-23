@@ -977,6 +977,7 @@ public sealed class MainForm : Form
         string clu = "", flt = "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
+        if (_eng.ChannelsFull) warn += L.F(" · ⚠ decoder tutti occupati ({0}): aumentare Canali massimi", _eng.MaxChannels);
         string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
         string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
         _map.Status = $"{conn} · A {F(_eng.VfoAHz)}  B {F(_eng.VfoBHz)} · {(split ? "SPLIT · Ghost " + L.T("Forte") + " " : "")}{mode} · {visible} {L.T("stazioni")} · {radio.IqLevel}{lost} · {tel}{clu}{flt} · {mst}{warn}" + (_viewCenter != null ? L.T(" · vista centrata sullo spot (Home = ripristina)") : "");

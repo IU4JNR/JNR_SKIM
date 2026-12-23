@@ -3,6 +3,11 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.5.5
+
+- Busy bands: when every decoder (Max channels, 40 by default) is taken, a new signal at least 6 dB stronger takes the place of the weakest channel that has produced no callsign or has been silent for 20 s. Before, a busy band filled all decoders with weak signals and strong new stations were never decoded (e.g. IU1CZF on the TCI session). The status line shows "all decoders busy" when a signal still finds no decoder: raise Max channels (Settings → Decoding).
+- IQ continuity check for every radio (TCI, SmartSDR, SDRconnect): when less than 97% of the IQ samples arrive, the status line shows "IQ received NN%" and the spot log writes it. Missing IQ breaks the Morse timing, so some stations are not decoded even when strong.
+
 ## 1.5.4
 
 - A spot now stays while the decoder channel that found the station is on the air, whatever callsign the channel shows at that moment. A run station often does not send its own call every over ("TU", "5NN", the caller's call), and its spot was deleted after the silence time while it was still transmitting (e.g. HA8RM at 57 dB, deleted after 26 s).

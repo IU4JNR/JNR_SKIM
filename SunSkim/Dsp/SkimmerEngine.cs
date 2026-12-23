@@ -79,6 +79,10 @@ public sealed class SkimmerEngine
     public DecodeMode Mode { get; set; } = DecodeMode.Cw;
     public double ThresholdDb { get; set; } = 10;
     public int MaxChannels { get; set; } = 40;
+    /// <summary>A signal above the threshold found no free decoder in the last scan (raise Max channels).</summary>
+    public bool ChannelsFull { get; private set; }
+    /// <summary>Weak channels given up for stronger new signals since the start.</summary>
+    public int Evicted;
     public double LingerSec { get; set; } = 20;
     public bool RttyReverse { get; set; }
     public int CallRepeats { get; set; } = 2;
@@ -584,20 +588,32 @@ public sealed class SkimmerEngine
         {
             var order = Enumerable.Range(0, peaks.Count).Where(i => !used[i] && !sideband[i] && peaks[i].snr >= thr)
                 .OrderByDescending(i => peaks[i].snr).ToList();
+            bool full = false;
             foreach (int i in order)
             {
-                if (_channels.Count(c => !c.Outside) >= MaxChannels) break;
                 double f = peaks[i].f;
                 bool nearRtty = _channels.Any(c => c.Mode == SigMode.Rtty && c.RttyConfirmed &&
                     (Math.Abs(c.FreqHz - f) < 25 || Math.Abs(c.SpaceHz - f) < 25));
                 bool nearCw = _channels.Any(c => c.Mode == SigMode.Cw && Math.Abs(c.FreqHz - f) < tol);
                 bool dupBlocked = _dupBlock.Any(b => Math.Abs(b.f - f) < 30);
-                if (!nearRtty && !nearCw && !dupBlocked && Allowed(SigMode.Cw, f, lo, hi))
+                if (nearRtty || nearCw || dupBlocked || !Allowed(SigMode.Cw, f, lo, hi)) continue;
+                if (_channels.Count(c => !c.Outside) >= MaxChannels)
                 {
-                    _channels.Add(NewCw(f, peaks[i].snr, t));
-                    used[i] = true;
+                    // all decoders busy: a clearly stronger new signal takes the place of the weakest channel that
+                    // has not produced a callsign (or has been silent for 20 s). Before, a busy band filled every
+                    // decoder with weak signals and strong new stations were never decoded.
+                    var victim = _channels.Where(c => !c.Outside && c.Mode == SigMode.Cw &&
+                                                      (c.Callsign == null || c.LastChar < 0 || t - c.LastChar > 20) &&
+                                                      c.SnrDb < peaks[i].snr - 6)
+                                          .OrderBy(c => c.SnrDb).FirstOrDefault();
+                    if (victim == null) { full = true; continue; }
+                    _channels.Remove(victim);
+                    Evicted++;
                 }
+                _channels.Add(NewCw(f, peaks[i].snr, t));
+                used[i] = true;
             }
+            ChannelsFull = full;
         }
     }
 

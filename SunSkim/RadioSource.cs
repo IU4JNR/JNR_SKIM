@@ -12,8 +12,30 @@ public sealed class IqLevelMeter
     public double LevelDb => _ms <= 0 ? double.NegativeInfinity : 10 * Math.Log10(_ms);
     public double Peak { get; private set; }
 
+    // IQ continuity: samples received against the nominal rate over 5 s windows. Missing IQ breaks the Morse timing,
+    // so some stations are not decoded even when strong.
+    private long _winSamples;
+    private DateTime _winStart = DateTime.MinValue;
+    /// <summary>Share of IQ samples received in the last 5 s window (1 = none missing; 0 = not measured yet).</summary>
+    public volatile float Received;
+
     public void Update(float[] iq, int rate)
     {
+        var now = DateTime.UtcNow;
+        if (rate != Rate || _winStart == DateTime.MinValue) { _winStart = now; _winSamples = 0; Received = 0; }
+        else
+        {
+            _winSamples += iq.Length / 2;
+            double sec = (now - _winStart).TotalSeconds;
+            if (sec >= 5)
+            {
+                float r = (float)Math.Min(1.0, _winSamples / (rate * sec));
+                if (r < 0.97f && Received >= 0.97f)
+                    SpotManager.Log($"IQ: ricevuto il {r * 100:0}% dei campioni a {rate / 1000} kHz negli ultimi {sec:0} s (flusso IQ incompleto)");
+                Received = r;
+                _winStart = now; _winSamples = 0;
+            }
+        }
         Rate = rate;
         double sum = 0, pk = 0;
         for (int i = 0; i < iq.Length; i++) { double v = iq[i]; sum += v * v; if (Math.Abs(v) > pk) pk = Math.Abs(v); }
@@ -23,7 +45,8 @@ public sealed class IqLevelMeter
     }
 
     public override string ToString() =>
-        Rate == 0 ? "IQ --" : $"IQ {Rate / 1000} kHz {(double.IsFinite(LevelDb) ? LevelDb.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "-inf")} dB";
+        Rate == 0 ? "IQ --" : $"IQ {Rate / 1000} kHz {(double.IsFinite(LevelDb) ? LevelDb.ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "-inf")} dB" +
+                              (Received > 0 && Received < 0.97f ? $" · IQ {L.T("ricevuto")} {Received * 100:0}%" : "");
 }
 
 /// <summary>A radio that supplies an IQ stream and accepts spots / tuning (TCI or SmartSDR).</summary>

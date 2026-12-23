@@ -851,6 +851,43 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Console.WriteLine("    spot log: " + SunSkim.SpotManager.LogPath);
 }
 
+// ---- Test 13e: IQ continuity meter (missing IQ shows in the status line and in the spot log) ----
+{
+    var m = new SunSkim.IqLevelMeter();
+    var blk = new float[2 * 960];                                  // 10 ms at 96 kHz
+    var sw2 = Stopwatch.StartNew();
+    int k = 0;
+    while (sw2.ElapsedMilliseconds < 5300)
+    {
+        if (k++ % 2 == 0) m.Update(blk, 96000);                    // only half the blocks arrive
+        System.Threading.Thread.Sleep(10);
+    }
+    Console.WriteLine($"    {m}");
+    Check(m.Received > 0.2f && m.Received < 0.8f && m.ToString().Contains("%"), "IQ meter reports a stream with missing samples");
+}
+
+// ---- Test 13f: all decoders busy with weak signals: a strong new station still gets one ----
+{
+    double secs2 = 24; int N2 = (int)(secs2 * Fs);
+    var iq2 = new float[2 * N2];
+    var r2 = new Random(5);
+    for (int i = 0; i < 2 * N2; i++) { double u1 = 1.0 - r2.NextDouble(), u2 = r2.NextDouble(); iq2[i] = (float)(0.02 * Math.Sqrt(-2 * Math.Log(u1)) * Math.Cos(2 * Math.PI * u2)); }
+    void Add2(double f, double a, float[] env)
+    {
+        double ph = 0;
+        for (int i = 0; i < N2; i++) { ph += 2 * Math.PI * (f - Dds) / Fs; double v = a * env[Math.Min(i, env.Length - 1)]; if (v == 0) continue; iq2[2 * i] += (float)(v * Math.Cos(ph)); iq2[2 * i + 1] += (float)(v * Math.Sin(ph)); }
+    }
+    for (int w = 0; w < 4; w++) Add2(14_021_000 + w * 1500, 0.006, CwEnvelope("TEST TEST ", 22, secs2, 0.2 + w * 0.1));   // weak, no callsign
+    Add2(14_027_000, 0.04, CwEnvelope("CQ IK2ABC IK2ABC ", 25, secs2, 6.0));                                                // strong, arrives later
+    var e2b = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, Mode = DecodeMode.Cw, MaxChannels = 4 };
+    var got2 = new List<string>();
+    e2b.CallsignFound += c => got2.Add(c.Callsign!);
+    var b2 = new float[2 * 2048];
+    for (int s0 = 0; s0 + 2048 <= N2; s0 += 2048) { Array.Copy(iq2, 2 * s0, b2, 0, b2.Length); e2b.ProcessIq(b2, 2048, Fs); }
+    Console.WriteLine($"    busy decoders: evicted {e2b.Evicted}, calls {string.Join(",", got2.Distinct())}");
+    Check(got2.Contains("IK2ABC") && e2b.Evicted > 0, "all decoders busy with weak signals: a strong new station takes a weak channel's place");
+}
+
 // ---- Test 13b: spot lifetime is the same with RBN on or off ----
 foreach (bool rbnOn in new[] { false, true })
 {
@@ -874,7 +911,7 @@ foreach (bool rbnOn in new[] { false, true })
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("spot log")) && it[0].Lines.Any(l => l.Contains("log degli spot")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("IQ received")) && it[0].Lines.Any(l => l.Contains("IQ ricevuto")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 
