@@ -81,6 +81,7 @@ public static class L
         ["Banda decodificata"] = "Decoded band",
         ["In SDRconnect (1.0.6 o successiva) premere Start e abilitare il WebSocket server (porta 5454) e il Full IQ. "] = "In SDRconnect (1.0.6 or later) press Start and enable the WebSocket server (port 5454) and Full IQ. ",
         ["JNR_SKM decodifica la banda scelta attorno al VFO e la segue quando il VFO si avvicina al bordo. Con SDRconnect non c'è split e gli spot non appaiono sul suo waterfall."] = "JNR_SKM decodes the chosen band around the VFO and follows it when the VFO nears the edge. With SDRconnect there is no split and spots do not appear on its waterfall.",
+        ["Tutti i panadapter usano già un altro canale DAX IQ: assegnare DAX IQ {0} a un panadapter in SmartSDR."] = "Every panadapter already uses another DAX IQ channel: assign DAX IQ {0} to a panadapter in SmartSDR.",
         ["Avviare ExpertSDR3 e abilitare TCI."] = "Start ExpertSDR3 and enable TCI.",
         ["Non connesso a"] = "Not connected to",
         ["Connesso, in attesa del flusso IQ…"] = "Connected, waiting for the IQ stream…",

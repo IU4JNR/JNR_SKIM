@@ -3,6 +3,12 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.5.2
+
+- Spots no longer disappear while the station is still on the air. The 44 WPM limit now acts only when the speed stays above 44 WPM for 8 seconds: a single wild speed reading (weak signal, two stations on one frequency) deleted the spot and hid the label at once, and stopped the callsign from being reported, so some signals seemed not to be decoded.
+- Pile-ups: when several stations take turns on one frequency, a spot stays on while its callsign is still being sent there (e.g. the DX answering "HA8RD 5NN TU VK6LW"); before, the DX spot was deleted 60 s after the label switched to a caller.
+- SmartSDR: a second session (or another program) no longer takes the panadapter away from the first one. When the panadapter already carries another DAX IQ channel, JNR_SKM now uses a panadapter with no DAX IQ channel, or asks you to assign one in SmartSDR; before, it moved the panadapter to its own channel and the other session lost its IQ stream, so its spots disappeared.
+
 ## 1.5.1
 
 - RBN: the same callsign is not sent to the RBN Aggregator again until 10 minutes have passed, unless its frequency has changed by 200 Hz or more (before, a new spot of the same station went out at once).

@@ -144,6 +144,33 @@ public sealed class SpotManager
         lock (_lock) return _sent.ContainsKey(label);
     }
 
+    /// <summary>Spots within 100 Hz of an active channel whose call appears in the last part of that channel's text
+    /// (e.g. the DX sending "HA8RD 5NN TU VK6LW") are kept alive as still on the air.</summary>
+    public void TouchHeard(double freqHz, string text)
+    {
+        string tail = text.Length > 160 ? text[^160..] : text;
+        var now = DateTime.UtcNow;
+        lock (_lock)
+            foreach (var k in _sent.Keys.ToList())
+            {
+                var v = _sent[k];
+                if (k == "5NN" || Math.Abs(v.freq - freqHz) > 100 || !ContainsCall(tail, k)) continue;
+                _sent[k] = (v.freq, v.sent, v.five, now);
+            }
+    }
+
+    private static bool ContainsCall(string text, string call)
+    {
+        for (int i = text.IndexOf(call, StringComparison.Ordinal); i >= 0; i = text.IndexOf(call, i + 1, StringComparison.Ordinal))
+        {
+            bool startOk = i == 0 || !char.IsLetterOrDigit(text[i - 1]);
+            int e = i + call.Length;
+            bool endOk = e >= text.Length || !char.IsLetterOrDigit(text[e]);
+            if (startOk && endOk) return true;
+        }
+        return false;
+    }
+
     /// <summary>The station with this label is still transmitting (called with the decoder's activity).</summary>
     public void Touch(string label, double freqHz)
     {

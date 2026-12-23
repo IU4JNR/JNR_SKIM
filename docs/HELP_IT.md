@@ -102,7 +102,10 @@ a Forte e torna al tuo livello quando lo split si spegne.
 - **Anti-fantasma** (Impostazioni → Decodifica): larghezza filtri, SNR minimo per carattere, filtro parole implausibili
   (Off / Normale / Forte), limiti di banda (CW solo nei segmenti CW, RTTY solo nei segmenti RTTY).
 - **Doppioni**: stesso nominativo su due segnali entro 200 Hz → resta solo il più forte.
-- Le letture CW sopra i **44 WPM** sono rumore: non vengono spottate e lo spot già inviato viene cancellato.
+- Le letture CW sopra i **44 WPM** sono rumore: non vengono spottate e lo spot già inviato viene cancellato quando la
+  velocità resta sopra i 44 WPM per 8 secondi (una sola lettura sbagliata su un segnale debole o in un pile-up non conta).
+- In un pile-up più stazioni condividono una frequenza: uno spot resta finché il suo nominativo viene ancora trasmesso su
+  quella frequenza (per esempio il DX che risponde "HA8RD 5NN TU VK6LW"), anche se l'etichetta mostra un'altra stazione.
 - **Soglia dB**: abbassala per i segnali deboli, alzala se compaiono falsi segnali.
 
 ## Modalità operativa: Nor/DXPed o TEST

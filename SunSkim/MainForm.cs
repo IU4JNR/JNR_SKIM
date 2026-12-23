@@ -977,8 +977,11 @@ public sealed class MainForm : Form
             foreach (var c in snap)
             {
                 // a reading faster than 44 WPM is noise: its spot goes
-                if (c.Mode == SigMode.Cw && c.Callsign != null && c.Wpm > _eng.MaxSpotWpm && _spots.Has(c.Callsign)) { _spots.Remove(c.Callsign, c.FreqHz); continue; }
+                if (c.TooFast && c.Callsign != null && _spots.Has(c.Callsign)) { _spots.Remove(c.Callsign, c.FreqHz); continue; }
                 if (c.LastCharAgo > 5) continue;
+                // pile-up: several stations on one frequency take turns on one channel. A spot whose call is still
+                // in the channel's recent text is still on the air, even if the channel now shows another call.
+                _spots.TouchHeard(c.FreqHz, c.Text);
                 if (c.Callsign != null)
                 {
                     if (_spots.Has(c.Callsign)) _spots.Touch(c.Callsign, c.FreqHz);

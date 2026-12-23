@@ -102,7 +102,10 @@ level when split goes off.
 - **Ghost filter** (Settings → Decoding): filter width, minimum SNR per character, implausible words filter
   (Off / Normal / Strong), band limits (CW only in CW segments, RTTY only in RTTY segments).
 - **Duplicates**: the same call on two signals within 200 Hz → only the strongest is kept.
-- CW readings above **44 WPM** are noise: they are never spotted, and a spot already sent is deleted.
+- CW readings above **44 WPM** are noise: they are never spotted, and a spot already sent is deleted when the speed stays
+  above 44 WPM for 8 seconds (a single wild reading on a weak signal or in a pile-up does not count).
+- In a pile-up several stations share one frequency: a spot stays on while its callsign is still being sent on that
+  frequency (for example the DX answering "HA8RD 5NN TU VK6LW"), even when the label shows another station.
 - **dB threshold**: lower it for weaker signals, raise it if false signals appear.
 
 ## Operating mode: Nor/DXPed or TEST

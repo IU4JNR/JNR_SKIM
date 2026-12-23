@@ -795,6 +795,40 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     bool fastDropped = !wsm.Has("IK2ABC");
     wsm.Spot("IK2ABC", 14_026_000, SigMode.Cw, false, 20, 40);
     Check(fastDropped && wsm.Has("IK2ABC") && SkimmerEngine.DefaultMaxWpm == 44, "CW faster than 44 WPM is never spotted");
+
+    // pile-up on one frequency (IU4JNR log 23/12, 1825.3 kHz): the DX spot stays while its call is still being sent
+    var ps = new SunSkim.AppSettings { TelnetEnabled = false, SendSpots = false, SpotSilenceSec = 1 };
+    var psm = new SunSkim.SpotManager(() => null, () => ps);
+    psm.Spot("VK6LW", 1_825_331, SigMode.Cw, false, 39, 20, true);
+    psm.Spot("HA8RD", 1_825_300, SigMode.Cw, false, 33, 22);
+    System.Threading.Thread.Sleep(1300);
+    psm.TouchHeard(1_825_300, "CQ VK6LW UP HA8RD HA8RD 5NN TU VK6LW ");    // channel now labelled HA8RD
+    psm.Spot("HB9BLQ", 1_826_500, SigMode.Cw, false, 30, 22);
+    psm.TouchHeard(1_826_500, "HB9BLQX ");                                  // not a whole call: no match
+    psm.Expire();
+    Check(psm.Has("VK6LW") && psm.Has("HA8RD"), "pile-up: a spot whose call is still in the channel text is kept alive");
+
+    // one wild speed reading does not delete a station; a speed that stays above 44 WPM does
+    var fch = new SkimChannel { Mode = SigMode.Cw, Cw = new CwDecoder(1000) };   // speed 25: limit -1 makes it "too fast"
+    Check(!fch.TooFast(-1, 1) && !fch.TooFast(-1, 7.9) && fch.TooFast(-1, 9.1) && !fch.TooFast(1000, 9.2),
+          $"speed above the limit deletes a station only after {SkimmerEngine.FastHoldSec:0} s");
+}
+
+// ---- Test 13b: spot lifetime is the same with RBN on or off ----
+foreach (bool rbnOn in new[] { false, true })
+{
+    var ls = new SunSkim.AppSettings { TelnetEnabled = rbnOn, TelnetPort = 7391, RbnEnabled = rbnOn, RbnCall = "IU4JNR", SendSpots = false, SpotSilenceSec = 2 };
+    var lt = rbnOn ? new SunSkim.TelnetServer { AggregatorMode = true } : null;
+    lt?.Start(7391, false);
+    var lsm = new SunSkim.SpotManager(() => null, () => ls, lt);
+    lsm.Spot("VK6LW", 1_825_300, SigMode.Cw, false, 30, 22, true);
+    bool alive = true;
+    for (int i = 0; i < 8; i++) { System.Threading.Thread.Sleep(500); lsm.Touch("VK6LW", 1_825_310); lsm.Expire(); alive &= lsm.Has("VK6LW"); }
+    System.Threading.Thread.Sleep(1200); lsm.Expire();
+    bool early = lsm.Has("VK6LW");
+    System.Threading.Thread.Sleep(1300); lsm.Expire();
+    Check(alive && early && !lsm.Has("VK6LW"), $"RBN {(rbnOn ? "on" : "off")}: spot kept while on the air, deleted only after the silence time");
+    lt?.Stop();
 }
 
 // ---- Test 14: what's new (two languages, this release and the previous one) ----
@@ -803,7 +837,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("SDRconnect")) && it[0].Lines.Any(l => l.Contains("SDRconnect")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("44 WPM")) && it[0].Lines.Any(l => l.Contains("44 WPM")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 

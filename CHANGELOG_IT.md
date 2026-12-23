@@ -2,6 +2,12 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.5.2
+
+- Gli spot non spariscono più mentre la stazione è ancora in aria. Il limite dei 44 WPM ora agisce solo se la velocità resta sopra i 44 WPM per 8 secondi: una sola lettura di velocità sbagliata (segnale debole, due stazioni sulla stessa frequenza) cancellava subito lo spot, nascondeva l'etichetta e impediva di riportare il nominativo, per cui alcuni segnali sembravano non decodificati.
+- Pile-up: quando più stazioni si alternano sulla stessa frequenza, uno spot resta finché il suo nominativo viene ancora trasmesso lì (per esempio il DX che risponde "HA8RD 5NN TU VK6LW"); prima lo spot del DX veniva cancellato 60 s dopo che l'etichetta era passata a un chiamante.
+- SmartSDR: una seconda sessione (o un altro programma) non toglie più il panadapter alla prima. Se il panadapter porta già un altro canale DAX IQ, JNR_SKM usa un panadapter senza DAX IQ oppure chiede di assegnarne uno in SmartSDR; prima spostava il panadapter sul proprio canale e l'altra sessione perdeva il flusso IQ, quindi i suoi spot sparivano.
+
 ## 1.5.1
 
 - RBN: lo stesso nominativo non viene inviato di nuovo a RBN Aggregator prima che siano passati 10 minuti, a meno che la frequenza sia cambiata di almeno 200 Hz (prima un nuovo spot della stessa stazione partiva subito).

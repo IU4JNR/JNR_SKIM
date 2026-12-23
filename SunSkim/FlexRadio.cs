@@ -224,8 +224,14 @@ public sealed class FlexRadio : IRadioSource
             pan = _pans.FirstOrDefault(p => p.Value.DaxIq == ch).Key ?? "";
             if (pan.Length == 0)
             {
+                // only a panadapter with no DAX IQ channel: taking one that carries another channel would cut off
+                // whoever uses it (e.g. another JNR_SKM session on DAX IQ 1)
                 var sl = _slices.Values.FirstOrDefault(x => x.Active) ?? _slices.Values.FirstOrDefault();
-                pan = sl?.Pan.Length > 0 ? sl.Pan : _pans.Keys.FirstOrDefault() ?? "";
+                bool Free(string k) => k.Length > 0 && _pans.TryGetValue(k, out var pp) && pp.DaxIq == 0;
+                pan = sl != null && Free(sl.Pan) ? sl.Pan
+                    : _slices.Values.Select(x => x.Pan).FirstOrDefault(Free) ?? _pans.FirstOrDefault(p => p.Value.DaxIq == 0).Key ?? "";
+                if (pan.Length == 0)
+                    _streamError = L.F("Tutti i panadapter usano già un altro canale DAX IQ: assegnare DAX IQ {0} a un panadapter in SmartSDR.", ch);
             }
         }
         if (pan.Length > 0 && !_pans.Any(p => p.Value.DaxIq == ch))

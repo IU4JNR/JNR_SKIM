@@ -35,13 +35,22 @@ public sealed class SkimChannel
     public string? Callsign => Ta.Callsign;
     public string? PreviousCallsign => Ta.PreviousCallsign;
     public double Wpm => Cw?.Wpm ?? 45.45;
+    internal double FastSince = -1;
+    /// <summary>The speed has stayed above max for FastHoldSec: noise, not a station. A single wild reading
+    /// (weak signal, two stations on the same frequency) does not count.</summary>
+    internal bool TooFast(double max, double now)
+    {
+        if (Mode != SigMode.Cw || Wpm <= max) { FastSince = -1; return false; }
+        if (FastSince < 0) FastSince = now;
+        return now - FastSince >= SkimmerEngine.FastHoldSec;
+    }
     /// <summary>The call last seen calling CQ / TEST / QRZ on this channel (sticky).</summary>
     internal string? CqCall;
 }
 
 public readonly record struct ChannelView(
     int Id, SigMode Mode, double FreqHz, double SnrDb, double Wpm, string Text, string? Callsign,
-    double FiveNnAgo, double LastCharAgo, bool Visible, bool Cq = false);
+    double FiveNnAgo, double LastCharAgo, bool Visible, bool Cq = false, bool TooFast = false);
 
 public sealed class SpectrumFrame
 {
@@ -83,6 +92,8 @@ public sealed class SkimmerEngine
     public Func<string, bool>? IsValidPrefix { get; set; }
     /// <summary>CW copies faster than this are noise, not a station: no spot.</summary>
     public const double DefaultMaxWpm = 44;
+    /// <summary>Seconds the speed must stay above the limit before a station is treated as noise.</summary>
+    public const double FastHoldSec = 8;
     public double MaxSpotWpm { get; set; } = DefaultMaxWpm;
     /// <summary>TEST mode: a call silent longer than this is hidden (0 = off).</summary>
     public double HideSilentSec { get; set; }
@@ -196,12 +207,13 @@ public sealed class SkimmerEngine
                 if (GhostFilter >= 2 && c.Callsign == null) visible = false;
                 if (visible && !Allowed(c)) visible = false;
                 if (c.Outside) visible = false;
-                if (c.Mode == SigMode.Cw && c.Callsign != null && c.Wpm > MaxSpotWpm) visible = false;   // too fast: noise, deleted
+                bool tooFast = c.TooFast(MaxSpotWpm, _time);
+                if (c.Callsign != null && tooFast) visible = false;   // too fast for a while: noise, deleted
                 double fiveAgo = FiveNnAllowed(c.FreqHz) ? _time - c.FiveNnAt : double.PositiveInfinity;
                 double charAgo = c.LastChar < 0 ? double.PositiveInfinity : _time - c.LastChar;
                 if (HideSilentSec > 0 && c.Callsign != null && charAgo > HideSilentSec) visible = false;
                 list.Add(new ChannelView(c.Id, c.Mode, c.FreqHz, c.SnrDb, c.Wpm, c.Text.ToString(), c.Callsign,
-                    fiveAgo, charAgo, visible, IsCalling(c)));
+                    fiveAgo, charAgo, visible, IsCalling(c), tooFast));
             }
             return list;
         }
@@ -726,7 +738,7 @@ public sealed class SkimmerEngine
         bool reportable = ch.Mode == SigMode.Cw ? !ch.FskSuspect : (ch.RttyConfirmed || Mode == DecodeMode.Rtty);
         if (!reportable || ch.Duplicate) return;
         if (!Allowed(ch)) return;                   // country filter: no highlight, no spot
-        if (ch.Mode == SigMode.Cw && ch.Wpm > MaxSpotWpm) return;   // speed estimate gone wild: noise, not a station
+        if (ch.TooFast(MaxSpotWpm, _time)) return;   // speed above the limit for a while: noise, not a station
         if (call && HasStrongerTwin(ch)) { ch.Duplicate = true; return; }   // weaker copy: no spot, removed next cycle
         if (five && FiveNnAllowed(ch.FreqHz))
         {
