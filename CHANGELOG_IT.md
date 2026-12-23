@@ -2,6 +2,12 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.4.0-beta2
+
+Pre-release.
+
+- RBN Aggregator: il banner di accesso ora è esattamente quello di Skimmer Server ("Welcome to the Skimmer Server Telnet cluster port!", poi "Skimmer Server JNR_SKM-x.y is operated by , NOMINATIVO in (LOCATORE)"). Con il banner precedente Aggregator si fermava alla prima riga e non faceva il login (corretto anche nella 1.3.3).
+
 ## 1.4.0-beta1
 
 Pre-release.
@@ -11,6 +17,10 @@ Pre-release.
 - Con lo split attivo il filtro caratteri fantasma passa da solo a Forte e, quando lo split si spegne, torna al livello impostato da te (l'impostazione salvata non cambia).
 - Finestra "Novità" al primo avvio di una nuova versione, con le modifiche di questa release e di quella precedente; si riapre dal menu del tasto destro.
 - Changelog in inglese e in italiano (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.3
+
+- RBN Aggregator: il banner di accesso ora è esattamente quello di Skimmer Server. Con il banner precedente Aggregator si fermava alla prima riga e non faceva il login.
 
 ## 1.3.2
 
