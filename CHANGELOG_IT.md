@@ -2,9 +2,9 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
-## 1.5.0-beta1
+## 1.5
 
-- **Ricevitori SDRplay tramite SDRconnect** (pre-release): nuova sorgente IQ **SDRc** (barra, o Impostazioni → Connessione → SDRconnect). JNR_SKM si collega alla WebSocket API di SDRconnect (porta 5454; SDRconnect 1.0.6 o successiva con WebSocket server e Full IQ attivi), prende il flusso IQ alla velocità del dispositivo e decodifica una banda di 48 / 96 / 192 / 384 kHz attorno al VFO di SDRconnect; la banda segue il VFO quando si avvicina al bordo. Un clic su una stazione sintonizza il VFO. Niente split e niente spot sul waterfall di SDRconnect; telnet, cluster esterno e RBN funzionano come sempre.
+- **JNR_SKM ora funziona anche con SDRconnect**, quindi con i ricevitori SDRplay RSP: nuova sorgente IQ **SDRc** (barra, o Impostazioni → Connessione → SDRconnect). JNR_SKM si collega alla WebSocket API di SDRconnect (porta 5454; SDRconnect 1.0.6 o successiva con WebSocket server e Full IQ attivi), prende il flusso IQ alla velocità del dispositivo e decodifica una banda di 48 / 96 / 192 / 384 kHz attorno al VFO di SDRconnect; la banda segue il VFO quando si avvicina al bordo. Un clic su una stazione sintonizza il VFO. Niente split e niente spot sul waterfall di SDRconnect; telnet, cluster esterno e RBN funzionano come sempre.
 
 ## 1.4
 

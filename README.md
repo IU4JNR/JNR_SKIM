@@ -133,7 +133,7 @@ Choose the IQ source in the toolbar (**TCI / Flex / SDRc**) or in Settings → *
   - IQ sample byte order is detected automatically; lost UDP packets are replaced with silence of the same length so
     Morse timing stays right (8 MB UDP receive buffer; lost packets are shown in the status line).
   - The installer adds the Windows firewall rule; with the portable version allow JNR_SKM when Windows asks.
-- **SDRconnect** (beta) — SDRplay RSP receivers through the SDRconnect WebSocket API (port 5454, SDRconnect 1.0.6 or later,
+- **SDRconnect** — SDRplay RSP receivers through the SDRconnect WebSocket API (port 5454, SDRconnect 1.0.6 or later,
   WebSocket server and Full IQ on). The IQ stream at the device rate is mixed and decimated to a 48–384 kHz band around the
   SDRconnect VFO, which follows the VFO when it nears the edge. A click tunes the VFO; no split, no spots on the SDRconnect display.
   - Diagnostics: the radio traffic is logged to `%APPDATA%\JNR_SKM\smartsdr.log` (right-click → *Open SmartSDR log*).
