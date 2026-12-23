@@ -510,6 +510,7 @@ public sealed class MainForm : Form
         _telnet.AggregatorMode = _s.RbnEnabled;
         _telnet.OperatorCall = _s.RbnCall.Trim().ToUpperInvariant();
         _telnet.OperatorGrid = _s.RbnGrid.Trim().ToUpperInvariant();
+        _telnet.OperatorQth = _cty?.Lookup(_s.RbnCall)?.Name ?? "";
         _telnet.SoftwareVersion = AppVersion();
         _telnet.SkimmedRange = () => (_map.DecodeLo, _map.DecodeHi);
         _spots.IsKnown = c => _master?.Contains(c) ?? false;
@@ -843,13 +844,14 @@ public sealed class MainForm : Form
         }
         bool cluOn = _s.ClusterEnabled && !_s.RbnEnabled;
         _lblCluster.Visible = cluOn;
-        string rbn = !_s.RbnEnabled ? "" : _s.TelnetEnabled && _s.RbnCall.Length > 0 ? $"RBN {SpotManager.RbnSpotter(_s.RbnCall)} · {_telnet.ClientCount}" : L.T("RBN: manca nominativo/telnet");
+        bool rbnReady = _s.TelnetEnabled && _s.RbnCall.Length > 0 && _s.RbnGrid.Trim().Length >= 4;
+        string rbn = !_s.RbnEnabled ? "" : rbnReady ? $"RBN {SpotManager.RbnSpotter(_s.RbnCall)} · {_telnet.ClientCount}" : L.T("RBN: manca nominativo, locatore o telnet");
         _map.Badges = new[]
         {
             (_s.IsTest ? "TEST" : "", Color.Orange),
             (cluOn ? "● " + cluText : "", cluCol),
             (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)),
-            (rbn, _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed),
+            (rbn, _s.RbnEnabled && rbnReady ? Color.LimeGreen : Color.IndianRed),
         };
         string clu = "", flt = "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";

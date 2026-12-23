@@ -3,6 +3,10 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.3.6
+
+- RBN Aggregator: "Primary Skimmer Callsign Or Grid Square Is Invalid" fixed. The operator part of the banner now has every field, as CW Skimmer writes it ("is operated by JNR_SKM, CALL in COUNTRY (GRID)"); with an empty QTH the Aggregator read the grid as the callsign. The locator is now required for the RBN output (the RBN indicator is red without it).
+
 ## 1.3.5
 
 - RBN Aggregator: the sign-in banner has no blank lines any more. The Aggregator stopped reading at the empty line after "Welcome to the Skimmer Server Telnet cluster port!" and never saw the skimmer name and version.

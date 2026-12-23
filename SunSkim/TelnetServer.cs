@@ -23,6 +23,8 @@ public sealed class TelnetServer : IDisposable
     /// <summary>Aggregator mode: operator callsign, locator and program version for the sign-in banner.</summary>
     public string OperatorCall { get; set; } = "";
     public string OperatorGrid { get; set; } = "";
+    /// <summary>Aggregator mode: QTH shown in the banner (the operator's country).</summary>
+    public string OperatorQth { get; set; } = "";
     public string SoftwareVersion { get; set; } = "";
     /// <summary>Program and version the Aggregator is told, in Skimmer Server's own spelling (it checks the version).</summary>
     public const string CompatibleAs = "Skimmer Server v.1.6.0.145";
@@ -115,11 +117,14 @@ public sealed class TelnetServer : IDisposable
         // the program and its version before "is operated by": Aggregator 6.x accepts only CW Skimmer 1.71+ and
         // Skimmer Server 1.3+, written as Skimmer Server writes it ("Skimmer Server v.1.6.0.145"). JNR_SKM goes
         // in the operator-name field, so the node still shows what is really running.
-        string op = OperatorCall.Length > 0 ? OperatorCall : "JNR_SKM";
-        string grid = OperatorGrid.Length > 0 ? $" in ({OperatorGrid})" : "";
+        // The operator part must have every field, as CW Skimmer writes it: "<name>, <call> in <qth> (<grid>)".
+        // With an empty QTH the Aggregator read "(GRID)" as the callsign and found no grid square.
+        string op = OperatorCall.Length > 0 ? OperatorCall : "NOCALL";
+        string grid = OperatorGrid.Length > 0 ? OperatorGrid : "";
+        string qth = OperatorQth.Length > 0 ? OperatorQth : (grid.Length > 0 ? grid : "Unknown");
         // no blank lines: the Aggregator reads the banner line by line and stops at an empty one
         return "Welcome to the Skimmer Server Telnet cluster port!\r\n" +
-               $"{CompatibleAs} is operated by JNR_SKM {SoftwareVersion}, {op}{grid}\r\n" +
+               $"{CompatibleAs} is operated by JNR_SKM, {op} in {qth} ({grid})\r\n" +
                "Please enter your callsign: ";
     }
 

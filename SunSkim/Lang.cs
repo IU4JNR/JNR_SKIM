@@ -195,6 +195,8 @@ public static class L
         ["Uscita per RBN Aggregator (il server telnet si comporta come CW Skimmer)"] = "RBN Aggregator output (the telnet server behaves like CW Skimmer)",
         ["Invia a RBN solo i nominativi presenti in MASTER.DTA"] = "Send to RBN only calls listed in MASTER.DTA",
         ["Riconnetti"] = "Reconnect",
+        ["RBN: manca nominativo, locatore o telnet"] = "RBN: callsign, locator or telnet missing",
+        ["Locatore (obbligatorio, es. JN54AB)"] = "Locator (required, e.g. JN54AB)",
         ["Locatore (es. JN54AB)"] = "Locator (e.g. JN54AB)",
         ["Modalità operativa"] = "Operating mode",
         ["TEST: bordo bianco dopo (s di silenzio)"] = "TEST: white border after (s of silence)",

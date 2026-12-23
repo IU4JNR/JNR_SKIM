@@ -148,7 +148,7 @@ Impostazioni → **Cluster**: host, porta, nominativo di login, comandi facoltat
 RBN accetta spot solo tramite il programma ufficiale **RBN Aggregator**, che legge la porta telnet di uno skimmer.
 
 1. Impostazioni → *Spot / Telnet* → spunta **Uscita per RBN Aggregator** e scrivi il **nominativo del nodo**. Lo spotter
-   diventa `NOMINATIVO-#` (es. `IU4JNR-#`); facoltativamente inserisci il **locatore**. Il server telnet si comporta allora
+   diventa `NOMINATIVO-#` (es. `IU4JNR-#`); inserisci il **locatore** (obbligatorio per Aggregator). Il server telnet si comporta allora
    come CW Skimmer Server: banner di accesso, risposta a `SKIMMER/SETT` (senza, Aggregator non inoltra nulla) e righe di
    spot con SNR, velocità e CQ/DE (`DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z`). Una
    stazione ancora in aria viene ripetuta ogni 10 minuti.
@@ -225,7 +225,7 @@ Le impostazioni sono in `%APPDATA%\JNR_SKM` (`settings.json`, `settings_2.json`�
 | Cluster rosso | host/porta/nominativo; premi Riconnetti; il tooltip mostra l'errore |
 | Il cluster non si attiva | è attiva l'uscita RBN |
 | Indicatore RBN rosso | inserisci il nominativo del nodo e attiva il server telnet |
-| Aggregator collegato ma senza spot | aggiorna alla 1.3.5 o successiva; nella scheda Skimmer Traffic di Aggregator devono comparire la risposta SETT e le righe DX de |
+| Aggregator collegato ma senza spot | aggiorna alla 1.3.6 o successiva; nella scheda Skimmer Traffic di Aggregator devono comparire la risposta SETT e le righe DX de |
 | Flex: pacchetti persi | rete carica; meglio il cavo |
 | Log SmartSDR | tasto destro → Apri log SmartSDR (`%APPDATA%\JNR_SKM\smartsdr.log`) |
 

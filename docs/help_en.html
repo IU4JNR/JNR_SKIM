@@ -182,7 +182,7 @@ and whether the country filter also applies to cluster spots.</p>
 <p>The RBN accepts spots only through the official <strong>RBN Aggregator</strong> program, which reads a skimmer's telnet port.</p>
 <ol>
 <li>Settings → <em>Spot / Telnet</em> → tick <strong>RBN Aggregator output</strong> and enter your <strong>node callsign</strong>. The spotter becomes
-   <code>CALL-#</code> (e.g. <code>IU4JNR-#</code>); optionally enter your <strong>locator</strong>. The telnet server then behaves like CW Skimmer Server:
+   <code>CALL-#</code> (e.g. <code>IU4JNR-#</code>); enter your <strong>locator</strong> (required by the Aggregator). The telnet server then behaves like CW Skimmer Server:
    sign-in banner, answer to <code>SKIMMER/SETT</code> (the Aggregator forwards nothing without it) and spot lines with SNR, speed and
    CQ/DE (<code>DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z</code>). A station still on the air is
    reported again every 10 minutes.</li>
@@ -318,7 +318,7 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 </tr>
 <tr>
 <td>Aggregator connected but no spots</td>
-<td>update to 1.3.5 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines</td>
+<td>update to 1.3.6 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines</td>
 </tr>
 <tr>
 <td>Flex: lost packets</td>

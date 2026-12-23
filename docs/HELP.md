@@ -148,7 +148,7 @@ and whether the country filter also applies to cluster spots.
 The RBN accepts spots only through the official **RBN Aggregator** program, which reads a skimmer's telnet port.
 
 1. Settings → *Spot / Telnet* → tick **RBN Aggregator output** and enter your **node callsign**. The spotter becomes
-   `CALL-#` (e.g. `IU4JNR-#`); optionally enter your **locator**. The telnet server then behaves like CW Skimmer Server:
+   `CALL-#` (e.g. `IU4JNR-#`); enter your **locator** (required by the Aggregator). The telnet server then behaves like CW Skimmer Server:
    sign-in banner, answer to `SKIMMER/SETT` (the Aggregator forwards nothing without it) and spot lines with SNR, speed and
    CQ/DE (`DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z`). A station still on the air is
    reported again every 10 minutes.
@@ -223,7 +223,7 @@ Settings are stored in `%APPDATA%\JNR_SKM` (`settings.json`, `settings_2.json`�
 | Cluster red | host/port/callsign; press Reconnect; the tooltip shows the error |
 | Cluster cannot be enabled | the RBN output is on |
 | RBN indicator red | enter the node callsign and turn on the telnet server |
-| Aggregator connected but no spots | update to 1.3.5 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines |
+| Aggregator connected but no spots | update to 1.3.6 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines |
 | Flex: lost packets | network load; a wired connection is best |
 | SmartSDR log | right-click → Open SmartSDR log (`%APPDATA%\JNR_SKM\smartsdr.log`) |
 
