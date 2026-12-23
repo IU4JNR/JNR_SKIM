@@ -3,6 +3,10 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.3.8
+
+- RBN Aggregator: "Primary Skimmer Callsign Or Grid Square Is Invalid" fixed for good. Skimmer Server writes the operator on two lines ("... is operated by JNR_SKM, CALL" and then "in COUNTRY (GRID)"): the Aggregator takes the callsign as the last word of the first line and the grid square from the second one.
+
 ## 1.3.7
 
 - RBN Aggregator stayed at "Please enter your callsign:": it sends Enter as CR NUL with no LF, and JNR_SKM waited for an LF that never came. A line now also ends with CR alone, so the sign-in and the SKIMMER/SETT answer work.

@@ -225,7 +225,7 @@ Le impostazioni sono in `%APPDATA%\JNR_SKM` (`settings.json`, `settings_2.json`�
 | Cluster rosso | host/porta/nominativo; premi Riconnetti; il tooltip mostra l'errore |
 | Il cluster non si attiva | è attiva l'uscita RBN |
 | Indicatore RBN rosso | inserisci il nominativo del nodo e attiva il server telnet |
-| Aggregator collegato ma senza spot | aggiorna alla 1.3.7 o successiva; nella scheda Skimmer Traffic di Aggregator devono comparire la risposta SETT e le righe DX de |
+| Aggregator collegato ma senza spot | aggiorna alla 1.3.8 o successiva; nella scheda Skimmer Traffic di Aggregator devono comparire la risposta SETT e le righe DX de |
 | Flex: pacchetti persi | rete carica; meglio il cavo |
 | Log SmartSDR | tasto destro → Apri log SmartSDR (`%APPDATA%\JNR_SKM\smartsdr.log`) |
 
