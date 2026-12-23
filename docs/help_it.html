@@ -189,7 +189,7 @@ nominativo. Dallo stesso server passano anche gli spot del cluster esterno (vedi
 <p>RBN accetta spot solo tramite il programma ufficiale <strong>RBN Aggregator</strong>, che legge la porta telnet di uno skimmer.</p>
 <ol>
 <li>Impostazioni → <em>Spot / Telnet</em> → spunta <strong>Uscita per RBN Aggregator</strong> e scrivi il <strong>nominativo del nodo</strong>. Lo spotter
-   diventa <code>NOMINATIVO-#</code> (es. <code>IU4JNR-#</code>); facoltativamente inserisci il <strong>locatore</strong>. Il server telnet si comporta allora
+   diventa <code>NOMINATIVO-#</code> (es. <code>IU4JNR-#</code>); inserisci il <strong>locatore</strong> (obbligatorio per Aggregator). Il server telnet si comporta allora
    come CW Skimmer Server: banner di accesso, risposta a <code>SKIMMER/SETT</code> (senza, Aggregator non inoltra nulla) e righe di
    spot con SNR, velocità e CQ/DE (<code>DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z</code>). Una
    stazione ancora in aria viene ripetuta ogni 10 minuti.</li>
@@ -327,7 +327,7 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 </tr>
 <tr>
 <td>Aggregator collegato ma senza spot</td>
-<td>aggiorna alla 1.3.5 o successiva; nella scheda Skimmer Traffic di Aggregator devono comparire la risposta SETT e le righe DX de</td>
+<td>aggiorna alla 1.3.6 o successiva; nella scheda Skimmer Traffic di Aggregator devono comparire la risposta SETT e le righe DX de</td>
 </tr>
 <tr>
 <td>Flex: pacchetti persi</td>

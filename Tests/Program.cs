@@ -741,7 +741,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(SunSkim.SpotManager.RbnSpotter("iu4jnr") == "IU4JNR-#" && SunSkim.SpotManager.RbnSpotter("IU4JNR-#") == "IU4JNR-#", "RBN spotter name CALL-#");
 
     // telnet server in Aggregator mode: CW Skimmer greeting, spotter CALL-#, only known calls when asked, no 5NN
-    var tr = new SunSkim.TelnetServer { AggregatorMode = true, OperatorCall = "IU4JNR", OperatorGrid = "JN54AB", SoftwareVersion = "1.3.2", SkimmedRange = () => (14_000_000, 14_070_000) };
+    var tr = new SunSkim.TelnetServer { AggregatorMode = true, OperatorCall = "IU4JNR", OperatorGrid = "JN54AB", OperatorQth = "Italy", SoftwareVersion = "1.3.2", SkimmedRange = () => (14_000_000, 14_070_000) };
     tr.Start(7395, false);
     var rs = new SunSkim.AppSettings { TelnetEnabled = true, TelnetPort = 7395, RbnEnabled = true, RbnCall = "iu4jnr", RbnOnlyMaster = true, SendSpots = false };
     var rsm = new SunSkim.SpotManager(() => null, () => rs, tr) { IsKnown = c => c == "IK2ABC" };
@@ -765,7 +765,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     rd.Wait(6000); tr.Stop();
     var rl = lines.Where(l => l.StartsWith("DX de")).ToList();
     foreach (var l in rl) Console.WriteLine("    rbn <- " + l);
-    Check(greet.Contains("Please enter your callsign:") && greet.StartsWith("Welcome to the Skimmer Server Telnet cluster port!\r\nSkimmer Server v.1.6.0.145 is operated by") && !greet.Contains("\r\n\r\n") && greet.Contains("Skimmer Server v.1.6.0.145 is operated by JNR_SKM 1.3.2, IU4JNR in (JN54AB)") &&
+    Check(greet.Contains("Please enter your callsign:") && greet.StartsWith("Welcome to the Skimmer Server Telnet cluster port!\r\nSkimmer Server v.1.6.0.145 is operated by") && !greet.Contains("\r\n\r\n") && greet.Contains("Skimmer Server v.1.6.0.145 is operated by JNR_SKM, IU4JNR in Italy (JN54AB)") &&
           rl.Count == 1 && rl[0].StartsWith("DX de IU4JNR-#:") && rl[0].Contains("IK2ABC") && rl[0].Contains("CQ"),
           "RBN Aggregator output: Skimmer Server greeting, spotter IU4JNR-#, only confirmed known calls, no 5NN");
     Check(lines.Any(l => l.Trim().StartsWith("SETT: vlNormal 14000.0-14070.0")), "RBN: SKIMMER/SETT answered (the Aggregator forwards nothing without it)");
@@ -796,7 +796,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("Skimmer Server")) && it[0].Lines.Any(l => l.Contains("Skimmer Server")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("Aggregator")) && it[0].Lines.Any(l => l.Contains("Aggregator")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 

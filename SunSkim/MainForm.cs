@@ -549,6 +549,7 @@ public sealed class MainForm : Form
         _telnet.AggregatorMode = _s.RbnEnabled;
         _telnet.OperatorCall = _s.RbnCall.Trim().ToUpperInvariant();
         _telnet.OperatorGrid = _s.RbnGrid.Trim().ToUpperInvariant();
+        _telnet.OperatorQth = _cty?.Lookup(_s.RbnCall)?.Name ?? "";
         _telnet.SoftwareVersion = AppVersion();
         _telnet.SkimmedRange = () => (_map.DecodeLo, _map.DecodeHi);
         _spots.IsKnown = c => _master?.Contains(c) ?? false;
@@ -883,19 +884,20 @@ public sealed class MainForm : Form
         }
         bool cluOn = _s.ClusterEnabled && !_s.RbnEnabled;
         _lblCluster.Visible = cluOn;
-        string rbn = !_s.RbnEnabled ? "" : _s.TelnetEnabled && _s.RbnCall.Length > 0 ? $"RBN {SpotManager.RbnSpotter(_s.RbnCall)} · {_telnet.ClientCount}" : L.T("RBN: manca nominativo/telnet");
+        bool rbnReady = _s.TelnetEnabled && _s.RbnCall.Length > 0 && _s.RbnGrid.Trim().Length >= 4;
+        string rbn = !_s.RbnEnabled ? "" : rbnReady ? $"RBN {SpotManager.RbnSpotter(_s.RbnCall)} · {_telnet.ClientCount}" : L.T("RBN: manca nominativo, locatore o telnet");
         // indicators live in the right-hand column (nothing drawn over the waterfall)
         _lblTest.Visible = _s.IsTest;
         _lblRbn.Visible = _s.RbnEnabled;
         _lblRbn.Text = rbn.Replace(" · ", "\n");
-        _lblRbn.ForeColor = _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed;
+        _lblRbn.ForeColor = _s.RbnEnabled && rbnReady ? Color.LimeGreen : Color.IndianRed;
         if (_colL == null)
             _map.Badges = new[]
             {
                 (_s.IsTest ? "TEST" : "", Color.Orange),
                 (cluOn ? "● " + cluText : "", cluCol),
                 (ctyOn ? "CTY FLT ON" : "", Color.FromArgb(90, 190, 255)),
-                (rbn, _s.RbnEnabled && _s.RbnCall.Length > 0 && _s.TelnetEnabled ? Color.LimeGreen : Color.IndianRed),
+                (rbn, _s.RbnEnabled && rbnReady ? Color.LimeGreen : Color.IndianRed),
             };
         else _map.Badges = Array.Empty<(string, Color)>();
         string clu = "", flt = "";

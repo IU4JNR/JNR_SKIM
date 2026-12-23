@@ -199,6 +199,8 @@ public static class L
         ["Novità di JNR_SKM V{0}"] = "What's new in JNR_SKM V{0}",
         ["Nessuna informazione sulle novità."] = "No information about the changes.",
         ["Forte"] = "Strong",
+        ["RBN: manca nominativo, locatore o telnet"] = "RBN: callsign, locator or telnet missing",
+        ["Locatore (obbligatorio, es. JN54AB)"] = "Locator (required, e.g. JN54AB)",
         ["Locatore (es. JN54AB)"] = "Locator (e.g. JN54AB)",
         ["Modalità operativa"] = "Operating mode",
         ["TEST: bordo bianco dopo (s di silenzio)"] = "TEST: white border after (s of silence)",

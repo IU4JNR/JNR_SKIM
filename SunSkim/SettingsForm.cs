@@ -201,7 +201,7 @@ public sealed class SettingsForm : Form
             Header(t, "RBN (Reverse Beacon Network)");
             Full(t, _rbnOn);
             Row(t, L.T("Nominativo del nodo RBN"), _rbnCall);
-            Row(t, L.T("Locatore (es. JN54AB)"), _rbnGrid);
+            Row(t, L.T("Locatore (obbligatorio, es. JN54AB)"), _rbnGrid);
             Full(t, _rbnMaster);
             Full(t, new Label
             {
