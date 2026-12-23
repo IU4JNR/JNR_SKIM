@@ -230,7 +230,7 @@ Settings are stored in `%APPDATA%\JNR_SKM` (`settings.json`, `settings_2.json`â€
 | Cluster red | host/port/callsign; press Reconnect; the tooltip shows the error |
 | Cluster cannot be enabled | the RBN output is on |
 | RBN indicator red | enter the node callsign and turn on the telnet server |
-| Aggregator connected but no spots | update to 1.3.3 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines |
+| Aggregator connected but no spots | update to 1.3.4 or later; on the Aggregator's Skimmer Traffic tab you should see the SETT answer and the DX de lines |
 | Flex: lost packets | network load; a wired connection is best |
 | SmartSDR log | right-click â†’ Open SmartSDR log (`%APPDATA%\JNR_SKM\smartsdr.log`) |
 

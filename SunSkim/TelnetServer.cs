@@ -24,6 +24,8 @@ public sealed class TelnetServer : IDisposable
     public string OperatorCall { get; set; } = "";
     public string OperatorGrid { get; set; } = "";
     public string SoftwareVersion { get; set; } = "";
+    /// <summary>Program and version the Aggregator is told, in Skimmer Server's own spelling (it checks the version).</summary>
+    public const string CompatibleAs = "Skimmer Server v.1.6.0.145";
     /// <summary>Aggregator mode: the segment being skimmed (Hz), for the SETT answer.</summary>
     public Func<(double lo, double hi)>? SkimmedRange { get; set; }
     private readonly LinkedList<string> _history = new();      // for sh/dx
@@ -109,13 +111,14 @@ public sealed class TelnetServer : IDisposable
     private string Banner()
     {
         if (!AggregatorMode) return "JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ";
-        // exactly Skimmer Server's greeting: the Aggregator recognises the skimmer from the first line
-        // ("Welcome to the Skimmer Server Telnet cluster port!") and reads the program name before "is operated by";
-        // name and QTH are left empty, as other third-party skimmers do: "is operated by , CALL in (GRID)"
+        // exactly Skimmer Server's greeting. The Aggregator recognises the skimmer from the first line and reads
+        // the program and its version before "is operated by": Aggregator 6.x accepts only CW Skimmer 1.71+ and
+        // Skimmer Server 1.3+, written as Skimmer Server writes it ("Skimmer Server v.1.6.0.145"). JNR_SKM goes
+        // in the operator-name field, so the node still shows what is really running.
         string op = OperatorCall.Length > 0 ? OperatorCall : "JNR_SKM";
         string grid = OperatorGrid.Length > 0 ? $" in ({OperatorGrid})" : "";
         return "Welcome to the Skimmer Server Telnet cluster port!\r\n\r\n" +
-               $"Skimmer Server JNR_SKM-{SoftwareVersion} is operated by , {op}{grid}\r\n\r\n" +
+               $"{CompatibleAs} is operated by JNR_SKM {SoftwareVersion}, {op}{grid}\r\n\r\n" +
                "Please enter your callsign: ";
     }
 

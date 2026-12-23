@@ -3,6 +3,12 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.4.0-beta3
+
+Pre-release.
+
+- RBN Aggregator 6.7 refused JNR_SKM ("works only with CW Skimmer 1.71 or later and Skimmer Server 1.3 or later"): the banner now names the Skimmer Server version the Aggregator checks, in Skimmer Server's own spelling ("Skimmer Server v.1.6.0.145 is operated by JNR_SKM x.y, CALL in (GRID)"), with JNR_SKM and its version in the operator field. (Also in 1.3.4.)
+
 ## 1.4.0-beta2
 
 Pre-release.
@@ -18,6 +24,10 @@ Pre-release.
 - With split on, the ghost-character filter switches to Strong by itself and goes back to your own level when split goes off (the saved setting is not changed).
 - "What's new" window at the first start of a new version, with the changes of this release and of the one before; it can be opened again from the right-click menu.
 - Changelog in English and Italian (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.4
+
+- RBN Aggregator 6.7 refused JNR_SKM ("works only with CW Skimmer 1.71 or later and Skimmer Server 1.3 or later"): the banner now names the Skimmer Server version the Aggregator checks, in Skimmer Server's own spelling ("Skimmer Server v.1.6.0.145 is operated by JNR_SKM x.y, CALL in (GRID)"), with JNR_SKM and its version in the operator field.
 
 ## 1.3.3
 
