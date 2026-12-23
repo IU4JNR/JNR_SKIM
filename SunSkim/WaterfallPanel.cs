@@ -352,11 +352,11 @@ public sealed class WaterfallPanel : Control
                 g.DrawLine(lp, fx, labTop, rect.Left + rect.Width / 2f, rect.Top);
             Color bg = five ? (blink ? FiveNnColor : Blend(FiveNnColor, Color.Black, 0.55))
                             : Blend(mc, Color.FromArgb(14, 16, 22), 0.8);
-            using (var path = Rounded(rect, 5))
-            using (var bb = new SolidBrush(bg))
             // a callsign read but not confirmed yet: blinking box; confirmed: steady box
             bool unconfirmed = c.Callsign == null && c.Candidate != null && !five;
             Color border = silent ? Color.White : five ? Color.Yellow : unconfirmed ? (blink ? Color.White : bg) : mc;
+            using (var path = Rounded(rect, 5))
+            using (var bb = new SolidBrush(bg))
             using (var bp = new Pen(border, silent || five || unconfirmed ? 2f : 1f))
             {
                 g.FillPath(bb, path);
