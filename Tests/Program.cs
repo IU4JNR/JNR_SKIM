@@ -754,7 +754,8 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         while (!sb3.ToString().Contains("callsign:")) sb3.Append((char)r.Read());
         greet = sb3.ToString();
         // the Aggregator asks SKIMMER/SETT, even before signing in, then signs in
-        var wb = System.Text.Encoding.ASCII.GetBytes("SKIMMER/SETT\r\nIU4JNR\r\n"); stm.Write(wb, 0, wb.Length);
+        // ...with Enter sent as CR NUL and no LF, as the Aggregator does
+        var wb = System.Text.Encoding.ASCII.GetBytes("SKIMMER/SETT\r\0IU4JNR\r\0"); stm.Write(wb, 0, wb.Length);
         stm.ReadTimeout = 3000;
         try { string? l; while ((l = r.ReadLine()) != null) lines.Enqueue(l); } catch { }
     });
