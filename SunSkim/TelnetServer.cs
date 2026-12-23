@@ -117,8 +117,9 @@ public sealed class TelnetServer : IDisposable
         // in the operator-name field, so the node still shows what is really running.
         string op = OperatorCall.Length > 0 ? OperatorCall : "JNR_SKM";
         string grid = OperatorGrid.Length > 0 ? $" in ({OperatorGrid})" : "";
-        return "Welcome to the Skimmer Server Telnet cluster port!\r\n\r\n" +
-               $"{CompatibleAs} is operated by JNR_SKM {SoftwareVersion}, {op}{grid}\r\n\r\n" +
+        // no blank lines: the Aggregator reads the banner line by line and stops at an empty one
+        return "Welcome to the Skimmer Server Telnet cluster port!\r\n" +
+               $"{CompatibleAs} is operated by JNR_SKM {SoftwareVersion}, {op}{grid}\r\n" +
                "Please enter your callsign: ";
     }
 
