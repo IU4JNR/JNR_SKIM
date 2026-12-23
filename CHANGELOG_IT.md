@@ -2,6 +2,10 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.5.3
+
+- Lo spot di una stazione forte non viene più cancellato da un suo "fantasma" debole. Un decoder a 20 Hz da un segnale forte può leggere lo stesso nominativo a pochi dB e con una velocità assurda; quando quel fantasma superava i 44 WPM, o la sua copia cambiava, cancellava lo spot della stazione vera, che tornava poco dopo con i valori del fantasma (per esempio S53R: 46 dB, cancellato dopo 26 s, ritornato a 2 dB). Ora uno spot viene cancellato in questo modo solo se nessun altro canale entro 300 Hz decodifica ancora quel nominativo o lo ha ancora nel suo testo.
+
 ## 1.5.2
 
 - Gli spot non spariscono più mentre la stazione è ancora in aria. Il limite dei 44 WPM ora agisce solo se la velocità resta sopra i 44 WPM per 8 secondi: una sola lettura di velocità sbagliata (segnale debole, due stazioni sulla stessa frequenza) cancellava subito lo spot, nascondeva l'etichetta e impediva di riportare il nominativo, per cui alcuni segnali sembravano non decodificati.

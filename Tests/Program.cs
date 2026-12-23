@@ -814,6 +814,19 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
           $"speed above the limit deletes a station only after {SkimmerEngine.FastHoldSec:0} s");
 }
 
+// ---- Test 13c: a weak ghost of a strong station does not delete its spot (IU4JNR log 23/12, S53R 3506.587 / 3506.608) ----
+{
+    var real = new ChannelView(1, SigMode.Cw, 3_506_587, 46, 25, "CQ S53R S53R", "S53R", double.PositiveInfinity, 0.5, true, true, false);
+    var ghost = new ChannelView(2, SigMode.Cw, 3_506_608, 2, 52, "S53R E", "S53R", double.PositiveInfinity, 0.5, true, false, true);
+    var snapG = new List<ChannelView> { real, ghost };
+    Check(SunSkim.SpotManager.StillHeard(snapG, "S53R", ghost.FreqHz, ghost.Id) && !SunSkim.SpotManager.StillHeard(snapG, "S53R", real.FreqHz, real.Id) &&
+          !SunSkim.SpotManager.StillHeard(new List<ChannelView> { ghost }, "S53R", ghost.FreqHz, ghost.Id),
+          "a too-fast ghost 21 Hz from the real station does not delete the station's spot");
+    var working = real with { Callsign = "LZ1FA", Text = "CQ S53R LZ1FA 5NN TU S53R" };     // the real channel now shows the station it works
+    Check(SunSkim.SpotManager.StillHeard(new List<ChannelView> { working, ghost }, "S53R", ghost.FreqHz, ghost.Id),
+          "...also when the real channel shows the call of the station it is working");
+}
+
 // ---- Test 13b: spot lifetime is the same with RBN on or off ----
 foreach (bool rbnOn in new[] { false, true })
 {

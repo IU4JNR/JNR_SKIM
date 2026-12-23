@@ -144,6 +144,12 @@ public sealed class SpotManager
         lock (_lock) return _sent.ContainsKey(label);
     }
 
+    /// <summary>Another channel within 300 Hz still decodes this call at a sane speed: the spot belongs to that one,
+    /// so a weak ghost of the station (wild speed, a busted copy) must not delete it.</summary>
+    public static bool StillHeard(IEnumerable<ChannelView> snap, string call, double freqHz, int exceptId) =>
+        snap.Any(c => c.Id != exceptId && !c.TooFast && c.LastCharAgo <= 30 && Math.Abs(c.FreqHz - freqHz) < 300 &&
+                      (c.Callsign == call || ContainsCall(c.Text.Length > 160 ? c.Text[^160..] : c.Text, call)));
+
     /// <summary>Spots within 100 Hz of an active channel whose call appears in the last part of that channel's text
     /// (e.g. the DX sending "HA8RD 5NN TU VK6LW") are kept alive as still on the air.</summary>
     public void TouchHeard(double freqHz, string text)

@@ -3,6 +3,10 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.5.3
+
+- A strong station's spot is no longer deleted by a weak ghost of it. A decoder 20 Hz from a strong signal can pick up the same callsign at a few dB with a wild speed reading; when that ghost went above 44 WPM, or its copy changed, it deleted the real station's spot, which came back a moment later with the ghost's values (e.g. S53R: 46 dB, deleted after 26 s, back at 2 dB). Now a spot is deleted that way only when no other channel within 300 Hz still decodes that callsign or still has it in its text.
+
 ## 1.5.2
 
 - Spots no longer disappear while the station is still on the air. The 44 WPM limit now acts only when the speed stays above 44 WPM for 8 seconds: a single wild speed reading (weak signal, two stations on one frequency) deleted the spot and hid the label at once, and stopped the callsign from being reported, so some signals seemed not to be decoded.

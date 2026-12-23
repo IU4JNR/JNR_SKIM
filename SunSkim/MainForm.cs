@@ -62,6 +62,9 @@ public sealed class MainForm : Form
     private DateTime _alertUntil = DateTime.MinValue;
     private bool _alertIs5nn;
     private DateTime _lastExpire = DateTime.UtcNow;
+    /// <summary>Last engine snapshot (UI thread), used to see whether another channel still carries a call.</summary>
+    private volatile List<ChannelView> _lastSnap = new();
+
 
     private static readonly int[] BwChoices = { 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000 };
 
@@ -723,7 +726,9 @@ public sealed class MainForm : Form
             bool cq = tail.Contains("CQ") || tail.Contains("TEST") || tail.Contains("QRZ");
             bool calling = _eng.IsCallingCq(ch);
             // the vote replaced a partial/busted copy: its spot goes away at once
-            if (ch.PreviousCallsign is { } prev && TextAnalyzer.Related(prev, ch.Callsign!)) _spots.Remove(prev, ch.FreqHz);
+            // ...unless another channel (the real station, when this one is a weak ghost of it) still decodes that call
+            if (ch.PreviousCallsign is { } prev && TextAnalyzer.Related(prev, ch.Callsign!) && !SpotManager.StillHeard(_lastSnap, prev, ch.FreqHz, ch.Id))
+                _spots.Remove(prev, ch.FreqHz);
             // TEST mode: only stations calling CQ / TEST / QRZ are spotted (the rest is picked up once they call)
             if (_s.IsTest && !calling) return;
             _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq || calling);
@@ -901,6 +906,7 @@ public sealed class MainForm : Form
         _spots.UpdateMarkers(split && _eng.DdsHz > 0, lo, hi);
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);
         var snap = _eng.Snapshot();
+        _lastSnap = snap;
         _map.Channels = snap;
         string hint = radio.Kind == "Flex"
             ? L.F("Avviare SmartSDR e assegnare DAX IQ {0} al panadapter.", _s.FlexDaxIqChannel)
@@ -977,7 +983,12 @@ public sealed class MainForm : Form
             foreach (var c in snap)
             {
                 // a reading faster than 44 WPM is noise: its spot goes
-                if (c.TooFast && c.Callsign != null && _spots.Has(c.Callsign)) { _spots.Remove(c.Callsign, c.FreqHz); continue; }
+                // (a weak ghost of a strong station, 20 Hz away, can read wild speeds: it does not delete the station's spot)
+                if (c.TooFast && c.Callsign != null)
+                {
+                    if (_spots.Has(c.Callsign) && !SpotManager.StillHeard(snap, c.Callsign, c.FreqHz, c.Id)) _spots.Remove(c.Callsign, c.FreqHz);
+                    continue;
+                }
                 if (c.LastCharAgo > 5) continue;
                 // pile-up: several stations on one frequency take turns on one channel. A spot whose call is still
                 // in the channel's recent text is still on the air, even if the channel now shows another call.
