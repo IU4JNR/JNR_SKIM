@@ -3,6 +3,12 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.4.0-beta4
+
+Pre-release.
+
+- RBN Aggregator: the sign-in banner has no blank lines any more. The Aggregator stopped reading at the empty line after "Welcome to the Skimmer Server Telnet cluster port!" and never saw the skimmer name and version. (Also in 1.3.5.)
+
 ## 1.4.0-beta3
 
 Pre-release.
@@ -24,6 +30,10 @@ Pre-release.
 - With split on, the ghost-character filter switches to Strong by itself and goes back to your own level when split goes off (the saved setting is not changed).
 - "What's new" window at the first start of a new version, with the changes of this release and of the one before; it can be opened again from the right-click menu.
 - Changelog in English and Italian (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.5
+
+- RBN Aggregator: the sign-in banner has no blank lines any more. The Aggregator stopped reading at the empty line after "Welcome to the Skimmer Server Telnet cluster port!" and never saw the skimmer name and version.
 
 ## 1.3.4
 
