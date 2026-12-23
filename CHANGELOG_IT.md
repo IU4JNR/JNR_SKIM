@@ -2,6 +2,12 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 1.4.0-beta6
+
+Pre-release.
+
+- RBN Aggregator restava fermo su "Please enter your callsign:": invia l'Invio come CR NUL senza LF, e JNR_SKM aspettava un LF che non arrivava mai. Ora una riga finisce anche con il solo CR, così login e risposta a SKIMMER/SETT funzionano. (Anche nella 1.3.7.)
+
 ## 1.4.0-beta5
 
 Pre-release.
@@ -35,6 +41,10 @@ Pre-release.
 - Con lo split attivo il filtro caratteri fantasma passa da solo a Forte e, quando lo split si spegne, torna al livello impostato da te (l'impostazione salvata non cambia).
 - Finestra "Novità" al primo avvio di una nuova versione, con le modifiche di questa release e di quella precedente; si riapre dal menu del tasto destro.
 - Changelog in inglese e in italiano (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.7
+
+- RBN Aggregator restava fermo su "Please enter your callsign:": invia l'Invio come CR NUL senza LF, e JNR_SKM aspettava un LF che non arrivava mai. Ora una riga finisce anche con il solo CR, così login e risposta a SKIMMER/SETT funzionano.
 
 ## 1.3.6
 

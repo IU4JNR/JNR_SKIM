@@ -249,8 +249,10 @@ public sealed class TelnetServer : IDisposable
             byte b = one[0];
             if (iac > 0) { iac--; if (iac == 1 && b < 251) iac = 0; continue; }
             if (b == 255) { iac = 2; continue; }
-            if (b == '\n') return sb.ToString();
-            if (b == '\r' || b == 0) continue;
+            // a line ends with LF, or with CR alone: the RBN Aggregator sends Enter as CR NUL (telnet NVT), no LF.
+            // The LF of a CR LF pair then gives an empty line, which the callers skip.
+            if (b == '\n' || b == '\r') return sb.ToString();
+            if (b == 0) continue;
             if (b >= 32 && b < 127 && sb.Length < 200) sb.Append((char)b);
         }
     }

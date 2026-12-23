@@ -3,6 +3,12 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.4.0-beta6
+
+Pre-release.
+
+- RBN Aggregator stayed at "Please enter your callsign:": it sends Enter as CR NUL with no LF, and JNR_SKM waited for an LF that never came. A line now also ends with CR alone, so the sign-in and the SKIMMER/SETT answer work. (Also in 1.3.7.)
+
 ## 1.4.0-beta5
 
 Pre-release.
@@ -36,6 +42,10 @@ Pre-release.
 - With split on, the ghost-character filter switches to Strong by itself and goes back to your own level when split goes off (the saved setting is not changed).
 - "What's new" window at the first start of a new version, with the changes of this release and of the one before; it can be opened again from the right-click menu.
 - Changelog in English and Italian (CHANGELOG.md, CHANGELOG_IT.md).
+
+## 1.3.7
+
+- RBN Aggregator stayed at "Please enter your callsign:": it sends Enter as CR NUL with no LF, and JNR_SKM waited for an LF that never came. A line now also ends with CR alone, so the sign-in and the SKIMMER/SETT answer work.
 
 ## 1.3.6
 
