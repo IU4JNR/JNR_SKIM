@@ -99,6 +99,7 @@ public sealed class AppSettings
     public bool RbnEnabled { get; set; } = false;
     public string RbnCall { get; set; } = "";
     public bool RbnOnlyMaster { get; set; } = false;
+    public string RbnGrid { get; set; } = "";            // locator shown in the skimmer banner (e.g. JN54AB)
 
     /// <summary>Rows of callsigns under the waterfall (1–12).</summary>
     public int LabelRows { get; set; } = 3;

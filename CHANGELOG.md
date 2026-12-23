@@ -3,6 +3,14 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 1.3.2
+
+- RBN Aggregator output fixed: the Aggregator connected but forwarded no spots. The telnet server now behaves like CW Skimmer Server:
+  - sign-in banner "Skimmer Server JNR_SKM-x.y is operated by CALL" (optional locator in Settings);
+  - answers SKIMMER/SETT, also before sign-in (the Aggregator forwards nothing from a skimmer that does not answer it);
+  - spot lines with the SNR first and no mode ("29 dB  34 WPM  CQ", or DE for a station that is not calling), in fixed columns;
+  - a station still on the air is reported again every 10 minutes; sh/dx replays the last spots.
+
 ## 1.3.1
 
 - Callsign labels are stable: each keeps its row while it stays visible, and none disappears when zooming (Ctrl + wheel) or when rows are full.

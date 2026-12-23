@@ -741,7 +741,7 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     Check(SunSkim.SpotManager.RbnSpotter("iu4jnr") == "IU4JNR-#" && SunSkim.SpotManager.RbnSpotter("IU4JNR-#") == "IU4JNR-#", "RBN spotter name CALL-#");
 
     // telnet server in Aggregator mode: CW Skimmer greeting, spotter CALL-#, only known calls when asked, no 5NN
-    var tr = new SunSkim.TelnetServer { AggregatorMode = true };
+    var tr = new SunSkim.TelnetServer { AggregatorMode = true, OperatorCall = "IU4JNR", OperatorGrid = "JN54AB", SoftwareVersion = "1.3.2", SkimmedRange = () => (14_000_000, 14_070_000) };
     tr.Start(7395, false);
     var rs = new SunSkim.AppSettings { TelnetEnabled = true, TelnetPort = 7395, RbnEnabled = true, RbnCall = "iu4jnr", RbnOnlyMaster = true, SendSpots = false };
     var rsm = new SunSkim.SpotManager(() => null, () => rs, tr) { IsKnown = c => c == "IK2ABC" };
@@ -753,7 +753,8 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
         var sb3 = new System.Text.StringBuilder();
         while (!sb3.ToString().Contains("callsign:")) sb3.Append((char)r.Read());
         greet = sb3.ToString();
-        var wb = System.Text.Encoding.ASCII.GetBytes("IU4JNR\r\n"); stm.Write(wb, 0, wb.Length);
+        // the Aggregator asks SKIMMER/SETT, even before signing in, then signs in
+        var wb = System.Text.Encoding.ASCII.GetBytes("SKIMMER/SETT\r\nIU4JNR\r\n"); stm.Write(wb, 0, wb.Length);
         stm.ReadTimeout = 3000;
         try { string? l; while ((l = r.ReadLine()) != null) lines.Enqueue(l); } catch { }
     });
@@ -764,8 +765,13 @@ Check(c3.Contains("W1AW"), "W1AW decoded without split");
     rd.Wait(6000); tr.Stop();
     var rl = lines.Where(l => l.StartsWith("DX de")).ToList();
     foreach (var l in rl) Console.WriteLine("    rbn <- " + l);
-    Check(greet.Contains("Please enter your callsign:") && rl.Count == 1 && rl[0].StartsWith("DX de IU4JNR-#:") && rl[0].Contains("IK2ABC") && rl[0].Contains("CQ"),
-          "RBN Aggregator output: CW Skimmer greeting, spotter IU4JNR-#, only confirmed known calls, no 5NN");
+    Check(greet.Contains("Please enter your callsign:") && greet.Contains("Skimmer Server JNR_SKM-1.3.2 is operated by IU4JNR") &&
+          rl.Count == 1 && rl[0].StartsWith("DX de IU4JNR-#:") && rl[0].Contains("IK2ABC") && rl[0].Contains("CQ"),
+          "RBN Aggregator output: Skimmer Server greeting, spotter IU4JNR-#, only confirmed known calls, no 5NN");
+    Check(lines.Any(l => l.Trim().StartsWith("SETT: vlNormal 14000.0-14070.0")), "RBN: SKIMMER/SETT answered (the Aggregator forwards nothing without it)");
+    // SNR first and no mode, time at column 70, like CW Skimmer: "DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ   1634Z"
+    Check(rl.Count == 1 && !rl[0].Contains(" CW ") && System.Text.RegularExpressions.Regex.IsMatch(rl[0].Substring(39), @"^\s*29 dB  34 WPM  CQ\s+\d{4}Z$") &&
+          rl[0].Length == 75 && rl[0][74] == 'Z', "RBN: spot line in CW Skimmer layout (SNR before speed, no mode, fixed columns)");
 }
 
 // ---- Test 13: stable labels, 44 WPM limit ----

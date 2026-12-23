@@ -98,6 +98,14 @@ public sealed class SpotManager
         bool rbnOk = !s.RbnEnabled || (label != "5NN" && (!s.RbnOnlyMaster || (IsKnown?.Invoke(label) ?? false)));
         if (_telnet != null && s.TelnetEnabled && label != "5NN" && rbnOk)
         {
+            if (s.RbnEnabled)
+            {
+                // CW Skimmer / Skimmer Server line, as the RBN Aggregator reads it: SNR first, no mode, CQ or DE
+                var r = (freqHz, mode, snrDb, wpm, cq || fiveNn, now);
+                lock (_lock) _rbn[label] = r;
+                SendRbn(s, label, r);
+                return;
+            }
             string comment = mode == SigMode.Cw
                 ? string.Format(CultureInfo.InvariantCulture, "CW {0,3:0} dB {1,3:0} WPM {2}", snrDb, wpm, fiveNn ? "5NN" : cq ? "CQ" : "")
                 : string.Format(CultureInfo.InvariantCulture, "RTTY {0,3:0} dB 45 BPS {1}", snrDb, fiveNn ? "599" : cq ? "CQ" : "");
@@ -106,6 +114,16 @@ public sealed class SpotManager
                 : string.IsNullOrWhiteSpace(s.TelnetSpotter) ? "JNRSKM-#" : s.TelnetSpotter.Trim().ToUpperInvariant();
             _telnet.Broadcast(TelnetServer.FormatSpot(spotter, freqHz, label, comment.TrimEnd(), now));
         }
+    }
+
+    private readonly Dictionary<string, (double freq, SigMode mode, double snr, double wpm, bool cq, DateTime last)> _rbn = new();
+
+    private void SendRbn(AppSettings s, string label, (double freq, SigMode mode, double snr, double wpm, bool cq, DateTime last) r)
+    {
+        string comment = TelnetServer.SkimmerComment(r.snr, r.mode == SigMode.Cw ? r.wpm : 45, r.mode == SigMode.Rtty, r.cq ? "CQ" : "DE");
+        string spotter = !string.IsNullOrWhiteSpace(s.RbnCall) ? RbnSpotter(s.RbnCall)
+                       : string.IsNullOrWhiteSpace(s.TelnetSpotter) ? "JNRSKM-#" : s.TelnetSpotter.Trim().ToUpperInvariant();
+        _telnet!.Broadcast(TelnetServer.FormatSpot(spotter, r.freq, label, comment, DateTime.UtcNow));
     }
 
     public bool Has(string label)
@@ -121,12 +139,24 @@ public sealed class SpotManager
         lock (_lock)
             if (_sent.TryGetValue(label, out var v) && Math.Abs(v.freq - freqHz) < 300)
                 _sent[label] = (v.freq, v.sent, v.five, DateTime.UtcNow);
+        // RBN: a station still on the air is reported again every 10 minutes, as CW Skimmer does
+        var s = _settings();
+        (double freq, SigMode mode, double snr, double wpm, bool cq, DateTime last) r;
+        lock (_lock)
+        {
+            if (!s.RbnEnabled || _telnet == null || !s.TelnetEnabled || !_rbn.TryGetValue(label, out r) ||
+                DateTime.UtcNow - r.last < TimeSpan.FromMinutes(10)) return;
+            r = (freqHz, r.mode, r.snr, r.wpm, r.cq, DateTime.UtcNow);
+            _rbn[label] = r;
+        }
+        SendRbn(s, label, r);
     }
 
     /// <summary>Delete spots older than the configured lifetime, or whose station has been silent too long.</summary>
     public void Expire()
     {
         var s = _settings();
+        lock (_lock) foreach (var k in _rbn.Where(kv => DateTime.UtcNow - kv.Value.last > TimeSpan.FromHours(1)).Select(kv => kv.Key).ToList()) _rbn.Remove(k);
         var life = TimeSpan.FromMinutes(Math.Max(1, s.SpotLifetimeMin));
         int silenceSec = s.EffectiveSilenceSec;
         var silence = TimeSpan.FromSeconds(silenceSec);

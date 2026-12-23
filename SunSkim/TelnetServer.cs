@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -17,8 +18,15 @@ namespace SunSkim;
 /// </summary>
 public sealed class TelnetServer : IDisposable
 {
-    /// <summary>Behave like CW Skimmer's telnet port, for the RBN Aggregator.</summary>
+    /// <summary>Behave like CW Skimmer Server's telnet port, for the RBN Aggregator.</summary>
     public bool AggregatorMode { get; set; }
+    /// <summary>Aggregator mode: operator callsign, locator and program version for the sign-in banner.</summary>
+    public string OperatorCall { get; set; } = "";
+    public string OperatorGrid { get; set; } = "";
+    public string SoftwareVersion { get; set; } = "";
+    /// <summary>Aggregator mode: the segment being skimmed (Hz), for the SETT answer.</summary>
+    public Func<(double lo, double hi)>? SkimmedRange { get; set; }
+    private readonly LinkedList<string> _history = new();      // for sh/dx
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private readonly List<Client> _clients = new();
@@ -72,8 +80,62 @@ public sealed class TelnetServer : IDisposable
     {
         if (!line.EndsWith("\r\n")) line += "\r\n";
         lock (_lock)
+        {
+            _history.AddLast(line);
+            while (_history.Count > 100) _history.RemoveFirst();
             foreach (var c in _clients)
                 if (c.LoggedIn) c.Out.Writer.TryWrite(line);
+        }
+    }
+
+    /// <summary>
+    /// The comment of a skimmer spot as CW Skimmer / Skimmer Server write it and the RBN Aggregator reads it:
+    /// SNR first, no mode ("  23 dB  25 WPM  CQ"). A line with the mode before the SNR is RBN's own layout and
+    /// the Aggregator ignores it.
+    /// </summary>
+    public static string SkimmerComment(double snrDb, double speed, bool rtty, string kind) =>
+        string.Format(CultureInfo.InvariantCulture, "{0,4:0} dB  {1,2:0} {2}  {3}", snrDb, speed, rtty ? "BPS" : "WPM", kind);
+
+    /// <summary>Answer to SKIMMER/SETT (the Aggregator forwards nothing without it): "SETT: vlNormal 7000.0-7040.0".</summary>
+    public string SettReply()
+    {
+        var r = SkimmedRange?.Invoke() ?? (0, 0);
+        string seg = r.hi > r.lo && r.lo > 0
+            ? string.Format(CultureInfo.InvariantCulture, "{0:0.0}-{1:0.0}", r.lo / 1000.0, r.hi / 1000.0)
+            : "";
+        return ("SETT: vlNormal " + seg).TrimEnd();
+    }
+
+    private string Banner()
+    {
+        if (!AggregatorMode) return "JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ";
+        // CW Skimmer Server's greeting: the Aggregator reads the program name before "is operated by"
+        string op = OperatorCall.Length > 0 ? OperatorCall : "JNR_SKM";
+        string where = OperatorGrid.Length > 0 ? $" in {OperatorGrid} ({OperatorGrid})" : "";
+        return $"Welcome to the JNR_SKM Telnet cluster port!\r\n\r\nSkimmer Server JNR_SKM-{SoftwareVersion} is operated by {op}{where}\r\n\r\nPlease enter your callsign: ";
+    }
+
+    private string Prompt(string who) => AggregatorMode
+        ? $"{who} de SKIMMER {DateTime.UtcNow:yyyy-MM-dd HH:mm}Z CwSkimmer >\r\n"
+        : $"{who} de JNR_SKM >\r\n";
+
+    /// <summary>Answers a command; null when the line is not a command (a callsign at the login prompt).</summary>
+    private string? Command(string line, string who)
+    {
+        string cmd = line.Trim().ToUpperInvariant();
+        if (cmd.Length == 0) return null;
+        if (cmd is "SKIMMER/SETT" or "SETT" or "SET/SETT") return SettReply() + "\r\n" + Prompt(who);
+        if (cmd.StartsWith("SH/DX") || cmd.StartsWith("SHOW/DX"))
+        {
+            int n = 10;
+            var parts = cmd.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 1 && int.TryParse(parts[1], out int k)) n = Math.Clamp(k, 1, 100);
+            List<string> last;
+            lock (_lock) last = _history.Reverse().Take(n).Reverse().ToList();
+            return string.Concat(last) + Prompt(who);
+        }
+        if (cmd.StartsWith("SKIMMER/") || cmd.StartsWith("SET/") || cmd.StartsWith("SH/") || cmd.StartsWith("SHOW/")) return Prompt(who);
+        return null;
     }
 
     /// <summary>Formats a spot the way DX clusters / RBN do (fixed columns).</summary>
@@ -107,28 +169,37 @@ public sealed class TelnetServer : IDisposable
         {
             var stream = c.Tcp.GetStream();
             var writer = WriteLoop(c, stream, linked.Token);
-            // RBN Aggregator mode: greet like CW Skimmer does
-            string greet = AggregatorMode ? "Please enter your callsign: " : "JNR_SKM CW/RTTY Skimmer by IU4JNR - spot server\r\n\r\nlogin: ";
-            await c.Out.Writer.WriteAsync(greet, ct).ConfigureAwait(false);
+            await c.Out.Writer.WriteAsync(Banner(), ct).ConfigureAwait(false);
 
-            // log in after the first line, or automatically after 5 s
+            // log in with the first line that is not a command (commands are answered even at the
+            // login prompt, as the Aggregator expects), or automatically after 5 s
             var readTask = ReadLine(stream, linked.Token);
-            var first = await Task.WhenAny(readTask, Task.Delay(5000, linked.Token)).ConfigureAwait(false);
-            string? call = first == readTask ? await readTask.ConfigureAwait(false) : "";
-            if (call == null) return;
-            c.Call = call.Trim().ToUpperInvariant();
-            string who = c.Call.Length > 0 ? c.Call : "OM";
-            await c.Out.Writer.WriteAsync($"\r\nHello {who}, welcome to JNR_SKM skimmer.\r\n{who} de JNR_SKM >\r\n", ct).ConfigureAwait(false);
+            string who = "OM";
+            var deadline = Task.Delay(5000, linked.Token);
+            while (true)
+            {
+                var first = await Task.WhenAny(readTask, deadline).ConfigureAwait(false);
+                if (first != readTask) break;
+                string? l0 = await readTask.ConfigureAwait(false);
+                if (l0 == null) return;
+                readTask = ReadLine(stream, linked.Token);
+                var ans = Command(l0, who);
+                if (ans != null) { await c.Out.Writer.WriteAsync(ans, ct).ConfigureAwait(false); continue; }
+                if (l0.Trim().Length == 0) continue;
+                c.Call = l0.Trim().ToUpperInvariant();
+                who = c.Call;
+                break;
+            }
+            await c.Out.Writer.WriteAsync($"\r\nHello {who}, welcome to JNR_SKM skimmer.\r\n{Prompt(who)}", ct).ConfigureAwait(false);
             c.LoggedIn = true;
 
-            if (first != readTask) readTask = ReadLine(stream, linked.Token);
             while (!linked.IsCancellationRequested)
             {
                 string? line = await readTask.ConfigureAwait(false);
                 if (line == null) break;
                 string cmd = line.Trim().ToLowerInvariant();
                 if (cmd is "bye" or "quit" or "exit" or "q") break;
-                if (cmd.Length > 0) await c.Out.Writer.WriteAsync($"{who} de JNR_SKM >\r\n", ct).ConfigureAwait(false);
+                if (cmd.Length > 0) await c.Out.Writer.WriteAsync(Command(line, who) ?? Prompt(who), ct).ConfigureAwait(false);
                 readTask = ReadLine(stream, linked.Token);
             }
             linked.Cancel();

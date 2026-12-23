@@ -508,6 +508,10 @@ public sealed class MainForm : Form
         _map.SilentBorderSec = _s.IsTest ? _s.TestWarnSec : 0;
         _map.MaxRows = Math.Clamp(_s.LabelRows, 1, 12);
         _telnet.AggregatorMode = _s.RbnEnabled;
+        _telnet.OperatorCall = _s.RbnCall.Trim().ToUpperInvariant();
+        _telnet.OperatorGrid = _s.RbnGrid.Trim().ToUpperInvariant();
+        _telnet.SoftwareVersion = AppVersion();
+        _telnet.SkimmedRange = () => (_map.DecodeLo, _map.DecodeHi);
         _spots.IsKnown = c => _master?.Contains(c) ?? false;
         _eng.RttyReverse = _s.RttyReverse;
         _eng.CallRepeats = _s.CallRepeats;

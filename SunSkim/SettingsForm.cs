@@ -35,6 +35,7 @@ public sealed class SettingsForm : Form
     // RBN
     private readonly CheckBox _rbnOn = Chk(L.T("Uscita per RBN Aggregator (il server telnet si comporta come CW Skimmer)"));
     private readonly TextBox _rbnCall = new() { Width = 120, CharacterCasing = CharacterCasing.Upper };
+    private readonly TextBox _rbnGrid = new() { Width = 90, CharacterCasing = CharacterCasing.Upper };
     private readonly CheckBox _rbnMaster = Chk(L.T("Invia a RBN solo i nominativi presenti in MASTER.DTA"));
     private readonly Button _clReconnect = new() { Text = L.T("Riconnetti"), AutoSize = true };
     private readonly Label _clNote = new() { AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.Firebrick };
@@ -200,6 +201,7 @@ public sealed class SettingsForm : Form
             Header(t, "RBN (Reverse Beacon Network)");
             Full(t, _rbnOn);
             Row(t, L.T("Nominativo del nodo RBN"), _rbnCall);
+            Row(t, L.T("Locatore (es. JN54AB)"), _rbnGrid);
             Full(t, _rbnMaster);
             Full(t, new Label
             {
@@ -375,7 +377,7 @@ public sealed class SettingsForm : Form
         _upData.Checked = s.CheckDataUpdates; _upProg.Checked = s.CheckProgramUpdates;
         _modeTest.Checked = s.IsTest; _modeDx.Checked = !s.IsTest;
         _testWarn.Value = Clamp(s.TestWarnSec, _testWarn); _testDel.Value = Clamp(s.TestDeleteSec, _testDel);
-        _rbnOn.Checked = s.RbnEnabled; _rbnCall.Text = s.RbnCall; _rbnMaster.Checked = s.RbnOnlyMaster;
+        _rbnOn.Checked = s.RbnEnabled; _rbnCall.Text = s.RbnCall; _rbnGrid.Text = s.RbnGrid; _rbnMaster.Checked = s.RbnOnlyMaster;
         void RbnLock()
         {
             // with RBN on, the external cluster cannot be used
@@ -383,7 +385,7 @@ public sealed class SettingsForm : Form
             if (rbn) _clOn.Checked = false;
             _clOn.Enabled = !rbn; _clReconnect.Enabled = !rbn;
             _clNote.Text = rbn ? L.T("Con l'uscita RBN attiva il DX cluster esterno non è disponibile.") : "";
-            _rbnCall.Enabled = rbn; _rbnMaster.Enabled = rbn;
+            _rbnCall.Enabled = rbn; _rbnGrid.Enabled = rbn; _rbnMaster.Enabled = rbn;
         }
         RbnLock();
         _rbnOn.CheckedChanged += (_, _) => RbnLock();
@@ -460,7 +462,7 @@ public sealed class SettingsForm : Form
         s.CheckDataUpdates = _upData.Checked; s.CheckProgramUpdates = _upProg.Checked;
         s.OperatingMode = _modeTest.Checked ? "TEST" : "DXPED";
         s.TestWarnSec = (int)_testWarn.Value; s.TestDeleteSec = (int)_testDel.Value;
-        s.RbnEnabled = _rbnOn.Checked; s.RbnCall = _rbnCall.Text.Trim().ToUpperInvariant(); s.RbnOnlyMaster = _rbnMaster.Checked;
+        s.RbnEnabled = _rbnOn.Checked; s.RbnCall = _rbnCall.Text.Trim().ToUpperInvariant(); s.RbnOnlyMaster = _rbnMaster.Checked; s.RbnGrid = _rbnGrid.Text.Trim().ToUpperInvariant();
         if (s.RbnEnabled) s.ClusterEnabled = false;
         string newLang = _lang.SelectedIndex == 1 ? "it" : _lang.SelectedIndex == 2 ? "en" : "";
         if (newLang != s.Language)
