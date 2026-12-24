@@ -55,7 +55,7 @@ Premi **F1** nel programma per aprire questa guida.
 - **In alto**: scala delle frequenze in kHz.
 - **Al centro**: waterfall a caduta (la riga più recente in alto).
 - **In basso**: le stazioni decodificate. Ogni etichetta mostra il nominativo (o gli ultimi caratteri) e la velocità CW in WPM
-  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva. Un **riquadro lampeggiante** indica
+  ("RY" per l'RTTY). Le etichette che si sovrappongono passano alla riga successiva. Un **riquadro giallo lampeggiante** indica
   un nominativo letto una volta e non ancora confermato; il riquadro diventa **fisso** quando è confermato (letto di nuovo,
   o presente in MASTER.DTA). Una stazione che si ferma ad ascoltare mantiene l'etichetta finché vive il suo spot (il tempo
   di silenzio in Impostazioni → Spot).

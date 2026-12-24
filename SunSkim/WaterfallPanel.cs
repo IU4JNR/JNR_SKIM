@@ -354,7 +354,7 @@ public sealed class WaterfallPanel : Control
                             : Blend(mc, Color.FromArgb(14, 16, 22), 0.8);
             // a callsign read but not confirmed yet: blinking box; confirmed: steady box
             bool unconfirmed = c.Callsign == null && c.Candidate != null && !five;
-            Color border = silent ? Color.White : five ? Color.Yellow : unconfirmed ? (blink ? Color.White : bg) : mc;
+            Color border = silent ? Color.White : five ? Color.Yellow : unconfirmed ? (blink ? Color.Yellow : bg) : mc;
             using (var path = Rounded(rect, 5))
             using (var bb = new SolidBrush(bg))
             using (var bp = new Pen(border, silent || five || unconfirmed ? 2f : 1f))

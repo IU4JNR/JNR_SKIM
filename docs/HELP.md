@@ -55,7 +55,7 @@ Press **F1** in the program to open this guide.
 - **Top strip**: frequency scale in kHz.
 - **Middle**: falling waterfall (the newest line at the top).
 - **Bottom**: decoded stations. Each label shows the callsign (or the last characters) and the CW speed in WPM
-  ("RY" for RTTY). Labels that would overlap go to the next row. A **blinking box** means the callsign has been read
+  ("RY" for RTTY). Labels that would overlap go to the next row. A **blinking yellow box** means the callsign has been read
   once and is not confirmed yet; the box becomes **steady** when it is confirmed (read again, or found in MASTER.DTA).
   A station that pauses to listen keeps its label as long as its spot lives (the silence time in Settings → Spot).
 - **More rows**: drag the **divider** between waterfall and labels (the cursor becomes ↕) to choose 1 to 12 rows of
