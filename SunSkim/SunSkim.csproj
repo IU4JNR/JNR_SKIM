@@ -11,8 +11,8 @@
     <AssemblyName>JNR_SKM</AssemblyName>
     <RootNamespace>SunSkim</RootNamespace>
     <ApplicationIcon>sunskim.ico</ApplicationIcon>
-    <Version>1.6.0</Version>
-    <InformationalVersion>1.6.0</InformationalVersion>
+    <Version>2.0.0</Version>
+    <InformationalVersion>2.0.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>JNR_SKM</Product>
     <Description>JNR_SKM - CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR) by IU4JNR</Description>
@@ -31,10 +31,16 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\cty.dat" LogicalName="cty.dat" />
+    <EmbeddedResource Include="Data\deepcw_model.onnx" LogicalName="deepcw_model.onnx" />
+    <EmbeddedResource Include="Data\DEEPCW_LICENSE.txt" LogicalName="deepcw_license.txt" />
     <EmbeddedResource Include="..\docs\help_en.html" LogicalName="help_en.html" />
     <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="changelog_en.md" />
     <EmbeddedResource Include="..\CHANGELOG_IT.md" LogicalName="changelog_it.md" />
     <EmbeddedResource Include="..\docs\help_it.html" LogicalName="help_it.html" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.29.0" />
   </ItemGroup>
 
 </Project>

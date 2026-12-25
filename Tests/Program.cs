@@ -982,7 +982,7 @@ foreach (bool rbnOn in new[] { false, true })
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("SDRconnect")) && it[0].Lines.Any(l => l.Contains("SDRconnect")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("DeepCW")) && it[0].Lines.Any(l => l.Contains("DeepCW")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 
@@ -1090,6 +1090,70 @@ foreach (bool rbnOn in new[] { false, true })
     Check(got.Any(m => m.Contains("device_vfo_frequency") && m.Contains("14027500")), "SDRconnect: click tunes the VFO (set_property)");
 }
 
+// ---- Test 16: DeepCW (neural decoder) front end and stitching against the reference decoder ----
+{
+    using var gz = new System.IO.Compression.GZipStream(typeof(FakeRadio).Assembly.GetManifestResourceStream("deepcw_golden.bin.gz")!, System.IO.Compression.CompressionMode.Decompress);
+    var ms = new System.IO.MemoryStream(); gz.CopyTo(ms); var br = new System.IO.BinaryReader(new System.IO.MemoryStream(ms.ToArray()));
+    float[] ReadF(int n) { var a = new float[n]; for (int i = 0; i < n; i++) a[i] = br.ReadSingle(); return a; }
+    int na = br.ReadInt32(); var audio = ReadF(na);
+    int nsteps = br.ReadInt32();
+    var stitch = new DeepCwStitcher(12.0);
+    string all = ""; bool stepsOk = true;
+    for (int i = 0; i < nsteps; i++)
+    {
+        int sf = br.ReadInt32(), es = br.ReadInt32(), of = br.ReadInt32(), fin = br.ReadInt32(), tl = br.ReadInt32();
+        var lg = ReadF(of * DeepCw.Classes);
+        string exp = System.Text.Encoding.UTF8.GetString(br.ReadBytes(tl));
+        if (i < nsteps - 1 && stitch.WindowStartFrame(es) != sf) stepsOk = false;
+        stitch.AddWindow(sf, lg, of, fin == 1);
+        string? t = stitch.Take(fin == 1, out _, out bool lead);
+        string got = string.IsNullOrEmpty(t) ? "" : (lead && all.Length > 0 ? " " : "") + t;
+        if (got != exp) { stepsOk = false; Console.WriteLine($"   step {i}: expected '{exp}' got '{got}'"); }
+        all += got;
+    }
+    Check(stepsOk && all == "CQ TEST DE IU4JNR K UA3XYZ 599 123", $"DeepCW stitching reproduces the reference decoder step by step ('{all}')");
+
+    int s0 = br.ReadInt32(), len = br.ReadInt32(), fr = br.ReadInt32();
+    var refSpec = ReadF(fr * 65); var maskSpec = ReadF(fr * 65);
+    var fe = new DeepCwFrontEnd();
+    var mine = fe.Compute(audio, s0, len, -1, out int fr2);
+    double maxDiff = 0;
+    for (int i = 0; i < refSpec.Length; i++) maxDiff = Math.Max(maxDiff, Math.Abs(refSpec[i] - mine[i]));
+    Check(fr2 == fr && maxDiff < 2e-3, $"DeepCW spectrogram equals the reference ({fr} frames, max difference {maxDiff:0.0000})");
+    var mm = fe.Compute(audio, s0, len, 6, out _);
+    double dm = 0;
+    for (int f = 0; f < fr; f++) for (int b = 26; b <= 38; b++) dm = Math.Max(dm, Math.Abs(maskSpec[f * 65 + b] - mm[f * 65 + b]));
+    double fillMean = 0; int fn = 0;
+    for (int f = 0; f < fr; f++) for (int b = 0; b < 20; b++) { fillMean += mm[f * 65 + b]; fn++; }
+    fillMean /= fn;
+    Check(dm < 2e-3 && fillMean > 0.65 && fillMean < 0.9, $"DeepCW masked spectrogram: band equals the reference ({dm:0.0000}), the rest is noise (mean {fillMean:0.00})");
+}
+
+// ---- Test 16b: engine with DeepCW streams (the network is replaced by a tone-edge detector) ----
+{
+    var old = DeepCw.Model;
+    DeepCw.Model = new FakeDeepCw();
+    var eng = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, UseDeepCw = true, GhostFilter = 0, Mode = DecodeMode.Cw };
+    int block = 2048; var buf = new float[2 * block]; int fedBlocks = 0;
+    for (int s = 0; s + block <= N; s += block)
+    {
+        Array.Copy(iq, 2 * s, buf, 0, 2 * block);
+        eng.ProcessIq(buf, block, Fs);
+        if (++fedBlocks % 12 == 0) System.Threading.Thread.Sleep(12);
+    }
+    for (int i = 0; i < 40; i++) { Array.Clear(buf); eng.ProcessIq(buf, block, Fs); System.Threading.Thread.Sleep(10); }
+    var snap = eng.Snapshot();
+    foreach (var c in snap.OrderBy(c => c.FreqHz)) Console.WriteLine($"      {c.FreqHz:F0} {c.SnrDb:F0}dB len={c.Text.Length} '{(c.Text.Length > 30 ? c.Text[..30] : c.Text)}'");
+    var iuc = snap.Where(c => Math.Abs(c.FreqHz - 14_026_000) < 30 && c.Mode == SigMode.Cw).OrderByDescending(c => c.Text.Length).FirstOrDefault();
+    string txt = iuc.Text ?? "";
+    int es = txt.Count(c => c == 'E');
+    Console.WriteLine($"    fake model calls {FakeDeepCw.Calls}, max tone level {FakeDeepCw.MaxM:0.0}, marks {FakeDeepCw.Marks}, channels {snap.Count}");
+    Console.WriteLine($"    DeepCW channel 14026000: {es} elements, text '{(txt.Length > 50 ? txt[..50] : txt)}'");
+    Check(es >= 15 && txt.All(c => c == 'E' || c == ' '), "DeepCW channel: text comes from the network (tone at the right bin), not from the classic decoder");
+    Check(snap.Count(c => c.Text.Length > 0 && c.Text.Any(ch => ch != 'E' && ch != ' ')) == 0, "no classic text on any DeepCW channel");
+    DeepCw.Model = old;
+}
+
 // ---- Test 11: update check (versions, GitHub release JSON) ----
 {
     var V = SunSkim.UpdateChecker.ParseVersion;
@@ -1105,6 +1169,30 @@ foreach (bool rbnOn in new[] { false, true })
 
 Console.WriteLine(failures == 0 ? "ALL TESTS PASSED" : $"{failures} TEST(S) FAILED");
 return failures == 0 ? 0 : 1;
+
+sealed class FakeDeepCw : IDeepCwModel
+{
+    public static int Calls; public static double MaxM; public static int Marks;
+    public float[] Run(float[] spec, int frames)
+    {
+        Calls++;
+        int outFrames = (frames - 1) / 2 + 1;
+        var o = new float[outFrames * DeepCw.Classes];
+        bool prev = false;
+        for (int j = 0; j < outFrames; j++)
+        {
+            int f = Math.Min(frames - 1, 2 * j);
+            double m = 0;
+            for (int b = DeepCw.ToneBin - 2; b <= DeepCw.ToneBin + 2; b++) m = Math.Max(m, spec[f * DeepCw.Bins + b] * 5);
+            MaxM = Math.Max(MaxM, m / 5);
+            bool on = m / 5 > 1.6; if (on && !prev) Marks++;
+            int cls = on && !prev ? 18 : DeepCw.Blank;    // 'E' at the start of every mark
+            prev = on;
+            o[j * DeepCw.Classes + cls] = 10f;
+        }
+        return o;
+    }
+}
 
 sealed class FakeRadio : SunSkim.IRadioSource
 {

@@ -97,7 +97,7 @@ level when split goes off.
 
 ## Decoding
 
-- **CW**: adaptive, about 12–50 WPM. **RTTY**: 45.45 baud, 170 Hz shift. Mode CW, RTTY or CW+RTTY.
+- **CW**: DeepCW neural network (Settings → Decoding → CW decoding engine; weak, fading and noisy signals read far better; text appears 2–3 s after sending) or the classic adaptive decoder, about 12–50 WPM. **RTTY**: 45.45 baud, 170 Hz shift. Mode CW, RTTY or CW+RTTY.
 - **Callsign vote**: each reading of a callsign is a vote and the most sensible copy wins. Busted or partial copies
   (I8EYP or IZ8E for IZ8EYP) are pooled on the full call and do not become separate spots. MASTER.DTA and real cty.dat
   prefixes help the vote. Words glued to a call are removed (EA5AAFK → EA5AAF, DF1XCDE → DF1XC).

@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../SunSkim/Data/cty.dat" LogicalName="cty.dat" />
+    <EmbeddedResource Include="deepcw_golden.bin.gz" LogicalName="deepcw_golden.bin.gz" />
     <EmbeddedResource Include="../CHANGELOG.md" LogicalName="changelog_en.md" />
     <EmbeddedResource Include="../CHANGELOG_IT.md" LogicalName="changelog_it.md" />
     <Compile Include="../SunSkim/Dsp/*.cs" Link="Dsp/%(Filename)%(Extension)" />

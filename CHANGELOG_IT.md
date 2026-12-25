@@ -2,6 +2,14 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.0
+
+- **Decodificatore neurale DeepCW.** Il CW ora viene letto dalla rete neurale DeepCW (modello di e04, licenza MIT), che copia segnali deboli, con QSB e rumorosi molto meglio del decodificatore classico. Nei test legge senza errori un segnale con rapporto segnale/rumore di 0 dB in 500 Hz. È attivo di default: Impostazioni → Decodifica → Motore di decodifica CW (Classico / DeepCW). La rete è inclusa nel programma (nessun download) e funziona offline.
+- Ogni canale CW viene estratto dal flusso IQ, trasformato in audio e dato alla rete una volta al secondo; viene letto solo il segnale sulla frequenza del canale (±75 Hz), quindi un vicino forte non produce più testo misto. Il testo compare circa 2–3 secondi dopo la trasmissione.
+- DeepCW usa CPU: al massimo 24 canali la usano contemporaneamente (Impostazioni → Decodifica; gli altri canali usano il decodificatore classico), su thread in background che non disturbano i flussi della radio. Se la rete non si carica, la riga di stato lo dice e si usa il classico.
+- Spot, voto sui nominativi, riquadro lampeggiante, log degli spot e il resto funzionano come prima; il decodificatore classico continua a misurare velocità e livello del segnale.
+- Licenze di DeepCW (MIT, e04) e ONNX Runtime (MIT, Microsoft): THIRD_PARTY_NOTICES.md nella cartella del programma.
+
 ## 1.6
 
 - **JNR_SKM ora funziona anche con SDRconnect**, quindi con i ricevitori SDRplay RSP: nuova sorgente IQ **SDRc** (barra, o Impostazioni → Connessione → SDRconnect). JNR_SKM si collega alla WebSocket API di SDRconnect (porta 5454; SDRconnect 1.0.6 o successiva con WebSocket server e Full IQ attivi), prende il flusso IQ alla velocità del dispositivo e decodifica una banda di 48 / 96 / 192 / 384 kHz attorno al VFO di SDRconnect; la banda segue il VFO quando si avvicina al bordo. Un clic su una stazione sintonizza il VFO. Niente split e niente spot sul waterfall di SDRconnect; telnet, cluster esterno e RBN funzionano come sempre.

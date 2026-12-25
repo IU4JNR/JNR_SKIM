@@ -85,6 +85,8 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _cwBw = Num(30, 1000);
     private readonly NumericUpDown _ryBw = Num(40, 300);
     private readonly NumericUpDown _minSnr = Num(4, 30);
+    private readonly ComboBox _cwEngine = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    private readonly NumericUpDown _deepMax = Num(1, 60);
     private readonly ComboBox _ghost = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
     private readonly NumericUpDown _offset = Num(0, 5000);
     private readonly NumericUpDown _span = Num(0, 192000);
@@ -147,6 +149,10 @@ public sealed class SettingsForm : Form
         var tabs = new TabControl { Dock = DockStyle.Fill };
         tabs.TabPages.Add(Page(L.T("Decodifica"), t =>
         {
+            Header(t, L.T("Decodificatore CW"));
+            _cwEngine.Items.AddRange(new object[] { L.T("Classico"), L.T("DeepCW (rete neurale)") });
+            Row(t, L.T("Motore di decodifica CW"), _cwEngine);
+            Row(t, L.T("Canali DeepCW contemporanei (gli altri usano il classico)"), _deepMax);
             Header(t, L.T("Filtri e soglie"));
             Row(t, L.T("Larghezza filtro CW (Hz)"), _cwBw);
             Row(t, L.T("Larghezza filtro RTTY per tono (Hz)"), _ryBw);
@@ -368,6 +374,7 @@ public sealed class SettingsForm : Form
         _sr.SelectedItem = s.IqSampleRate.ToString(); if (_sr.SelectedIndex < 0) _sr.SelectedIndex = 0;
         _swap.Checked = s.SwapIq; _auto.Checked = s.AutoConnect;
         _cwBw.Value = Clamp(s.CwBandwidthHz, _cwBw); _ryBw.Value = Clamp(s.RttyBandwidthHz, _ryBw);
+        _cwEngine.SelectedIndex = s.UseDeepCw ? 1 : 0; _deepMax.Value = Clamp(s.DeepCwMaxChannels, _deepMax);
         _minSnr.Value = Clamp(s.MinSnrDb, _minSnr); _ghost.SelectedIndex = Math.Clamp(s.GhostFilter, 0, 2);
         _offset.Value = Clamp(s.SplitOffsetHz, _offset); _span.Value = Clamp(s.SpanHz, _span);
         _maxCh.Value = Clamp(s.MaxChannels, _maxCh); _linger.Value = Clamp(s.LingerSec, _linger);
@@ -459,6 +466,7 @@ public sealed class SettingsForm : Form
         s.IqSampleRate = int.Parse((string)_sr.SelectedItem!);
         s.SwapIq = _swap.Checked; s.AutoConnect = _auto.Checked;
         s.CwBandwidthHz = (int)_cwBw.Value; s.RttyBandwidthHz = (int)_ryBw.Value;
+        s.UseDeepCw = _cwEngine.SelectedIndex == 1; s.DeepCwMaxChannels = (int)_deepMax.Value;
         s.MinSnrDb = (double)_minSnr.Value; s.GhostFilter = _ghost.SelectedIndex;
         s.SplitOffsetHz = (int)_offset.Value; s.SpanHz = (int)_span.Value;
         s.MaxChannels = (int)_maxCh.Value; s.LingerSec = (int)_linger.Value;

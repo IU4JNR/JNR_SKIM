@@ -71,6 +71,10 @@ public sealed class Channelizer
     private readonly ComplexDecimator _s1, _s2;
     public readonly double OutRate;
     public readonly int TotalDecimation;
+    /// <summary>Complex samples per second after the first decimation stage (about 3000).</summary>
+    public readonly double Stage1Rate;
+    /// <summary>Called with every complex sample of the first stage (channel at 0 Hz, about +/-1.5 kHz wide).</summary>
+    public Action<float, float>? Tap;
     private double _cr = 1, _ci = 0, _wr = 1, _wi = 0;
     private double _offset = double.NaN;
     private int _renorm;
@@ -80,6 +84,7 @@ public sealed class Channelizer
         _fs = fs;
         int d1 = Math.Max(1, (int)Math.Round(fs / 3000.0));
         double fs1 = fs / d1;
+        Stage1Rate = fs1;
         int n1 = FirDesign.Odd((int)Math.Ceiling(5.5 * fs / Math.Max(300, fs1 - 800)));
         _s1 = new ComplexDecimator(FirDesign.LowPass(n1, fs1 / 2, fs), d1);
         int d2 = Math.Max(1, (int)Math.Round(fs1 / targetRate));
@@ -115,9 +120,10 @@ public sealed class Channelizer
                 double mag = Math.Sqrt(cr * cr + ci * ci);
                 cr /= mag; ci /= mag;
             }
-            if (_s1.Push(yr, yi, out float ar, out float ai) && _s2.Push(ar, ai, out float br, out float bi))
+            if (_s1.Push(yr, yi, out float ar, out float ai))
             {
-                if (o < output.Length) output[o++] = MathF.Sqrt(br * br + bi * bi);
+                Tap?.Invoke(ar, ai);
+                if (_s2.Push(ar, ai, out float br, out float bi) && o < output.Length) output[o++] = MathF.Sqrt(br * br + bi * bi);
             }
         }
         _cr = cr; _ci = ci;

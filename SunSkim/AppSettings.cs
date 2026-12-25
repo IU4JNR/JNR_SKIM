@@ -60,6 +60,8 @@ public sealed class AppSettings
     public int CwBandwidthHz { get; set; } = 100;
     public int RttyBandwidthHz { get; set; } = 80;
     public double MinSnrDb { get; set; } = 11;
+    public bool UseDeepCw { get; set; } = true;       // CW text from the DeepCW neural network (falls back to the classic decoder)
+    public int DeepCwMaxChannels { get; set; } = 24;
     public int GhostFilter { get; set; } = 1;          // 0 off, 1 normale, 2 forte
     public bool UseBandLimits { get; set; } = true;
     public string CwSegments { get; set; } =

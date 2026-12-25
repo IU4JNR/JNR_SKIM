@@ -3,6 +3,14 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.0
+
+- **DeepCW neural decoder.** CW is now read by the DeepCW neural network (model by e04, MIT licence), which copies weak, fading and noisy signals far better than the classic decoder. In tests it reads a signal with a 0 dB signal-to-noise ratio in 500 Hz without a single error. It is on by default: Settings → Decoding → CW decoding engine (Classic / DeepCW). The network is built into the program (no download) and works offline.
+- Every CW channel is cut out of the IQ stream, turned into audio and given to the network once a second; only the signal on the channel frequency (±75 Hz) is read, so a strong neighbour no longer produces mixed text. Text appears about 2–3 seconds after it is sent.
+- DeepCW uses CPU: at most 24 channels use it at the same time (Settings → Decoding; the other channels use the classic decoder), on background threads that leave the radio streams alone. If the network cannot be loaded, the status line says so and the classic decoder is used.
+- Spots, calls vote, blinking box, spot log and everything else work as before; the classic decoder keeps measuring speed and signal level.
+- Licences of DeepCW (MIT, e04) and ONNX Runtime (MIT, Microsoft): THIRD_PARTY_NOTICES.md in the program folder.
+
 ## 1.6
 
 - **JNR_SKM now also works with SDRconnect**, so with SDRplay RSP receivers: new IQ source **SDRc** (toolbar, or Settings → Connection → SDRconnect). JNR_SKM connects to the SDRconnect WebSocket API (port 5454; SDRconnect 1.0.6 or later with the WebSocket server and Full IQ on), takes the IQ stream at the device rate and decodes a 48 / 96 / 192 / 384 kHz band around the SDRconnect VFO; the band moves with the VFO when it gets near the edge. Clicking a station tunes the VFO. No split and no spots on the SDRconnect waterfall; telnet, external cluster and RBN work as usual.

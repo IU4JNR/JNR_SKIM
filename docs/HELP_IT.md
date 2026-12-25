@@ -98,7 +98,7 @@ a Forte e torna al tuo livello quando lo split si spegne.
 
 ## Decodifica
 
-- **CW**: adattivo, circa 12–50 WPM. **RTTY**: 45,45 baud, shift 170 Hz. Modo CW, RTTY o CW+RTTY.
+- **CW**: rete neurale DeepCW (Impostazioni → Decodifica → Motore di decodifica CW; segnali deboli, con QSB e rumorosi letti molto meglio; il testo compare 2–3 s dopo la trasmissione) oppure decodificatore classico adattivo, circa 12–50 WPM. **RTTY**: 45,45 baud, shift 170 Hz. Modo CW, RTTY o CW+RTTY.
 - **Voto sui nominativi**: ogni lettura di un nominativo è un voto e vince la copia più sensata. Le copie sbagliate o parziali
   (I8EYP o IZ8E per IZ8EYP) si sommano al nominativo completo e non diventano spot separati. Aiutano MASTER.DTA e i prefissi
   reali del cty.dat. Le parole attaccate vengono tolte (EA5AAFK → EA5AAF, DF1XCDE → DF1XC).

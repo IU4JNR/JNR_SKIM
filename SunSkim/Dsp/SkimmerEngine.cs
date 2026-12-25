@@ -24,6 +24,7 @@ public sealed class SkimChannel
     internal Channelizer A = null!;
     internal Channelizer? B;
     internal CwDecoder? Cw;
+    internal DeepCwStream? Deep;       // neural decoder of this channel (null = classic decoder only)
     internal RttyDecoder? Rtty;
     internal readonly TextAnalyzer Ta = new();
     internal readonly StringBuilder Word = new();
@@ -97,6 +98,12 @@ public sealed class SkimmerEngine
     public double CwBandwidthHz { get; set; } = 100;     // CW channel filter width
     public double RttyBandwidthHz { get; set; } = 80;    // per-tone filter width
     public double MinSnrDb { get; set; } = 11;           // minimum SNR for a decoded character
+    /// <summary>CW text comes from the DeepCW neural network instead of the classic decoder (new channels only).</summary>
+    public bool UseDeepCw { get; set; }
+    /// <summary>At most this many channels use the network at the same time (the others use the classic decoder).</summary>
+    public int DeepCwMaxChannels { get; set; } = 24;
+    private bool _usedDeep;
+    private DeepCwWorker? _worker;
     public int GhostFilter { get; set; } = 1;            // 0 off, 1 normal, 2 strong (call required)
     public bool UseBandLimits { get; set; } = true;
     public List<(double lo, double hi)> CwSegments { get; set; } = new();
@@ -266,9 +273,11 @@ public sealed class SkimmerEngine
         lock (_lock)
         {
             if (fs != _fs) Reset(fs);
-            if (CwBandwidthHz != _usedCwBw || RttyBandwidthHz != _usedRyBw)
+            bool deepOn = UseDeepCw && DeepCw.Available;
+            if (CwBandwidthHz != _usedCwBw || RttyBandwidthHz != _usedRyBw || deepOn != _usedDeep)
             {
-                _usedCwBw = CwBandwidthHz; _usedRyBw = RttyBandwidthHz;
+                _usedCwBw = CwBandwidthHz; _usedRyBw = RttyBandwidthHz; _usedDeep = deepOn;
+                foreach (var old in _channels) if (old.Deep != null) old.Deep.Cancelled = true;
                 _channels.Clear();
                 _dx = null;
             }
@@ -319,6 +328,7 @@ public sealed class SkimmerEngine
                 if (ch.Mode == SigMode.Cw)
                 {
                     for (int k = 0; k < na; k++) ch.Cw!.Process(ch.BufA[k]);
+                    if (ch.Deep != null) PumpDeep(ch);
                 }
                 else
                 {
@@ -652,8 +662,34 @@ public sealed class SkimmerEngine
         ch.A = new Channelizer(_fs, Math.Clamp(CwBandwidthHz, 30, 1000) / 2);
         ch.Cw = new CwDecoder(ch.A.OutRate) { MinSnrDb = MinSnrDb };
         SetupAnalyzer(ch);
-        ch.Cw.CharDecoded += c => OnRawChar(ch, c);
+        if (UseDeepCw && DeepCw.Available && _channels.Count(c => c.Deep != null) < DeepCwMaxChannels)
+        {
+            // the network reads the text; the classic decoder keeps measuring speed and signal level
+            var ds = new DeepCwStream(ch.A.Stage1Rate, DeepCwWindowSec);
+            ch.Deep = ds;
+            ch.A.Tap = ds.Push;
+            _worker ??= new DeepCwWorker(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+        }
+        else ch.Cw.CharDecoded += c => OnRawChar(ch, c);
         return ch;
+    }
+
+    /// <summary>Seconds of audio the network looks at (more = better with weak signals, slower).</summary>
+    public double DeepCwWindowSec { get; set; } = 8;
+
+    /// <summary>Hands the next window to the worker threads and feeds the text they have settled.</summary>
+    private void PumpDeep(SkimChannel ch)
+    {
+        var ds = ch.Deep!;
+        var w = _worker;
+        if (w != null && !ds.Busy && w.Pending < 16)
+        {
+            var job = ds.TryMakeJob(_time - ch.LastPeak <= 3.0);
+            if (job != null) w.Submit(job);
+        }
+        string? text = ds.Drain();
+        if (text == null) return;
+        foreach (char c in text) OnRawChar(ch, c);
     }
 
     private SkimChannel NewRtty(double mark, double space, double snr, double t)

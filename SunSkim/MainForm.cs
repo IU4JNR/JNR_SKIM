@@ -606,6 +606,9 @@ public sealed class MainForm : Form
         _eng.CwBandwidthHz = _s.CwBandwidthHz;
         _eng.RttyBandwidthHz = _s.RttyBandwidthHz;
         _eng.MinSnrDb = _s.MinSnrDb;
+        if (_s.UseDeepCw) System.Threading.Tasks.Task.Run(DeepCwOrt.Load);
+        _eng.UseDeepCw = _s.UseDeepCw;
+        _eng.DeepCwMaxChannels = _s.DeepCwMaxChannels;
         _eng.GhostFilter = EffectiveGhost();
         _eng.UseBandLimits = _s.UseBandLimits;
         _eng.CwSegments = AppSettings.ParseSegments(_s.CwSegments);
@@ -980,6 +983,7 @@ public sealed class MainForm : Form
         string clu = "", flt = "";
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
+        if (_s.UseDeepCw && DeepCw.LoadError != null) warn += L.F(" · ⚠ DeepCW non disponibile ({0}): decodificatore classico", DeepCw.LoadError);
         if (_eng.ChannelsFull) warn += L.F(" · ⚠ decoder tutti occupati ({0}): aumentare Canali massimi", _eng.MaxChannels);
         string lost = radio is FlexRadio fx ? $" · {fx.LostPackets} {L.T("persi")}" : "";
         string conn = up ? (iqOn ? radio.Kind + " IQ" : radio.Kind) : radio.Kind + " off";
