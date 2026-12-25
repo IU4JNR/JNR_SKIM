@@ -1092,7 +1092,7 @@ foreach (bool rbnOn in new[] { false, true })
 
 // ---- Test 16: DeepCW (neural decoder) front end and stitching against the reference decoder ----
 {
-    using var gz = new System.IO.Compression.GZipStream(typeof(FakeRadio).Assembly.GetManifestResourceStream("deepcw_golden.bin.gz")!, System.IO.Compression.CompressionMode.Decompress);
+    using var gz = new System.IO.Compression.GZipStream(typeof(FakeRadio).Assembly.GetManifestResourceStream("deepcw_golden.gz")!, System.IO.Compression.CompressionMode.Decompress);
     var ms = new System.IO.MemoryStream(); gz.CopyTo(ms); var br = new System.IO.BinaryReader(new System.IO.MemoryStream(ms.ToArray()));
     float[] ReadF(int n) { var a = new float[n]; for (int i = 0; i < n; i++) a[i] = br.ReadSingle(); return a; }
     int na = br.ReadInt32(); var audio = ReadF(na);
