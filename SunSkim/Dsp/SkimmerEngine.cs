@@ -293,10 +293,20 @@ public sealed class SkimmerEngine
                 if (best >= 0)
                 {
                     snr = 10 * Math.Log10(bh / noise);
-                    if (snr >= thrKeep - 3) desired = dds + (best - n / 2) * _binHz;
+                    if (snr >= thrKeep - 3)
+                    {
+                        desired = dds + (best - n / 2) * _binHz;
+                        // stay on the signal already followed while it is still within 3 dB of the strongest one (no hopping in a pile-up)
+                        int kc = Math.Clamp((int)Math.Round((d.FreqHz - dds) / _binHz) + n / 2, 1, n - 2);
+                        if (kc >= k0 && kc <= k1 && Math.Abs(kc - n / 2) > (int)Math.Ceiling(40.0 / _binHz))
+                        {
+                            float hc = Math.Max(_hold[kc], Math.Max(_hold[kc - 1], _hold[kc + 1]));
+                            if (hc * 2f >= bh) desired = d.FreqHz;
+                        }
+                    }
                 }
             }
-            if (Math.Abs(desired - d.FreqHz) > 6) d.FreqHz = desired;
+            if (Math.Abs(desired - d.FreqHz) > 8) d.FreqHz = desired;
             d.SnrDb = snr;
         }
     }

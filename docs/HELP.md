@@ -142,7 +142,7 @@ Only in **Nor/DXPed** mode.
 ## Slice decoding windows
 
 - One window per slice: slice A, slice B (when SPLIT is on) and every other slice the radio has. Each decodes its slice on its own (CW, DeepCW when on) and **follows the VFO** within ±75 Hz; if the VFO jumps, the window starts a new line.
-- No border: drag the top strip to move, drag the edges to resize. Right-click or ⚙: background and text colour, font, transparency, blink on 5NN. The **On top** tick keeps the window above all other programs.
+- No frame: drag the window anywhere to move it, drag the edges to resize. **Right-click** opens the settings: background and text colour, font, transparency, callsigns in their own colour, blink on 5NN and **always on top**.
 - Slice B and the following slices **blink yellow** when they read 5NN. Show or hide all windows: right-click on the main window → Slice decoding windows.
 
 ## Spots on the radio

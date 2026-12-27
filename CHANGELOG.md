@@ -3,6 +3,11 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.1.1
+
+- **Slice windows without any frame or button**: the whole window is text. Drag it anywhere to move it, drag its edges to resize it. **Right-click opens the settings** straight away: background colour, **text colour**, font, transparency, blink on 5NN, always on top, and **callsigns in their own colour** (on/off and colour of your choice).
+- The frequency in the window title is the VFO frequency (it no longer jumps by a few Hz), and a window stays on the signal it follows while that signal is within 3 dB of the strongest one nearby (no hopping between stations in a pile-up).
+
 ## 2.1
 
 - **Decoding windows for every slice.** A separate window decodes slice A, slice B as soon as SPLIT is on, and every further slice (C, D…) the radio has. Each window decodes its own slice independently of the skimmer, in CW, with DeepCW when it is on, and **follows the VFO**: when you tune, the decoder follows the signal within ±75 Hz; when the VFO jumps to another frequency the window starts a new line and decodes the new signal. Title: slice, frequency, speed.

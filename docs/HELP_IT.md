@@ -143,7 +143,7 @@ Solo in modalità **Nor/DXPed**.
 ## Finestre di decodifica delle slice
 
 - Una finestra per slice: slice A, slice B (con lo SPLIT attivo) e ogni altra slice della radio. Ognuna decodifica la propria slice in modo indipendente (CW, DeepCW se attivo) e **segue il VFO** entro ±75 Hz; se il VFO salta, la finestra va a capo.
-- Senza bordo: trascina la striscia in alto per spostarla, i bordi per ridimensionarla. Tasto destro o ⚙: colore di sfondo e del testo, carattere, trasparenza, lampeggio su 5NN. La spunta **Sopra** tiene la finestra sopra a tutti gli altri programmi.
+- Senza cornice: trascina la finestra in qualsiasi punto per spostarla, i bordi per ridimensionarla. Il **tasto destro** apre le impostazioni: colore di sfondo e del testo, carattere, trasparenza, nominativi con un colore a scelta, lampeggio su 5NN e **sempre in primo piano**.
 - La slice B e le successive **lampeggiano in giallo** quando leggono 5NN. Mostrare o nascondere tutte le finestre: tasto destro sulla finestra principale → Finestre di decodifica delle slice.
 
 ## Spot sulla radio

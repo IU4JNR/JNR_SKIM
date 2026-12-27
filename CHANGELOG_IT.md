@@ -2,6 +2,11 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.1
+
+- **Finestre slice senza cornice e senza pulsanti**: tutta la finestra è testo. Si sposta trascinandola in qualsiasi punto, si ridimensiona dai bordi. **Il tasto destro apre subito le impostazioni**: colore di sfondo, **colore del testo**, carattere, trasparenza, lampeggio su 5NN, sempre in primo piano e **nominativi con un colore a scelta** (attivabile, colore a piacere).
+- La frequenza nel titolo della finestra è quella del VFO (non salta più di qualche Hz) e la finestra resta sul segnale che sta seguendo finché è entro 3 dB dal più forte nei dintorni (niente salti tra le stazioni in un pile-up).
+
 ## 2.1
 
 - **Finestre di decodifica per ogni slice.** Una finestra separata decodifica la slice A, la slice B appena si attiva lo SPLIT, e ogni altra slice (C, D…) presente nella radio. Ogni finestra decodifica la propria slice in modo indipendente dallo skimmer, in CW, con DeepCW se attivo, e **segue il VFO**: se sintonizzi, il decoder segue il segnale entro ±75 Hz; se il VFO salta su un'altra frequenza la finestra va a capo e decodifica il nuovo segnale. Titolo: slice, frequenza, velocità.

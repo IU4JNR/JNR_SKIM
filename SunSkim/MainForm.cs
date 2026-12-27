@@ -896,7 +896,7 @@ public sealed class MainForm : Form
                     cfg = new SliceWinCfg { Name = v.Name, BlinkOn5nn = v.Name != "A" };
                     _s.SliceWindows.Add(cfg);
                 }
-                win = new SliceWindow(cfg);
+                win = new SliceWindow(cfg) { CallCheck = w => _eng.IsValidPrefix?.Invoke(w) ?? true };
                 bool onScreen = false;
                 foreach (var scr in Screen.AllScreens)
                     if (cfg.X != int.MinValue && scr.WorkingArea.IntersectsWith(new Rectangle(cfg.X, cfg.Y, 80, 40))) onScreen = true;
