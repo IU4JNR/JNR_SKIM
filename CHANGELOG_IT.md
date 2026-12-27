@@ -2,6 +2,10 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.2
+
+- **Nominativo nella barra del titolo**: appena un nominativo viene decodificato più volte in una finestra slice, compare in **grassetto** nella barra del titolo, accanto alla frequenza (col colore dei nominativi). Ha **carattere e dimensione propri**, indipendenti dal testo della finestra: tasto destro → "Carattere nominativo (titolo)…".
+
 ## 2.1.1
 
 - **Finestre slice senza cornice e senza pulsanti**: tutta la finestra è testo. Si sposta trascinandola in qualsiasi punto, si ridimensiona dai bordi. **Il tasto destro apre subito le impostazioni**: colore di sfondo, **colore del testo**, carattere, trasparenza, lampeggio su 5NN, sempre in primo piano e **nominativi con un colore a scelta** (attivabile, colore a piacere).

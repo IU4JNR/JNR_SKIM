@@ -254,6 +254,8 @@ public sealed class SliceWinCfg
     public int OpacityPct { get; set; } = 100;
     public bool Topmost { get; set; } = false;
     public bool BlinkOn5nn { get; set; } = true;
+    public string HotFontName { get; set; } = "Segoe UI";   // font of the callsign shown (bold) in the title bar
+    public float HotFontSize { get; set; } = 10f;
     public bool ColorCalls { get; set; } = true;       // callsigns in the text get their own colour
     public int CallColor { get; set; } = unchecked((int)0xFFFFB347);
 }

@@ -133,6 +133,8 @@ public static class L
         ["Colore sfondo…"] = "Background colour…",
         ["Colore testo…"] = "Text colour…",
         ["Carattere…"] = "Font…",
+        ["Carattere testo…"] = "Text font…",
+        ["Carattere nominativo (titolo)…"] = "Title callsign font…",
         ["Trasparenza (opacità)"] = "Transparency (opacity)",
         ["Lampeggia quando legge 5NN"] = "Blink when it reads 5NN",
         ["Colora i nominativi"] = "Colour the callsigns",

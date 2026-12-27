@@ -3,6 +3,10 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.1.2
+
+- **Callsign in the title bar**: as soon as a callsign has been decoded more than once in a slice window, it is shown in **bold** in the title bar, next to the frequency (in the callsign colour). It has its **own font and size**, independent from the window text: right-click → "Title callsign font…".
+
 ## 2.1.1
 
 - **Slice windows without any frame or button**: the whole window is text. Drag it anywhere to move it, drag its edges to resize it. **Right-click opens the settings** straight away: background colour, **text colour**, font, transparency, blink on 5NN, always on top, and **callsigns in their own colour** (on/off and colour of your choice).

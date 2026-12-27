@@ -25,7 +25,9 @@ public sealed class SliceWindow : Form
 
     private readonly System.Windows.Forms.Timer _blinkTimer = new() { Interval = 300 };
     private Font _font = new("Consolas", 11f);
-    private Font _titleFont = new("Segoe UI", 8f, FontStyle.Bold);
+    private Font _titleFont = new("Segoe UI", 8f);
+    private Font _hotFont = new("Segoe UI", 10f, FontStyle.Bold);
+    private string _titleA = "", _titleB = "", _hot = "";
     private string _title = "";
     private string _text = "";
     private bool _blinking, _phase, _allowClose;
@@ -55,6 +57,7 @@ public sealed class SliceWindow : Form
     {
         Opacity = Math.Clamp(Cfg.OpacityPct, 20, 100) / 100.0;
         try { _font = new Font(Cfg.FontName, Math.Clamp(Cfg.FontSize, 6f, 48f)); } catch { _font = new Font("Consolas", 11f); }
+        try { _hotFont = new Font(Cfg.HotFontName, Math.Clamp(Cfg.HotFontSize, 6f, 48f), FontStyle.Bold); } catch { _hotFont = new Font("Segoe UI", 10f, FontStyle.Bold); }
         BackColor = Opaque(Cfg.Back);
         Invalidate();
     }
@@ -65,13 +68,32 @@ public sealed class SliceWindow : Form
 
     public void SetView(SliceView v)
     {
-        string title = $"{v.Name}  {v.TargetHz / 1000.0:0.00} kHz  {v.Wpm:0} WPM" + (v.Outside ? "  (" + L.T("fuori banda") + ")" : "");
+        string titleA = $"{v.Name}  {v.TargetHz / 1000.0:0.00} kHz";
+        string titleB = $"{v.Wpm:0} WPM" + (v.Outside ? "  (" + L.T("fuori banda") + ")" : "");
+        string title = titleA + "|" + _hot + "|" + titleB;
         bool blink = Cfg.BlinkOn5nn && v.FiveNnAgo < 6.0;
         string text = v.Text.Replace("\r", "");
         bool changed = title != _title || text != _text || blink != _blinking;
-        _title = title; _text = text;
+        _title = title; _text = text; _titleA = titleA; _titleB = titleB;
+        string hot = FindHot(text);
+        if (hot != _hot) { _hot = hot; changed = true; }
         if (blink != _blinking) { _blinking = blink; _phase = false; }
         if (changed) Invalidate();
+    }
+
+    /// <summary>The callsign decoded more than once in the window (the most recent one), or "" if none.</summary>
+    private string FindHot(string text)
+    {
+        var count = new System.Collections.Generic.Dictionary<string, int>();
+        string best = "";
+        foreach (string raw in text.Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string w = raw.Trim('?', ',', '.', '!', '=', '+');
+            if (!IsCall(w)) continue;
+            count[w] = count.TryGetValue(w, out int c) ? c + 1 : 1;
+            if (count[w] >= 2) best = w;                    // last call to reach two or more
+        }
+        return best;
     }
 
     private bool IsCall(string w)
@@ -88,9 +110,22 @@ public sealed class SliceWindow : Form
         Color callCol = _blinking && _phase ? Color.DarkRed : Opaque(Cfg.CallColor);
         g.Clear(back);
         var fl = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.Left;
-        TextRenderer.DrawText(g, _title, _titleFont, new Point(Edge, 2), Color.FromArgb(Math.Min(255, (fore.R + back.R) / 2), Math.Min(255, (fore.G + back.G) / 2), Math.Min(255, (fore.B + back.B) / 2)), fl);
+        Color dimCol = Color.FromArgb(Math.Min(255, (fore.R + back.R) / 2), Math.Min(255, (fore.G + back.G) / 2), Math.Min(255, (fore.B + back.B) / 2));
+        var big = new Size(int.MaxValue, int.MaxValue);
+        int tx = Edge, tw;
+        int titleH = _titleFont.Height;
+        if (_hot.Length > 0) titleH = Math.Max(titleH, _hotFont.Height);
+        int ty = 2 + (titleH - _titleFont.Height) / 2;
+        TextRenderer.DrawText(g, _titleA, _titleFont, new Point(tx, ty), dimCol, fl);
+        tx += TextRenderer.MeasureText(g, _titleA, _titleFont, big, fl).Width + 8;
+        if (_hot.Length > 0)
+        {
+            TextRenderer.DrawText(g, _hot, _hotFont, new Point(tx, 2 + (titleH - _hotFont.Height) / 2), Cfg.ColorCalls ? callCol : fore, fl);
+            tw = TextRenderer.MeasureText(g, _hot, _hotFont, big, fl).Width; tx += tw + 8;
+        }
+        TextRenderer.DrawText(g, _titleB, _titleFont, new Point(tx, ty), dimCol, fl);
 
-        int top = _titleFont.Height + 4, left = Edge, right = Width - Edge, bottom = Height - 3;
+        int top = Math.Max(_titleFont.Height, _hot.Length > 0 ? _hotFont.Height : 0) + 4, left = Edge, right = Width - Edge, bottom = Height - 3;
         if (right - left < 20 || bottom - top < _font.Height) return;
         int lineH = _font.Height;
         int spaceW = TextRenderer.MeasureText(g, "A A", _font, new Size(int.MaxValue, int.MaxValue), fl).Width
@@ -158,20 +193,21 @@ public sealed class SliceWindow : Form
         using var dlg = new Form
         {
             Text = L.T("Finestra slice") + " " + Cfg.Name, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen,
-            MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, ClientSize = new Size(330, 300), TopMost = true
+            MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, ClientSize = new Size(330, 336), TopMost = true
         };
         var bBack = new Button { Text = L.T("Colore sfondo…") }; bBack.SetBounds(12, 12, 150, 28);
         var bFore = new Button { Text = L.T("Colore testo…") }; bFore.SetBounds(168, 12, 150, 28);
-        var bFont = new Button { Text = L.T("Carattere…") }; bFont.SetBounds(12, 48, 306, 28);
+        var bFont = new Button { Text = L.T("Carattere testo…") }; bFont.SetBounds(12, 48, 150, 28);
+        var bHot = new Button { Text = L.T("Carattere nominativo (titolo)…") }; bHot.SetBounds(168, 48, 150, 28);
         var cCall = new CheckBox { Text = L.T("Colora i nominativi"), AutoSize = true, Left = 12, Top = 88, Checked = Cfg.ColorCalls };
         var bCall = new Button { Text = L.T("Colore nominativi…") }; bCall.SetBounds(168, 82, 150, 28);
-        var lOp = new Label { Text = L.T("Trasparenza (opacità)"), AutoSize = true, Left = 12, Top = 124 };
-        var tr = new TrackBar { Minimum = 20, Maximum = 100, TickFrequency = 10, Value = Math.Clamp(Cfg.OpacityPct, 20, 100), Left = 8, Top = 142, Width = 314 };
-        var cBlink = new CheckBox { Text = L.T("Lampeggia quando legge 5NN"), AutoSize = true, Left = 12, Top = 188, Checked = Cfg.BlinkOn5nn };
-        var cTop = new CheckBox { Text = L.T("Sempre in primo piano"), AutoSize = true, Left = 12, Top = 212, Checked = Cfg.Topmost };
-        var bHide = new Button { Text = L.T("Nascondi le finestre slice") }; bHide.SetBounds(12, 252, 190, 28);
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK }; ok.SetBounds(238, 252, 80, 28);
-        dlg.Controls.AddRange(new Control[] { bBack, bFore, bFont, cCall, bCall, lOp, tr, cBlink, cTop, bHide, ok });
+        var lOp = new Label { Text = L.T("Trasparenza (opacità)"), AutoSize = true, Left = 12, Top = 160 };
+        var tr = new TrackBar { Minimum = 20, Maximum = 100, TickFrequency = 10, Value = Math.Clamp(Cfg.OpacityPct, 20, 100), Left = 8, Top = 178, Width = 314 };
+        var cBlink = new CheckBox { Text = L.T("Lampeggia quando legge 5NN"), AutoSize = true, Left = 12, Top = 224, Checked = Cfg.BlinkOn5nn };
+        var cTop = new CheckBox { Text = L.T("Sempre in primo piano"), AutoSize = true, Left = 12, Top = 248, Checked = Cfg.Topmost };
+        var bHide = new Button { Text = L.T("Nascondi le finestre slice") }; bHide.SetBounds(12, 292, 190, 28);
+        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK }; ok.SetBounds(238, 292, 80, 28);
+        dlg.Controls.AddRange(new Control[] { bBack, bFore, bFont, bHot, cCall, bCall, lOp, tr, cBlink, cTop, bHide, ok });
         dlg.AcceptButton = ok;
         void Pick(Func<int> get, Action<int> set)
         {
@@ -185,6 +221,11 @@ public sealed class SliceWindow : Form
         {
             using var fd = new FontDialog { Font = _font, FontMustExist = true, ShowColor = false };
             if (fd.ShowDialog(dlg) == DialogResult.OK) { Cfg.FontName = fd.Font.FontFamily.Name; Cfg.FontSize = fd.Font.Size; ApplyLook(); }
+        };
+        bHot.Click += (_, _) =>
+        {
+            using var fd = new FontDialog { Font = _hotFont, FontMustExist = true, ShowColor = false };
+            if (fd.ShowDialog(dlg) == DialogResult.OK) { Cfg.HotFontName = fd.Font.FontFamily.Name; Cfg.HotFontSize = fd.Font.Size; ApplyLook(); }
         };
         cCall.CheckedChanged += (_, _) => { Cfg.ColorCalls = cCall.Checked; Invalidate(); };
         tr.ValueChanged += (_, _) => { Cfg.OpacityPct = tr.Value; ApplyLook(); };

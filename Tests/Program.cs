@@ -982,7 +982,7 @@ foreach (bool rbnOn in new[] { false, true })
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("5NN")) && it[0].Lines.Any(l => l.Contains("5NN")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Count > 0 && it[0].Lines.Count > 0 && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 
