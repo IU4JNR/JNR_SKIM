@@ -50,8 +50,16 @@ public sealed class IqLevelMeter
 }
 
 /// <summary>A radio that supplies an IQ stream and accepts spots / tuning (TCI or SmartSDR).</summary>
+/// <summary>A receiver slice (SmartSDR slice A, B, C ...; TCI VFO A and B).</summary>
+public readonly record struct RadioSlice(string Name, double Hz, bool Tx);
+
 public interface IRadioSource : IDisposable
 {
+    /// <summary>The slices the radio has now, in order. Default: VFO A, and VFO B when split is on.</summary>
+    System.Collections.Generic.IReadOnlyList<RadioSlice> Slices => Split
+        ? new[] { new RadioSlice("A", VfoAHz, false), new RadioSlice("B", VfoBHz, true) }
+        : new[] { new RadioSlice("A", VfoAHz, true) };
+
     string Kind { get; }                 // "TCI" / "Flex"
     bool IsConnected { get; }
     bool IqRunning { get; }

@@ -424,7 +424,11 @@ public sealed class FlexRadio : IRadioSource
         // slices on the decoded panadapter, in SmartSDR order (A, B, C ...)
         var onPan = _slices.Values.Where(sl => panId.Length == 0 || sl.Pan.Length == 0 || sl.Pan == panId)
             .OrderBy(sl => sl.Letter.Length == 0 ? "~" : sl.Letter).ThenBy(sl => sl.Id).ToList();
-        if (onPan.Count == 0) return;
+        if (onPan.Count == 0) { _sliceList = Array.Empty<RadioSlice>(); return; }
+        var sl2 = new RadioSlice[onPan.Count];
+        for (int i = 0; i < sl2.Length; i++)
+            sl2[i] = new RadioSlice(onPan[i].Letter.Length > 0 ? onPan[i].Letter : ((char)('A' + i)).ToString(), onPan[i].FreqMHz * 1e6, onPan[i].Tx);
+        _sliceList = sl2;
         var tx = _slices.Values.FirstOrDefault(sl => sl.Tx);
         var first = onPan[0];
         // SmartSDR split = the SPLIT button adds a slice (B...) on the same panadapter and moves TX onto it:
@@ -440,6 +444,8 @@ public sealed class FlexRadio : IRadioSource
         _rxSlice = rx.Id; _txSlice = split ? tx!.Id : rx.Id;
     }
     private int _rxSlice = -1, _txSlice = -1;
+    private volatile RadioSlice[] _sliceList = Array.Empty<RadioSlice>();
+    public System.Collections.Generic.IReadOnlyList<RadioSlice> Slices => _sliceList;
 
     // ------------------------------------------------------------------ UDP / VITA-49
 

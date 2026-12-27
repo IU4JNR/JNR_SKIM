@@ -3,6 +3,13 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.1
+
+- **Decoding windows for every slice.** A separate window decodes slice A, slice B as soon as SPLIT is on, and every further slice (C, D…) the radio has. Each window decodes its own slice independently of the skimmer, in CW, with DeepCW when it is on, and **follows the VFO**: when you tune, the decoder follows the signal within ±75 Hz; when the VFO jumps to another frequency the window starts a new line and decodes the new signal. Title: slice, frequency, speed.
+- The windows have **no border**: drag them by the top strip, resize them by the edges, each one moves independently. Right-click (or the ⚙ button) for background and text colour, font, transparency and "blink on 5NN". The **On top** tick keeps a window above every other program. Place, size and look are saved. They stay visible when the main skimmer is minimised.
+- **The window blinks yellow when it reads 5NN** (slice B and the following slices by default; slice A is steady unless you switch it on in its settings).
+- Show or hide all windows: right-click on the main window → Slice decoding windows. Not available with SDRconnect, which has a single VFO (window A only).
+
 ## 2.0
 
 - **DeepCW neural decoder.** CW is now read by the DeepCW neural network (model by e04, MIT licence), which copies weak, fading and noisy signals far better than the classic decoder. In tests it reads a signal with a 0 dB signal-to-noise ratio in 500 Hz without a single error. It is on by default: Settings → Decoding → CW decoding engine (Classic / DeepCW). The network is built into the program (no download) and works offline.

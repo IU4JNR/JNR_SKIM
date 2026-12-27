@@ -15,6 +15,9 @@ public sealed class MainForm : Form
 {
     private AppSettings _s;
     private IRadioSource _radio = null!;
+    private readonly Dictionary<string, SliceWindow> _sliceWins = new();
+    private bool _sliceDirty;
+    private DateTime _sliceSaved = DateTime.MinValue;
     private readonly SkimmerEngine _eng = new();
     private readonly SpotManager _spots;
     private readonly TelnetServer _telnet = new();
@@ -676,6 +679,10 @@ public sealed class MainForm : Form
         topItem.CheckedChanged += (_, _) => { if (_chkTop.Checked != topItem.Checked) _chkTop.Checked = topItem.Checked; };
         menu.Opening += (_, _) => topItem.Checked = _chkTop.Checked;
         menu.Items.Add(topItem);
+        var miSlices = new ToolStripMenuItem(L.T("Finestre di decodifica delle slice")) { CheckOnClick = true };
+        miSlices.Click += (_, _) => { _s.ShowSliceWindows = miSlices.Checked; try { _s.Save(); } catch { } };
+        menu.Opening += (_, _) => miSlices.Checked = _s.ShowSliceWindows;
+        menu.Items.Add(miSlices);
         menu.Items.Add(L.T("Cancella stazioni e spot"), null, (_, _) => { _eng.Clear(); _spots.DeleteAll(); });
         menu.Items.Add(L.T("Scarica / aggiorna MASTER.DTA"), null, async (_, _) => await DownloadMaster(true));
         menu.Items.Add(L.T("Apri log SmartSDR"), null, (_, _) =>
@@ -754,7 +761,7 @@ public sealed class MainForm : Form
             _alerts.Enqueue($"5NN  {ch.FreqHz / 1000.0:F2}  {ch.Callsign ?? ""}".Trim());
         };
 
-        FormClosing += (_, _) => Shutdown();
+        FormClosing += (_, _) => { foreach (var w in _sliceWins.Values) w.ForceClose(); try { _s.Save(); } catch { } Shutdown(); };
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape) { _eng.Clear(); _spots.DeleteAll(); }
@@ -869,12 +876,54 @@ public sealed class MainForm : Form
 
     // ------------------------------------------------------------------ periodic UI update
 
+    private void UpdateSliceWindows(IRadioSource radio)
+    {
+        bool show = _s.ShowSliceWindows && radio.IsConnected && radio.IqRunning;
+        var list = new List<(string Name, double Hz)>();
+        if (show) foreach (var sl in radio.Slices) if (sl.Hz > 0 && list.All(x => x.Name != sl.Name)) list.Add((sl.Name, sl.Hz));
+        _eng.SetSlices(list);
+        var views = _eng.SliceViews();
+        foreach (var kv in _sliceWins)
+            if (kv.Value.Visible && (!show || views.All(v => v.Name != kv.Key))) kv.Value.Hide();
+        foreach (var v in views)
+        {
+            if (!_sliceWins.TryGetValue(v.Name, out var win))
+            {
+                var cfg = _s.SliceWindows.FirstOrDefault(c => c.Name == v.Name);
+                bool fresh = cfg == null;
+                if (cfg == null)
+                {
+                    cfg = new SliceWinCfg { Name = v.Name, BlinkOn5nn = v.Name != "A" };
+                    _s.SliceWindows.Add(cfg);
+                }
+                win = new SliceWindow(cfg);
+                bool onScreen = false;
+                foreach (var scr in Screen.AllScreens)
+                    if (cfg.X != int.MinValue && scr.WorkingArea.IntersectsWith(new Rectangle(cfg.X, cfg.Y, 80, 40))) onScreen = true;
+                if (fresh || !onScreen)
+                {
+                    int idx = Math.Max(0, v.Name[0] - 'A');
+                    win.Location = new Point(Left + 30 + 40 * idx, Top + Height + 10 + 30 * idx);
+                    if (!Screen.FromControl(this).WorkingArea.Contains(win.Location)) win.Location = new Point(Left + 30 + 40 * idx, Top + 60 + 30 * idx);
+                }
+                else win.Location = new Point(cfg.X, cfg.Y);
+                win.Changed += () => _sliceDirty = true;
+                win.HideAllRequested += () => { _s.ShowSliceWindows = false; _sliceDirty = true; };
+                _sliceWins[v.Name] = win;
+            }
+            win.SetView(v);
+            if (!win.Visible) win.Show();   // no owner: stays visible when this window is minimised
+        }
+        if (_sliceDirty && (DateTime.Now - _sliceSaved).TotalSeconds > 2) { _sliceDirty = false; _sliceSaved = DateTime.Now; try { _s.Save(); } catch { } }
+    }
+
     private void UiTick()
     {
         var radio = _radio;
         bool up = radio.IsConnected;
         bool iqOn = radio.IqRunning;
         _eng.DdsHz = radio.DdsHz; _eng.VfoAHz = radio.VfoAHz; _eng.VfoBHz = radio.VfoBHz; _eng.Split = radio.Split && !_s.IsTest; _eng.GhostFilter = EffectiveGhost();
+        UpdateSliceWindows(radio);
         _lblConn.Text = "● " + radio.Kind + (up && iqOn ? " IQ" : "");
         _lblConn.ForeColor = up ? (iqOn ? Color.LimeGreen : Color.Gold) : Color.IndianRed;
         _btnConnect.Text = up ? L.T("Disconnetti") : L.T("Connetti");

@@ -65,6 +65,9 @@ public sealed class SpectrumFrame
 }
 
 /// <summary>Multi-channel CW/RTTY skimmer working on a complex IQ stream.</summary>
+/// <summary>What a slice window shows.</summary>
+public sealed record SliceView(string Name, double FreqHz, double TargetHz, double SnrDb, double Wpm, string Text, double FiveNnAgo, bool Outside);
+
 public sealed class SkimmerEngine
 {
     private readonly object _lock = new();
@@ -165,6 +168,139 @@ public sealed class SkimmerEngine
 
     private double _usedCwBw = -1, _usedRyBw = -1;
 
+    // ---- slice decoders: one independent CW decoder per radio slice, following the slice frequency ----
+    private sealed class SliceDec
+    {
+        public string Name = "";
+        public double TargetHz, FreqHz, PrevTarget, SnrDb;
+        public Channelizer? A;
+        public CwDecoder? Cw;
+        public DeepCwStream? Deep;
+        public float[] Buf = Array.Empty<float>();
+        public readonly StringBuilder Text = new();
+        public readonly TextAnalyzer Ta = new();
+        public double FiveNnAt = double.NegativeInfinity;
+        public bool Outside;
+    }
+    private readonly List<SliceDec> _sliceDecs = new();
+
+    /// <summary>Slices to decode now (name, frequency in Hz). Slices that are not listed are dropped.</summary>
+    public void SetSlices(IReadOnlyList<(string Name, double Hz)> list)
+    {
+        lock (_lock)
+        {
+            _sliceDecs.RemoveAll(d => { foreach (var x in list) if (x.Name == d.Name) return false; return true; });
+            foreach (var (name, hz) in list)
+            {
+                SliceDec? d = null;
+                foreach (var e in _sliceDecs) if (e.Name == name) { d = e; break; }
+                if (d == null) { d = new SliceDec { Name = name, TargetHz = hz, FreqHz = hz, PrevTarget = hz }; _sliceDecs.Add(d); }
+                d.TargetHz = hz;
+            }
+        }
+    }
+
+    public List<SliceView> SliceViews()
+    {
+        lock (_lock)
+        {
+            var l = new List<SliceView>(_sliceDecs.Count);
+            foreach (var d in _sliceDecs)
+            {
+                string t = d.Text.Length > 1500 ? d.Text.ToString(d.Text.Length - 1500, 1500) : d.Text.ToString();
+                l.Add(new SliceView(d.Name, d.FreqHz, d.TargetHz, d.SnrDb, d.Cw?.Wpm ?? 0, t, _time - d.FiveNnAt, d.Outside));
+            }
+            return l;
+        }
+    }
+
+    private void BuildSlice(SliceDec d)
+    {
+        d.A = new Channelizer(_fs, Math.Clamp(CwBandwidthHz, 30, 1000) / 2);
+        d.Cw = new CwDecoder(d.A.OutRate) { MinSnrDb = MinSnrDb };
+        d.Ta.RepeatsRequired = CallRepeats;
+        if (UseDeepCw && DeepCw.Available)
+        {
+            d.Deep = new DeepCwStream(d.A.Stage1Rate, DeepCwWindowSec);
+            d.A.Tap = d.Deep.Push;
+            _worker ??= new DeepCwWorker(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
+        }
+        else d.Cw.CharDecoded += c => SliceChar(d, c);
+    }
+
+    private void SliceChar(SliceDec d, char c)
+    {
+        d.Text.Append(c);
+        if (d.Text.Length > 4000) d.Text.Remove(0, 1500);
+        d.Ta.Feed(c, out bool five, out _);
+        if (five) d.FiveNnAt = _time;
+    }
+
+    private void ResetSlice(SliceDec d)
+    {
+        if (d.Text.Length > 0 && d.Text[d.Text.Length - 1] != '\n') d.Text.Append('\n');
+        d.FiveNnAt = double.NegativeInfinity;
+        if (d.Deep != null && d.A != null)
+        {
+            d.Deep.Cancelled = true;
+            d.Deep = new DeepCwStream(d.A.Stage1Rate, DeepCwWindowSec);
+            d.A.Tap = d.Deep.Push;
+        }
+    }
+
+    private void RunSlices(float[] iq, int nComplex)
+    {
+        foreach (var d in _sliceDecs)
+        {
+            if (d.A == null) BuildSlice(d);
+            d.Outside = Math.Abs(d.FreqHz - DdsHz) > _fs * 0.45;
+            if (d.Outside) continue;
+            int need = nComplex / d.A!.TotalDecimation + 4;
+            if (d.Buf.Length < need) d.Buf = new float[need];
+            d.A.SetOffset(d.FreqHz - DdsHz);
+            int nd = d.A.Process(iq, nComplex, d.Buf);
+            for (int k = 0; k < nd; k++) d.Cw!.Process(d.Buf[k]);
+            if (d.Deep != null)
+            {
+                var w = _worker;
+                if (w != null && !d.Deep.Busy && w.Pending < 16)
+                {
+                    var job = d.Deep.TryMakeJob(true);
+                    if (job != null) w.Submit(job);
+                }
+                string? text = d.Deep.Drain();
+                if (text != null) foreach (char c in text) SliceChar(d, c);
+            }
+        }
+    }
+
+    /// <summary>Every detection frame: a slice follows the strongest peak within +/-75 Hz of its VFO, else stays on the VFO.</summary>
+    private void UpdateSlices(int n, float noise, double thrKeep, double dds)
+    {
+        foreach (var d in _sliceDecs)
+        {
+            if (Math.Abs(d.TargetHz - d.PrevTarget) > 150) { d.FreqHz = d.TargetHz; ResetSlice(d); }
+            d.PrevTarget = d.TargetHz;
+            int k0 = (int)Math.Round((d.TargetHz - 75 - dds) / _binHz) + n / 2, k1 = (int)Math.Round((d.TargetHz + 75 - dds) / _binHz) + n / 2;
+            k0 = Math.Clamp(k0, 1, n - 2); k1 = Math.Clamp(k1, 1, n - 2);
+            double desired = d.TargetHz, snr = 0;
+            if (k1 > k0)
+            {
+                int best = -1; float bh = 0;
+                int dc = (int)Math.Ceiling(40.0 / _binHz);
+                for (int k = k0; k <= k1; k++)
+                    if (Math.Abs(k - n / 2) > dc && _hold[k] > bh) { bh = _hold[k]; best = k; }
+                if (best >= 0)
+                {
+                    snr = 10 * Math.Log10(bh / noise);
+                    if (snr >= thrKeep - 3) desired = dds + (best - n / 2) * _binHz;
+                }
+            }
+            if (Math.Abs(desired - d.FreqHz) > 6) d.FreqHz = desired;
+            d.SnrDb = snr;
+        }
+    }
+
     // ---- DX watch: in split the DX station transmits on VFO A, outside the decode window.
     // One extra CW decoder listens there only to read its callsign (no spots, no 5NN).
     private SkimChannel? _dx;
@@ -264,6 +400,7 @@ public sealed class SkimmerEngine
         _binHz = (double)fs / n;
         _avgInit = false;
         _channels.Clear();
+        _sliceDecs.Clear();
         _dx = null;
     }
 
@@ -278,6 +415,8 @@ public sealed class SkimmerEngine
             {
                 _usedCwBw = CwBandwidthHz; _usedRyBw = RttyBandwidthHz; _usedDeep = deepOn;
                 foreach (var old in _channels) if (old.Deep != null) old.Deep.Cancelled = true;
+                foreach (var old in _sliceDecs) if (old.Deep != null) old.Deep.Cancelled = true;
+                _sliceDecs.Clear();
                 _channels.Clear();
                 _dx = null;
             }
@@ -316,6 +455,8 @@ public sealed class SkimmerEngine
                 int nd = dxc.A.Process(iq, nComplex, dxc.BufA);
                 for (int k = 0; k < nd; k++) dxc.Cw!.Process(dxc.BufA[k]);
             }
+
+            RunSlices(iq, nComplex);
 
             // ---- channel decoding ----
             foreach (var ch in _channels)
@@ -423,6 +564,7 @@ public sealed class SkimmerEngine
         }
         UpdateChannels(peaks, thr, thrKeep, lo, hi);
         UpdateDx(n, noise, thrKeep, dds);
+        UpdateSlices(n, noise, thrKeep, dds);
 
         // spectrum for UI
         if (Spectrum != null && _pendingFrames.Count < 8)

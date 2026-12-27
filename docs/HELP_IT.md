@@ -140,6 +140,12 @@ Solo in modalità **Nor/DXPed**.
 - **FlexRadio**: split = trasmissione su una slice successiva alla A dello stesso panadapter (tasto SPLIT). VFO A = slice A,
   VFO B = slice TX.
 
+## Finestre di decodifica delle slice
+
+- Una finestra per slice: slice A, slice B (con lo SPLIT attivo) e ogni altra slice della radio. Ognuna decodifica la propria slice in modo indipendente (CW, DeepCW se attivo) e **segue il VFO** entro ±75 Hz; se il VFO salta, la finestra va a capo.
+- Senza bordo: trascina la striscia in alto per spostarla, i bordi per ridimensionarla. Tasto destro o ⚙: colore di sfondo e del testo, carattere, trasparenza, lampeggio su 5NN. La spunta **Sopra** tiene la finestra sopra a tutti gli altri programmi.
+- La slice B e le successive **lampeggiano in giallo** quando leggono 5NN. Mostrare o nascondere tutte le finestre: tasto destro sulla finestra principale → Finestre di decodifica delle slice.
+
 ## Spot sulla radio
 
 Impostazioni → *Spot / Telnet*. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.

@@ -60,6 +60,8 @@ public sealed class AppSettings
     public int CwBandwidthHz { get; set; } = 100;
     public int RttyBandwidthHz { get; set; } = 80;
     public double MinSnrDb { get; set; } = 11;
+    public bool ShowSliceWindows { get; set; } = true;   // one decoding window per radio slice
+    public System.Collections.Generic.List<SliceWinCfg> SliceWindows { get; set; } = new();
     public bool UseDeepCw { get; set; } = true;       // CW text from the DeepCW neural network (falls back to the classic decoder)
     public int DeepCwMaxChannels { get; set; } = 24;
     public int GhostFilter { get; set; } = 1;          // 0 off, 1 normale, 2 forte
@@ -235,4 +237,21 @@ public sealed class AppSettings
 
     public AppSettings Clone() =>
         JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this))!;
+}
+
+/// <summary>Saved look and place of one slice window.</summary>
+public sealed class SliceWinCfg
+{
+    public string Name { get; set; } = "";
+    public int X { get; set; } = int.MinValue;
+    public int Y { get; set; } = int.MinValue;
+    public int W { get; set; } = 340;
+    public int H { get; set; } = 110;
+    public int Back { get; set; } = unchecked((int)0xFF14181F);
+    public int Fore { get; set; } = unchecked((int)0xFFE6E6E6);
+    public string FontName { get; set; } = "Consolas";
+    public float FontSize { get; set; } = 11f;
+    public int OpacityPct { get; set; } = 100;
+    public bool Topmost { get; set; } = false;
+    public bool BlinkOn5nn { get; set; } = true;
 }

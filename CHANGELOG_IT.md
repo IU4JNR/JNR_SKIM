@@ -2,6 +2,13 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1
+
+- **Finestre di decodifica per ogni slice.** Una finestra separata decodifica la slice A, la slice B appena si attiva lo SPLIT, e ogni altra slice (C, D…) presente nella radio. Ogni finestra decodifica la propria slice in modo indipendente dallo skimmer, in CW, con DeepCW se attivo, e **segue il VFO**: se sintonizzi, il decoder segue il segnale entro ±75 Hz; se il VFO salta su un'altra frequenza la finestra va a capo e decodifica il nuovo segnale. Titolo: slice, frequenza, velocità.
+- Le finestre sono **senza bordo**: si spostano trascinando la striscia in alto, si ridimensionano dai bordi, ognuna si muove in modo indipendente. Tasto destro (o il pulsante ⚙) per colore di sfondo e del testo, carattere, trasparenza e "lampeggia su 5NN". La spunta **Sopra** tiene la finestra sopra a qualunque altro programma. Posizione, dimensioni e aspetto vengono salvati. Restano visibili anche quando lo skimmer principale è ridotto a icona.
+- **La finestra lampeggia in giallo quando legge 5NN** (di default la slice B e le successive; la slice A resta fissa, a meno di attivarlo nelle sue impostazioni).
+- Mostrare o nascondere tutte le finestre: tasto destro sulla finestra principale → Finestre di decodifica delle slice. Con SDRconnect, che ha un solo VFO, c'è solo la finestra A.
+
 ## 2.0
 
 - **Decodificatore neurale DeepCW.** Il CW ora viene letto dalla rete neurale DeepCW (modello di e04, licenza MIT), che copia segnali deboli, con QSB e rumorosi molto meglio del decodificatore classico. Nei test legge senza errori un segnale con rapporto segnale/rumore di 0 dB in 500 Hz. È attivo di default: Impostazioni → Decodifica → Motore di decodifica CW (Classico / DeepCW). La rete è inclusa nel programma (nessun download) e funziona offline.

@@ -182,6 +182,12 @@ level when split goes off.</p>
 <li><strong>FlexRadio</strong>: split means transmit on a slice after slice A of the same panadapter (the SPLIT button). VFO A = slice A,
   VFO B = TX slice.</li>
 </ul>
+<h2 id="slice-decoding-windows">Slice decoding windows</h2>
+<ul>
+<li>One window per slice: slice A, slice B (when SPLIT is on) and every other slice the radio has. Each decodes its slice on its own (CW, DeepCW when on) and <strong>follows the VFO</strong> within ±75 Hz; if the VFO jumps, the window starts a new line.</li>
+<li>No border: drag the top strip to move, drag the edges to resize. Right-click or ⚙: background and text colour, font, transparency, blink on 5NN. The <strong>On top</strong> tick keeps the window above all other programs.</li>
+<li>Slice B and the following slices <strong>blink yellow</strong> when they read 5NN. Show or hide all windows: right-click on the main window → Slice decoding windows.</li>
+</ul>
 <h2 id="spots-on-the-radio">Spots on the radio</h2>
 <p>Settings → <em>Spot / Telnet</em>. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
 A spot stays while the station keeps transmitting and goes after the silence time of the current mode. When the vote

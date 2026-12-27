@@ -982,7 +982,7 @@ foreach (bool rbnOn in new[] { false, true })
     var it = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(false), 2);
     Console.WriteLine($"    what's new EN: {string.Join(", ", en.Select(x => x.Title))} / IT: {string.Join(", ", it.Select(x => x.Title))}");
     Check(en.Count == 2 && it.Count == 2 && en[0].Title == it[0].Title && en[1].Title == it[1].Title &&
-          en[0].Lines.Any(l => l.Contains("DeepCW")) && it[0].Lines.Any(l => l.Contains("DeepCW")) && !it[0].Lines.Any(l => l.Contains("**")),
+          en[0].Lines.Any(l => l.Contains("5NN")) && it[0].Lines.Any(l => l.Contains("5NN")) && !it[0].Lines.Any(l => l.Contains("**")),
           "what's new: latest and previous release, English and Italian changelogs in step");
 }
 
@@ -1152,6 +1152,38 @@ foreach (bool rbnOn in new[] { false, true })
     Check(es >= 15 && txt.All(c => c == 'E' || c == ' '), "DeepCW channel: text comes from the network (tone at the right bin), not from the classic decoder");
     Check(snap.Count(c => c.Text.Length > 0 && c.Text.Any(ch => ch != 'E' && ch != ' ')) == 0, "no classic text on any DeepCW channel");
     DeepCw.Model = old;
+}
+
+// ---- Test 17: slice decoders (independent windows that follow the VFO) ----
+{
+    Console.WriteLine("=== slice decoders ===");
+    var eng = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, Mode = DecodeMode.Cw };
+    int block = 2048; var buf = new float[2 * block];
+    for (int s0 = 0; s0 + block <= N; s0 += block)
+    {
+        Array.Copy(iq, 2 * s0, buf, 0, 2 * block);
+        eng.SetSlices(new[] { ("A", 14_026_020.0), ("B", 14_026_350.0), ("C", 14_040_000.0) });   // A is 20 Hz off the signal
+        eng.ProcessIq(buf, block, Fs);
+    }
+    var sv = eng.SliceViews();
+    var sa = sv.First(x => x.Name == "A"); var sb = sv.First(x => x.Name == "B");
+    Console.WriteLine($"    A {sa.FreqHz:F0} '{sa.Text.Trim()[..Math.Min(40, sa.Text.Trim().Length)]}' | B {sb.FreqHz:F0} '{sb.Text.Trim()[..Math.Min(40, sb.Text.Trim().Length)]}'");
+    Check(sa.Text.Contains("IU4JNR") && Math.Abs(sa.FreqHz - 14_026_000) < 12, "slice A decodes IU4JNR and tunes onto the signal 20 Hz from the VFO");
+    Check(sb.Text.Contains("IK2ABC") && !double.IsPositiveInfinity(sb.FiveNnAgo), "slice B reads IK2ABC and the 5NN is flagged");
+    Check(sa.Text.Contains("IK2ABC") == false && !double.IsFinite(sa.FiveNnAgo), "slice A is independent of slice B (no 5NN from the other slice)");
+    Check(sv.First(x => x.Name == "C").Text.Trim().Length == 0 && sv.Count == 3, "slice C on an empty frequency decodes nothing");
+
+    // VFO jump: the window starts again on the new frequency
+    var eng2 = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, Mode = DecodeMode.Cw };
+    for (int s0 = 0; s0 + block <= N; s0 += block)
+    {
+        Array.Copy(iq, 2 * s0, buf, 0, 2 * block);
+        eng2.SetSlices(new[] { ("A", s0 < N / 2 ? 14_024_000.0 : 14_026_000.0) });
+        eng2.ProcessIq(buf, block, Fs);
+    }
+    var jv = eng2.SliceViews()[0].Text;
+    int nl = jv.IndexOf('\n');
+    Check(jv.Contains("W1AW") && jv.Contains("IU4JNR") && nl > 0 && jv.IndexOf("IU4JNR") > nl, "VFO jump: the old text stays above a new line, the new frequency is decoded");
 }
 
 // ---- Test 11: update check (versions, GitHub release JSON) ----
