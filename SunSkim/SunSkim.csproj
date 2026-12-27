@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>JNR_SKM</AssemblyName>
+    <RootNamespace>SunSkim</RootNamespace>
+    <ApplicationIcon>sunskim.ico</ApplicationIcon>
+    <Version>2.1.2</Version>
+    <InformationalVersion>2.1.2</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>JNR_SKM</Product>
+    <Description>JNR_SKM - CW/RTTY skimmer for SunSDR2 (TCI) and FlexRadio (SmartSDR) by IU4JNR</Description>
+    <Authors>IU4JNR</Authors>
+    <!-- single self-contained executable -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\cty.dat" LogicalName="cty.dat" />
+    <EmbeddedResource Include="Data\deepcw_model.onnx" LogicalName="deepcw_model.onnx" />
+    <EmbeddedResource Include="Data\DEEPCW_LICENSE.txt" LogicalName="deepcw_license.txt" />
+    <EmbeddedResource Include="..\docs\help_en.html" LogicalName="help_en.html" />
+    <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="changelog_en.md" />
+    <EmbeddedResource Include="..\CHANGELOG_IT.md" LogicalName="changelog_it.md" />
+    <EmbeddedResource Include="..\docs\help_it.html" LogicalName="help_it.html" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.29.0" />
+  </ItemGroup>
+
+</Project>
