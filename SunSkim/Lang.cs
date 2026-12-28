@@ -177,6 +177,8 @@ public static class L
         ["<--  -->  (frecce singole)"] = "<--  -->  (single arrows)",
         ["⇐  ⇒  (frecce doppie)"] = "⇐  ⇒  (double arrows)",
         ["Colore delle frecce della Trend Bar"] = "Trend Bar arrow colour",
+        ["Invia i 5NN anche al panadapter della radio (experimental)"] = "Also send the 5NN markers to the radio panadapter (experimental)",
+        ["Invia la Trend Bar anche al panadapter della radio (experimental)"] = "Also send the Trend Bar to the radio panadapter (experimental)",
         ["Carattere testo…"] = "Text font…",
         ["Carattere nominativo (titolo)…"] = "Title callsign font…",
         ["Trasparenza (opacità)"] = "Transparency (opacity)",

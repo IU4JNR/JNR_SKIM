@@ -1009,7 +1009,7 @@ foreach (bool rbnOn in new[] { false, true })
     Check(tr.Count == 0 && tr.Trend(14_026_000) == 0, "5NN trail: markers expire");
 
     var fr = new FakeRadio();
-    var st = new SunSkim.AppSettings { ShowFiveNnMarks = true, TrendBar = true };
+    var st = new SunSkim.AppSettings { ShowFiveNnMarks = true, TrendBar = true, MarksToRadio = true, TrendToRadio = true };
     var sm = new SunSkim.SpotManager(() => fr, () => st);
     sm.UpdateFiveNnMarks(new[] { (14_026_000.0, 0), (14_025_000.0, 1), (14_024_000.0, 2) });
     Check(fr.Sent.Count == 3 && fr.Sent.Distinct().Count() == 3, "5NN markers: three spots with distinct labels on the radio");
@@ -1036,7 +1036,12 @@ foreach (bool rbnOn in new[] { false, true })
     int before = fr5.Sent.Count(x => x == "W1AW");
     sm5.Expire5nn();
     Check(fr5.Sent.Count(x => x == "W1AW") == before + 1, "5NN spot: after the set time the 5NN colour goes, the spot stays");
-    var stT = new SunSkim.AppSettings { TrendBar = true, TrendSymbolRight = "->" };
+    var stT = new SunSkim.AppSettings { TrendBar = true, TrendToRadio = true, TrendSymbolRight = "->" };
+    var stOff = new SunSkim.AppSettings { ShowFiveNnMarks = true, TrendBar = true };
+    var frOff = new FakeRadio();
+    var smOff = new SunSkim.SpotManager(() => frOff, () => stOff);
+    smOff.UpdateFiveNnMarks(new[] { (14_026_000.0, 0) }); smOff.UpdateTrend(1, 14_030_000);
+    Check(frOff.Sent.Count == 0, "markers: nothing goes to the radio panadapter unless the experimental box is ticked");
     var frT = new FakeRadio();
     new SunSkim.SpotManager(() => frT, () => stT).UpdateTrend(1, 14_030_000);
     Check(frT.Sent.Count == 1 && frT.Sent[0].StartsWith("->"), "Trend Bar: the symbol is the one chosen");

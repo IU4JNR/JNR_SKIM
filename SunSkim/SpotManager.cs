@@ -52,7 +52,7 @@ public sealed class SpotManager
         var s = _settings();
         var r = _radio();
         var want = new Dictionary<int, (string Label, long Hz, int Argb)>();
-        if (s.ShowFiveNnMarks && Connected && r != null)
+        if (s.ShowFiveNnMarks && s.MarksToRadio && Connected && r != null)
             foreach (var (f, rank) in items)
                 if (rank >= 0 && rank < RankColors.Length) want[rank] = (FiveNnLabel(s.FiveNnSymbol, rank), (long)Math.Round(f), RankColors[rank]);
         foreach (var kv in _marksSent.ToList())
@@ -110,7 +110,7 @@ public sealed class SpotManager
     {
         var s = _settings();
         var r = _radio();
-        bool on = s.TrendBar && Connected && r != null && dir != 0 && vfoBHz > 0;
+        bool on = s.TrendBar && s.TrendToRadio && Connected && r != null && dir != 0 && vfoBHz > 0;
         (string Label, long Hz)? want = null;
         if (on) want = (Sym(dir < 0 ? s.TrendSymbolLeft : s.TrendSymbolRight, dir < 0 ? "\u25C4" : "\u25BA") + Suffix, (long)Math.Round(vfoBHz + dir * 150));
         if (want == _trendSent) return;

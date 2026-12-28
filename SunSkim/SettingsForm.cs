@@ -132,6 +132,8 @@ public sealed class SettingsForm : Form
         ("\u27BD  \u27BD  (frecce con piuma)", "\u27BD", "\u27BD"),
     };
     private readonly ComboBox _trendStyle = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    private readonly CheckBox _marksRadio = Chk(L.T("Invia i 5NN anche al panadapter della radio (experimental)"));
+    private readonly CheckBox _trendRadio = Chk(L.T("Invia la Trend Bar anche al panadapter della radio (experimental)"));
     private readonly TextBox _trendL = new() { Width = 50 };
     private readonly TextBox _trendR = new() { Width = 50 };
     private readonly NumericUpDown _spot5s = Num(5, 600);
@@ -248,6 +250,8 @@ public sealed class SettingsForm : Form
             Row(t, L.T("Stile delle frecce della Trend Bar"), _trendStyle);
             Row(t, L.T("Simboli della Trend Bar (a scelta)"), tb);
             Row(t, L.T("Colore delle frecce della Trend Bar"), _cTrend);
+            Full(t, _marksRadio);
+            Full(t, _trendRadio);
             Row(t, L.T("Dimensione dei simboli 5NN sul waterfall (pt)"), _fiveSize);
             Row(t, L.T("Dimensione della Trend Bar sul waterfall (pt)"), _trendSize);
             Row(t, L.T("Lo spot 5NN sulla radio e l'avviso 5NN spariscono dopo (secondi) o quando ne arriva uno più recente"), _spot5s);
@@ -473,7 +477,7 @@ public sealed class SettingsForm : Form
         _ha5s.Checked = s.HamAlert5nnSlice; _ha5c.Checked = s.HamAlert5nnChannel; _haW.Checked = s.HamAlertWanted; _haWList.Text = s.HamAlertWantedList;
         _haLink.Checked = s.HamAlertLink; _haSlow.Checked = s.HamAlertSlow;
         _haGap.Value = Clamp(s.HamAlertMinIntervalSec, _haGap); _haQ.Value = Clamp(s.HamAlertQueueMin, _haQ);
-        _fiveMarks.Checked = s.ShowFiveNnMarks; _fiveSym.Text = s.FiveNnSymbol; _fiveLife.Value = Clamp(s.FiveNnLifeMin, _fiveLife); _trendBar.Checked = s.TrendBar; _trendL.Text = s.TrendSymbolLeft; _trendR.Text = s.TrendSymbolRight;
+        _fiveMarks.Checked = s.ShowFiveNnMarks; _fiveSym.Text = s.FiveNnSymbol; _fiveLife.Value = Clamp(s.FiveNnLifeMin, _fiveLife); _trendBar.Checked = s.TrendBar; _marksRadio.Checked = s.MarksToRadio; _trendRadio.Checked = s.TrendToRadio; _trendL.Text = s.TrendSymbolLeft; _trendR.Text = s.TrendSymbolRight;
         int tsel = TrendStyles.Length;
         for (int i = 0; i < TrendStyles.Length; i++) if (TrendStyles[i].L == s.TrendSymbolLeft && TrendStyles[i].R == s.TrendSymbolRight) tsel = i;
         _trendStyle.SelectedIndex = tsel;
@@ -576,7 +580,7 @@ public sealed class SettingsForm : Form
         s.HamAlertLink = _haLink.Checked; s.HamAlertSlow = _haSlow.Checked;
         s.HamAlertMinIntervalSec = (int)_haGap.Value; s.HamAlertQueueMin = (int)_haQ.Value;
         s.ShowFiveNnMarks = _fiveMarks.Checked; s.FiveNnSymbol = _fiveSym.Text.Trim().Length > 0 ? _fiveSym.Text.Trim() : "\u25BC";
-        s.FiveNnLifeMin = (int)_fiveLife.Value; s.TrendBar = _trendBar.Checked; s.TrendSymbolLeft = _trendL.Text.Trim().Length > 0 ? _trendL.Text.Trim() : "\u25C4"; s.TrendSymbolRight = _trendR.Text.Trim().Length > 0 ? _trendR.Text.Trim() : "\u25BA"; s.Spot5nnSec = (int)_spot5s.Value; s.FiveNnFontSize = (int)_fiveSize.Value; s.TrendFontSize = (int)_trendSize.Value;
+        s.FiveNnLifeMin = (int)_fiveLife.Value; s.TrendBar = _trendBar.Checked; s.MarksToRadio = _marksRadio.Checked; s.TrendToRadio = _trendRadio.Checked; s.TrendSymbolLeft = _trendL.Text.Trim().Length > 0 ? _trendL.Text.Trim() : "\u25C4"; s.TrendSymbolRight = _trendR.Text.Trim().Length > 0 ? _trendR.Text.Trim() : "\u25BA"; s.Spot5nnSec = (int)_spot5s.Value; s.FiveNnFontSize = (int)_fiveSize.Value; s.TrendFontSize = (int)_trendSize.Value;
         s.ShowSplitMarkers = _markers.Checked;
         s.MarkerStart = _mStart.Text.Trim().Length > 0 ? _mStart.Text.Trim() : "[";
         s.MarkerEnd = _mEnd.Text.Trim().Length > 0 ? _mEnd.Text.Trim() : "]";

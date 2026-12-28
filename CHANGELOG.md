@@ -3,6 +3,10 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.2.3
+
+- **Two experimental boxes in Settings → Spot, under Trend Bar**: *Also send the 5NN markers to the radio panadapter* and *Also send the Trend Bar to the radio panadapter*. They are **off by default**: the markers and the Trend Bar are always drawn on the JNR_SKM waterfall, and only with a box ticked are they also sent to the radio as spots (on TCI some radios stop showing spots, on SmartSDR not every symbol is displayed).
+
 ## 2.2.2
 
 - **Trend Bar arrows point the way the DX answers**: left ⇐ / `<--`, right ⇒ / `-->`; the double arrows are now real double arrows (⇐ ⇒), without the "=" sign that SmartSDR did not accept. The arrows have a colour of your choice.

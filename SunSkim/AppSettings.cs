@@ -88,6 +88,8 @@ public sealed class AppSettings
     public string FiveNnSymbol { get; set; } = "\u25BC";      // down arrow
     public int FiveNnLifeMin { get; set; } = 5;
     public bool TrendBar { get; set; } = false;
+    public bool MarksToRadio { get; set; } = false;   // experimental: also draw the 5NN markers on the radio panadapter
+    public bool TrendToRadio { get; set; } = false;   // experimental: also draw the Trend Bar on the radio panadapter
     public int TrendColor { get; set; } = unchecked((int)0xFFFF0000);     // Trend Bar arrows
     public string TrendSymbolLeft { get; set; } = "\u25C4";
     public string TrendSymbolRight { get; set; } = "\u25BA";
