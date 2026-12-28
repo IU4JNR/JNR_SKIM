@@ -976,6 +976,25 @@ foreach (bool rbnOn in new[] { false, true })
     lt?.Stop();
 }
 
+// ---- Test 18: text cleaning (error runs, DE and greetings glued to the call) ----
+{
+    string C(string x, string sep = "\n") => SunSkim.Dsp.TextCleaner.Clean(x, null, sep);
+    Check(C("CQ TEST EEE IU4JNR E EE EEEEE K") == "CQ TEST\nIU4JNR\nK", "cleaning: runs of E are cut out and split the text: " + C("CQ TEST EEE IU4JNR E EE EEEEE K").Replace("\n", "|"));
+    Check(C("DEIU4JNR K") == "DE IU4JNR K", "cleaning: DEIU4JNR -> DE IU4JNR (" + C("DEIU4JNR K") + ")");
+    Check(C("IU4JNRGM") == "IU4JNR GM", "cleaning: IU4JNRGM -> IU4JNR GM (" + C("IU4JNRGM") + ")");
+    Check(C("TNX IK2ABCGA 73") == "TNX IK2ABC GA 73", "cleaning: call + GA (" + C("TNX IK2ABCGA 73") + ")");
+    Check(C("IU4JNR EEEE", " ") == "IU4JNR" && C("EEEIU4JNR") == "IU4JNR", "cleaning: error run next to a call");
+    Check(C("CQ DE W1AW W1AW K") == "CQ DE W1AW W1AW K", "cleaning: normal text untouched");
+    Check(C("599 TTT 5NN") == "599\n5NN" || C("599 TTT 5NN") == "599 5NN", "cleaning: repeated letters are noise (" + C("599 TTT 5NN").Replace("\n", "|") + ")");
+    Check(C("IU4JNR IU4JNR IU4JNRPSE FBIU4JNR") == "IU4JNR IU4JNR IU4JNR PSE FB IU4JNR", "cleaning: a call already copied glued to abbreviations (" + C("IU4JNR IU4JNR IU4JNRPSE FBIU4JNR") + ")");
+    var tb = new SunSkim.Dsp.TextAnalyzer { RepeatsRequired = 2 };
+    foreach (char ch in "IU4JNR IU4JNR IU4JNRPSE IU4JNRQRZ ") tb.Feed(ch, out _, out _);
+    Check(tb.Callsign == "IU4JNR" && tb.ScoreOf("IU4JNRPSE") == 0, "analyzer: known call glued to PSE / QRZ stays the same call (" + tb.Callsign + ")");
+    var ta = new SunSkim.Dsp.TextAnalyzer { RepeatsRequired = 2 };
+    foreach (char ch in "CQ DEIU4JNRGM IU4JNRGM ") ta.Feed(ch, out _, out _);
+    Check(ta.Callsign == "IU4JNR", "analyzer: call found inside DE...GM glued words (" + ta.Callsign + ")");
+}
+
 // ---- Test 14: what's new (two languages, this release and the previous one) ----
 {
     var en = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(true), 2);

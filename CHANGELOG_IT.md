@@ -2,6 +2,11 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.4
+
+- **Pulizia del testo**: le serie di E ("E", "EEE", "EEEEE") e le lettere ripetute sono trattate come errori e tolte: nelle finestre slice dividono il testo, così il nominativo resta separato dal resto.
+- **Le abbreviazioni standard vengono separate dal nominativo**: "DEIU4JNR" diventa "DE IU4JNR", "IU4JNRGM" diventa "IU4JNR GM" (anche GA, GE, GN, TNX, TKS, 73, TU, KN, BK, PSE, QRZ e altri codici Q). Un nominativo già decodificato che poi compare unito ad altri caratteri viene confrontato con questo elenco prima di considerarlo un nominativo nuovo, sia nel decodificatore (il nominativo mantiene i suoi voti) sia nel testo mostrato (finestre slice e suggerimenti dei canali).
+
 ## 2.1.3
 
 - **DeepCW più veloce**: il testo si assesta prima (guardia di "congelamento" 1 s invece di 2 s, bordo destro di ogni finestra con dissolvenza di 0,5 s), le finestre delle slice eseguono la rete due volte al secondo e la finestra di analisi predefinita è 6 s invece di 8 s. Vengono elaborati solo i canali con un segnale recente, come prima.

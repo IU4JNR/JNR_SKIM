@@ -115,6 +115,7 @@ public sealed class SkimmerEngine
     public bool OnlyKnownCalls { get; set; }
     /// <summary>Optional: the call's prefix belongs to a real country (cty.dat).</summary>
     public Func<string, bool>? IsValidPrefix { get; set; }
+    private bool IsCallWord(string w) => TextCleaner.LooksLikeCall(w) && (IsValidPrefix?.Invoke(w) ?? true);
     /// <summary>CW copies faster than this are noise, not a station: no spot.</summary>
     public const double DefaultMaxWpm = 44;
     /// <summary>Seconds the speed must stay above the limit before a station is treated as noise.</summary>
@@ -208,7 +209,7 @@ public sealed class SkimmerEngine
             foreach (var d in _sliceDecs)
             {
                 string t = d.Text.Length > 1500 ? d.Text.ToString(d.Text.Length - 1500, 1500) : d.Text.ToString();
-                l.Add(new SliceView(d.Name, d.FreqHz, d.TargetHz, d.SnrDb, d.Cw?.Wpm ?? 0, t, _time - d.FiveNnAt, d.Outside));
+                l.Add(new SliceView(d.Name, d.FreqHz, d.TargetHz, d.SnrDb, d.Cw?.Wpm ?? 0, TextCleaner.Clean(t, IsCallWord), _time - d.FiveNnAt, d.Outside));
             }
             return l;
         }

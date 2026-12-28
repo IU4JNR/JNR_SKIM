@@ -3,6 +3,11 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.1.4
+
+- **Text cleaning**: runs of E ("E", "EEE", "EEEEE") and of one repeated letter are treated as errors and cut out: in the slice windows they split the text, so the call stands apart from the rest.
+- **Standard abbreviations are separated from the call**: "DEIU4JNR" reads "DE IU4JNR", "IU4JNRGM" reads "IU4JNR GM" (also GA, GE, GN, TNX, TKS, 73, TU, KN, BK, PSE, QRZ and other Q-codes). A call already copied that later shows up glued to other characters is checked against this list before it is taken for a new call, both in the decoder (the call keeps its votes) and in the text shown (slice windows and channel tooltips).
+
 ## 2.1.3
 
 - **DeepCW is faster**: text is settled sooner (the "freeze" guard is 1 s instead of 2 s, the right edge of each window fades over 0.5 s), slice windows run the network twice a second, and the default analysis window is 6 s instead of 8 s. Only channels with a recent signal are processed, as before.

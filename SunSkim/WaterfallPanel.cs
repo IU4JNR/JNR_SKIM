@@ -317,7 +317,7 @@ public sealed class WaterfallPanel : Control
         {
             var c = items[i];
             bool five = c.FiveNnAgo < hold;
-            string main = c.Callsign ?? (five ? "5NN" : c.Candidate ?? Tail(c.Text, 9));
+            string main = c.Callsign ?? (five ? "5NN" : c.Candidate ?? Tail(SunSkim.Dsp.TextCleaner.Clean(c.Text, null, " "), 9));
             string tag = c.Mode == SigMode.Cw ? $"{c.Wpm:0}" : "RY";
             texts[i] = main + "|" + tag;
             float tw = TextRenderer.MeasureText(main, bold, Size.Empty, TextFormatFlags.NoPadding).Width
@@ -449,7 +449,7 @@ public sealed class WaterfallPanel : Control
                 string head = $"{v.FreqHz / 1000.0:F2} kHz  {v.Mode}  {v.SnrDb:0} dB" + (v.Mode == SigMode.Cw ? $"  {v.Wpm:0} wpm" : "");
                 string? country = v.Callsign != null ? CountryOf?.Invoke(v.Callsign) : null;
                 if (country != null) head += "\n" + v.Callsign + " — " + country;
-                _tip.SetToolTip(this, head + "\n" + v.Text + L.T("\n(clic = sintonizza ") + (Split ? "VFO B" : "VFO A") + ")");
+                _tip.SetToolTip(this, head + "\n" + SunSkim.Dsp.TextCleaner.Clean(v.Text, null, " ") + L.T("\n(clic = sintonizza ") + (Split ? "VFO B" : "VFO A") + ")");
             }
             return;
         }
