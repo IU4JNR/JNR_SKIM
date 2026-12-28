@@ -25,6 +25,9 @@ public static class DeepCw
     public const int Bins = 65;
     public const int FirstBin = 32;             // 400 Hz at 12.5 Hz per bin
     public const int Classes = 42;
+    /// <summary>Moving average of the time one window takes on a worker thread (ms).</summary>
+    public static volatile float AvgJobMsF;
+    public static double AvgJobMs { get => AvgJobMsF; set => AvgJobMsF = (float)value; }
     public const int Blank = 41;
     public const double ToneHz = 800;           // a channel is mixed to this audio frequency (bin FirstBin + 32)
     public const int ToneBin = 32;              // index of the tone inside the 65 bins
@@ -120,7 +123,8 @@ public sealed class DeepCwFrontEnd
 /// in the log domain and text is committed only where the result is settled.</summary>
 public sealed class DeepCwStitcher
 {
-    private const double LeftContextSec = 4.0, FreezeGuardSec = 2.0, LeftRampSec = 2.0, RightRampSec = 1.0;
+    private const double LeftContextSec = 4.0, LeftRampSec = 2.0;
+    private readonly double _rightRampSec;
     private const int DilationFrames = 1, WordBoundaryBlankHops = 134;
     private const float MinViewWeight = 1e-3f, UncoveredLogProb = -30f;
 
@@ -137,12 +141,15 @@ public sealed class DeepCwStitcher
     private int _blankFrames;
     private bool _hasCommitted;
 
-    public DeepCwStitcher(double maxSegmentSec = 12.0)
+    /// <param name="freezeGuardSec">text is committed this long before the end of the newest window (reference: 2 s)</param>
+    /// <param name="rightRampSec">length of the fade at the right edge of a window (reference: 1 s)</param>
+    public DeepCwStitcher(double maxSegmentSec = 12.0, double freezeGuardSec = 2.0, double rightRampSec = 1.0)
     {
+        _rightRampSec = rightRampSec;
         _fps = (double)DeepCw.SampleRate / HopLen;
         _maxSegmentSamples = (int)(maxSegmentSec * DeepCw.SampleRate);
         _leftContextFrames = (int)Math.Round(LeftContextSec * DeepCw.SampleRate / HopLen, MidpointRounding.ToEven);
-        _freezeGuardFrames = (int)Math.Round(FreezeGuardSec * DeepCw.SampleRate / HopLen, MidpointRounding.ToEven);
+        _freezeGuardFrames = (int)Math.Round(freezeGuardSec * DeepCw.SampleRate / HopLen, MidpointRounding.ToEven);
         _wordBoundaryFrames = (int)Math.Ceiling(WordBoundaryBlankHops / (double)DeepCw.OutputStride);
     }
 
@@ -163,7 +170,7 @@ public sealed class DeepCwStitcher
         {
             double left = startFrame == 0 ? double.PositiveInfinity : fr / _fps;
             double right = isFinal ? double.PositiveInfinity : (frameCount - 1 - fr) / _fps;
-            float w = Math.Max(MinViewWeight, Smooth(left / LeftRampSec) * Smooth(right / RightRampSec));
+            float w = Math.Max(MinViewWeight, Smooth(left / LeftRampSec) * Smooth(right / _rightRampSec));
             int row = startFrame + fr - _rowBase;
             for (int c = 0; c < DeepCw.Classes; c++) _sums[row * DeepCw.Classes + c] += w * lp[fr * DeepCw.Classes + c];
             _weights[row] += w;
@@ -332,7 +339,11 @@ public sealed class DeepCwStitcher
 /// </summary>
 public sealed class DeepCwStream
 {
-    public const double StepSec = 1.0, MinSec = 2.0;
+    public const double MinSec = 2.0;
+    /// <summary>Seconds between two windows of this stream (smaller = text sooner, more CPU).</summary>
+    public double StepSec = 1.0;
+    /// <summary>Faster than the reference (2 s / 1 s): the text is settled sooner, with a few more late corrections.</summary>
+    public static double FreezeGuardSec = 1.0, RightRampSec = 0.5;
     public static double WindowSec = 8.0;
     public static int HalfBins = 6;        // +/- 75 Hz around the channel
 
@@ -356,7 +367,7 @@ public sealed class DeepCwStream
     public DeepCwStream(double inputRate, double windowSec = 8.0)
     {
         _ratio = inputRate / DeepCw.SampleRate;
-        _stitch = new DeepCwStitcher(windowSec);
+        _stitch = new DeepCwStitcher(windowSec, FreezeGuardSec, RightRampSec);
     }
 
     /// <summary>Complex baseband sample (the channel is at 0 Hz).</summary>
@@ -424,9 +435,12 @@ public sealed class DeepCwStream
         {
             var model = DeepCw.Model;
             if (model == null || Cancelled) return;
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             var spec = _front.Compute(win, 0, win.Length, HalfBins, out int frames);
             if (frames == 0) return;
             var logits = model.Run(spec, frames);
+            double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            DeepCw.AvgJobMs = DeepCw.AvgJobMs <= 0 ? ms : 0.95 * DeepCw.AvgJobMs + 0.05 * ms;
             int outFrames = (frames - 1) / DeepCw.OutputStride + 1;
             _stitch.AddWindow(startFrame, logits, outFrames, false);
             string? text = _stitch.Take(false, out _, out bool lead);

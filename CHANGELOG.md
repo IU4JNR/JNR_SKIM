@@ -3,6 +3,11 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.1.3
+
+- **DeepCW is faster**: text is settled sooner (the "freeze" guard is 1 s instead of 2 s, the right edge of each window fades over 0.5 s), slice windows run the network twice a second, and the default analysis window is 6 s instead of 8 s. Only channels with a recent signal are processed, as before.
+- The status line shows the average time the network takes per window (e.g. "DeepCW 85 ms") and warns when the PC is too slow. If so, lower the number of DeepCW channels in Settings.
+
 ## 2.1.2
 
 - **Callsign in the title bar**: as soon as a callsign has been decoded more than once in a slice window, it is shown in **bold** in the title bar, next to the frequency (in the callsign colour). It has its **own font and size**, independent from the window text: right-click → "Title callsign font…".

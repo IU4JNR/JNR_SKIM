@@ -133,6 +133,7 @@ public static class L
         ["Colore sfondo…"] = "Background colour…",
         ["Colore testo…"] = "Text colour…",
         ["Carattere…"] = "Font…",
+        [" ⚠ lento: ridurre i canali DeepCW"] = " ⚠ slow: reduce the DeepCW channels",
         ["Carattere testo…"] = "Text font…",
         ["Carattere nominativo (titolo)…"] = "Title callsign font…",
         ["Trasparenza (opacità)"] = "Transparency (opacity)",

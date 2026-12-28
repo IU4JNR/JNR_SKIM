@@ -222,6 +222,7 @@ public sealed class SkimmerEngine
         if (UseDeepCw && DeepCw.Available)
         {
             d.Deep = new DeepCwStream(d.A.Stage1Rate, DeepCwWindowSec);
+            d.Deep.StepSec = 0.5;
             d.A.Tap = d.Deep.Push;
             _worker ??= new DeepCwWorker(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
         }
@@ -244,6 +245,7 @@ public sealed class SkimmerEngine
         {
             d.Deep.Cancelled = true;
             d.Deep = new DeepCwStream(d.A.Stage1Rate, DeepCwWindowSec);
+            d.Deep.StepSec = 0.5;
             d.A.Tap = d.Deep.Push;
         }
     }
@@ -827,7 +829,7 @@ public sealed class SkimmerEngine
     }
 
     /// <summary>Seconds of audio the network looks at (more = better with weak signals, slower).</summary>
-    public double DeepCwWindowSec { get; set; } = 8;
+    public double DeepCwWindowSec { get; set; } = 6;
 
     /// <summary>Hands the next window to the worker threads and feeds the text they have settled.</summary>
     private void PumpDeep(SkimChannel ch)

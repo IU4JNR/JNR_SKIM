@@ -2,6 +2,11 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.1.3
+
+- **DeepCW più veloce**: il testo si assesta prima (guardia di "congelamento" 1 s invece di 2 s, bordo destro di ogni finestra con dissolvenza di 0,5 s), le finestre delle slice eseguono la rete due volte al secondo e la finestra di analisi predefinita è 6 s invece di 8 s. Vengono elaborati solo i canali con un segnale recente, come prima.
+- La barra di stato mostra il tempo medio della rete per finestra (es. "DeepCW 85 ms") e segnala se il PC è troppo lento. In tal caso riduci il numero di canali DeepCW nelle Impostazioni.
+
 ## 2.1.2
 
 - **Nominativo nella barra del titolo**: appena un nominativo viene decodificato più volte in una finestra slice, compare in **grassetto** nella barra del titolo, accanto alla frequenza (col colore dei nominativi). Ha **carattere e dimensione propri**, indipendenti dal testo della finestra: tasto destro → "Carattere nominativo (titolo)…".
