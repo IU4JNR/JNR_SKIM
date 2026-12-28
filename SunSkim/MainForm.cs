@@ -994,6 +994,7 @@ public sealed class MainForm : Form
         _map.FiveNnMarks = _s.ShowFiveNnMarks ? marks : Array.Empty<(double, int)>();
         _map.FiveNnSymbol = _s.FiveNnSymbol;
         _map.TrendDir = _s.TrendBar ? trend : 0;
+        _map.TrendColor = Color.FromArgb(255, Color.FromArgb(_s.TrendColor));
         _map.FiveNnFontSize = _s.FiveNnFontSize; _map.TrendFontSize = _s.TrendFontSize;
         _map.TrendLeft = SpotManager.Sym(_s.TrendSymbolLeft, "\u25C4"); _map.TrendRight = SpotManager.Sym(_s.TrendSymbolRight, "\u25BA");
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);

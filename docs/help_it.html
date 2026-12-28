@@ -142,7 +142,7 @@ a Forte e torna al tuo livello quando lo split si spegne.</p>
 <li><strong>Canali massimi</strong> (60 di default): quante stazioni vengono decodificate insieme. Se la riga di stato mostra "decoder tutti occupati", alzalo (il PC deve reggere).</li>
 </ul>
 <h2 id="modalità-operativa-nordxped-o-test">Modalità operativa: Nor/DXPed o TEST</h2>
-<p>Impostazioni → <em>Spot / Telnet</em> → <strong>Modalità operativa</strong>. Con la modalità TEST compare l'indicatore <code>TEST</code>.</p>
+<p>Impostazioni → <em>Spot</em> → <strong>Modalità operativa</strong>. Con la modalità TEST compare l'indicatore <code>TEST</code>.</p>
 <table>
 <thead>
 <tr>
@@ -194,16 +194,16 @@ a Forte e torna al tuo livello quando lo split si spegne.</p>
 <li>La slice B e le successive <strong>lampeggiano in giallo</strong> quando leggono 5NN. Mostrare o nascondere tutte le finestre: tasto destro sulla finestra principale → Finestre di decodifica delle slice.</li>
 </ul>
 <h2 id="spot-sulla-radio">Spot sulla radio</h2>
-<p>Impostazioni → <em>Spot / Telnet</em>. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.
+<p>Impostazioni → <em>Spot</em>. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.
 Uno spot resta finché la stazione trasmette e viene cancellato dopo il tempo di silenzio della modalità attiva. Quando il voto
 corregge un nominativo, lo spot della copia sbagliata viene cancellato. JNR_SKM cancella solo gli spot creati da lui.</p>
 <h3 id="ultimi-tre-5nn-e-trend-bar">Ultimi tre 5NN e Trend Bar</h3>
-<p>Impostazioni → <em>Spot / Telnet</em>. Servono entrambi con lo split attivo.</p>
+<p>Impostazioni → <em>Spot</em>. Servono entrambi con lo split attivo.</p>
 <ul>
 <li><strong>Ultimi tre 5NN</strong>: gli ultimi tre 5NN sono segnati sul panadapter della radio e sul waterfall con un simbolo a scelta (predefinito ▼): <strong>verde</strong> il più vecchio, <strong>giallo</strong> l'intermedio, <strong>rosso</strong> il più recente. Un nuovo 5NN entro 60 Hz da un segno lo sposta. I segni durano 5 minuti (regolabile). SDRplay non ha un display, quindi lì compaiono solo sul waterfall.</li>
-<li><strong>Trend Bar</strong>: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro. Scegli uno stile di frecce (triangoli ◄ ►, frecce singole <code>--&gt;</code> <code>&lt;--</code>, frecce doppie <code>==&gt;</code> <code>&lt;==</code>, frecce con piuma ➽) o scrivi i tuoi simboli; si può impostare la dimensione della Trend Bar e delle frecce dei 5NN sul waterfall (la radio usa il suo carattere per le etichette degli spot).</li>
+<li><strong>Trend Bar</strong>: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro. Scegli uno stile di frecce e un colore (triangoli ◄ ►, frecce singole <code>&lt;--</code> <code>--&gt;</code>, frecce doppie ⇐ ⇒, frecce con piuma ➽) o scrivi i tuoi simboli; si può impostare la dimensione della Trend Bar e delle frecce dei 5NN sul waterfall (la radio usa il suo carattere per le etichette degli spot).</li>
 <li>Lo spot 5NN sulla radio e l'avviso 5NN sul waterfall spariscono dopo 30 secondi (regolabile) o quando ne arriva uno più recente; una stazione con il suo nominativo mantiene lo spot normale.</li>
-<li>I simboli fuori dall'ASCII semplice dipendono dal carattere della radio. Se uno non si vede sulla tua radio, scrivi un altro simbolo (anche una lettera) nel campo.</li>
+<li>Sul SunSDR2 (TCI) i simboli partono in ASCII semplice (▼ = <code>v</code>, ◄ ► = <code>&lt;</code> <code>&gt;</code>, ⇐ ⇒ = <code>&lt;=</code> <code>=&gt;</code>, ➽ = <code>-&gt;</code>), perché ExpertSDR smette di mostrare gli spot con altri caratteri. SmartSDR riceve i simboli veri; se uno non si vede, scrivi un altro simbolo (anche una lettera) nel campo.</li>
 </ul>
 <h3 id="ham-alert-telegram">Ham Alert (Telegram)</h3>
 <p>Ham Alert manda messaggi sul telefono tramite un bot Telegram. Come attivarlo, una volta sola:</p>
@@ -235,7 +235,7 @@ nominativo. Dallo stesso server passano anche gli spot del cluster esterno (vedi
 <h2 id="uscita-rbn-reverse-beacon-network">Uscita RBN (Reverse Beacon Network)</h2>
 <p>RBN accetta spot solo tramite il programma ufficiale <strong>RBN Aggregator</strong>, che legge la porta telnet di uno skimmer.</p>
 <ol>
-<li>Impostazioni → <em>Spot / Telnet</em> → spunta <strong>Uscita per RBN Aggregator</strong> e scrivi il <strong>nominativo del nodo</strong>. Lo spotter
+<li>Impostazioni → <em>Cluster</em> → sezione RBN → spunta <strong>Uscita per RBN Aggregator</strong> e scrivi il <strong>nominativo del nodo</strong>. Lo spotter
    diventa <code>NOMINATIVO-#</code> (es. <code>IU4JNR-#</code>); inserisci il <strong>locatore</strong> (obbligatorio per Aggregator). Il server telnet si comporta allora
    come CW Skimmer Server: banner di accesso, risposta a <code>SKIMMER/SETT</code> (senza, Aggregator non inoltra nulla) e righe di
    spot con SNR, velocità e CQ/DE (<code>DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z</code>). Una
@@ -290,8 +290,8 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 <td>modo, soglia dB, SNR minimo, larghezza filtri, anti-fantasma, limiti di banda, doppioni, canali, persistenza</td>
 </tr>
 <tr>
-<td>Spot / Telnet</td>
-<td>modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, ultimi tre 5NN, Trend Bar, server telnet, uscita RBN</td>
+<td>Spot</td>
+<td>modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, ultimi tre 5NN, Trend Bar</td>
 </tr>
 <tr>
 <td>Country</td>
@@ -299,7 +299,7 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 </tr>
 <tr>
 <td>Cluster</td>
-<td>DX cluster esterno, riconnessione; <strong>Ham Alert</strong> (token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio)</td>
+<td>DX cluster esterno, riconnessione; server telnet; uscita RBN; <strong>Ham Alert</strong> (token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio)</td>
 </tr>
 <tr>
 <td>MASTER.DTA</td>

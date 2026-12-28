@@ -3,6 +3,12 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.2.2
+
+- **Trend Bar arrows point the way the DX answers**: left ⇐ / `<--`, right ⇒ / `-->`; the double arrows are now real double arrows (⇐ ⇒), without the "=" sign that SmartSDR did not accept. The arrows have a colour of your choice.
+- **TCI: symbols no longer disappear**: ExpertSDR stops showing spots that carry non-ASCII characters, so on TCI the symbols go out as plain ASCII (▼ = v, ◄ ► = < >, ⇐ ⇒ = <= =>, ➽ = ->). SmartSDR gets the real symbols. The three 5NN markers now differ by invisible trailing spaces.
+- **Settings tabs**: *Spot* (renamed from Spot / Telnet), then MASTER.DTA, Country filter, Cluster (now with the Telnet server and RBN, then Ham Alert), Display, Connection and Updates.
+
 ## 2.2.1
 
 - **Settings tabs reordered**: Decoding first, *Country filter*, Ham Alert now inside the Cluster tab, Connection second to last and Updates last.

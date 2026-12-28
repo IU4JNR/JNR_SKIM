@@ -1041,6 +1041,9 @@ foreach (bool rbnOn in new[] { false, true })
     new SunSkim.SpotManager(() => frT, () => stT).UpdateTrend(1, 14_030_000);
     Check(frT.Sent.Count == 1 && frT.Sent[0].StartsWith("->"), "Trend Bar: the symbol is the one chosen");
 
+    Check(SunSkim.TciRadio.ToAscii("\u25BC") == "v" && SunSkim.TciRadio.ToAscii("\u21D0 \u21D2") == "<= =>" && SunSkim.TciRadio.ToAscii("\u25C4\u200B") == "<" && SunSkim.TciRadio.ToAscii("\u00E8") == "?", "TCI: spot labels are plain ASCII");
+    Check(SunSkim.SpotManager.FiveNnLabel("\u25BC", 0) != SunSkim.SpotManager.FiveNnLabel("\u25BC", 1) && SunSkim.TciRadio.ToAscii(SunSkim.SpotManager.FiveNnLabel("\u25BC", 2)).StartsWith("v  "), "5NN marker labels differ by trailing spaces");
+
     // Ham Alert
     var ha = new SunSkim.AppSettings { HamAlertEnabled = true, HamAlertToken = "123456:ABCDEFGH", HamAlertChatId = "42", HamAlertMinIntervalSec = 1 };
     var got = new List<string>();

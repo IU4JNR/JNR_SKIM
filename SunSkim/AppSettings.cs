@@ -88,6 +88,7 @@ public sealed class AppSettings
     public string FiveNnSymbol { get; set; } = "\u25BC";      // down arrow
     public int FiveNnLifeMin { get; set; } = 5;
     public bool TrendBar { get; set; } = false;
+    public int TrendColor { get; set; } = unchecked((int)0xFFFF0000);     // Trend Bar arrows
     public string TrendSymbolLeft { get; set; } = "\u25C4";
     public string TrendSymbolRight { get; set; } = "\u25BA";
     public int FiveNnFontSize { get; set; } = 14;     // size of the 5NN arrows on the waterfall
@@ -213,6 +214,9 @@ public sealed class AppSettings
         s.FlexDaxIqChannel = Math.Clamp(s.FlexDaxIqChannel + k, 1, 4);
         s.MarkerStart = (s.MarkerStart.Length > 0 ? s.MarkerStart : "[") + Session;
         s.MarkerEnd = (s.MarkerEnd.Length > 0 ? s.MarkerEnd : "]") + Session;
+        // arrows used to point toward VFO B: now they point toward the side where the DX answers
+        if (s.TrendSymbolLeft == "-->" && s.TrendSymbolRight == "<--") { s.TrendSymbolLeft = "<--"; s.TrendSymbolRight = "-->"; }
+        else if (s.TrendSymbolLeft == "==>" && s.TrendSymbolRight == "<==") { s.TrendSymbolLeft = "\u21D0"; s.TrendSymbolRight = "\u21D2"; }
         s.WinX = int.MinValue; s.WinY = int.MinValue; s.WinW = 0; s.WinH = 0;
         return s;
     }

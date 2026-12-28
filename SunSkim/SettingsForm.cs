@@ -126,9 +126,9 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _fiveLife = Num(1, 60);
     private static readonly (string Name, string L, string R)[] TrendStyles =
     {
-        ("\u25C4 \u25BA  " + "(triangoli)", "\u25C4", "\u25BA"),
-        ("-->  <--  (frecce singole)", "-->", "<--"),
-        ("==>  <==  (frecce doppie)", "==>", "<=="),
+        ("\u25C4 \u25BA  (triangoli)", "\u25C4", "\u25BA"),
+        ("<--  -->  (frecce singole)", "<--", "-->"),
+        ("\u21D0  \u21D2  (frecce doppie)", "\u21D0", "\u21D2"),
         ("\u27BD  \u27BD  (frecce con piuma)", "\u27BD", "\u27BD"),
     };
     private readonly ComboBox _trendStyle = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
@@ -140,6 +140,7 @@ public sealed class SettingsForm : Form
     private readonly CheckBox _trendBar = Chk(L.T("Trend Bar: freccia rossa accanto al VFO B verso dove risponde il DX (solo con split)"));
     private readonly TextBox _mEnd = new() { Width = 50 };
     private readonly Button _cMark = new() { Text = L.T("Colore"), Width = 70 };
+    private readonly Button _cTrend = new() { Text = L.T("Colore"), Width = 70 };
     private readonly CheckBox _telnet = Chk(L.T("Server Telnet per log esterni (Log4OM, N1MM, …)"));
     private readonly NumericUpDown _tPort = Num(1, 65535);
     private readonly TextBox _tSpotter = new() { Width = 120 };
@@ -210,7 +211,7 @@ public sealed class SettingsForm : Form
             reset.Click += (_, _) => { var d = new AppSettings(); _cwSeg.Text = d.CwSegments; _rySeg.Text = d.RttySegments; };
             Full(t, reset);
         }));
-        tabs.TabPages.Add(Page("Spot / Telnet", t =>
+        tabs.TabPages.Add(Page("Spot", t =>
         {
             Header(t, L.T("Modalità operativa"));
             Full(t, _modeDx);
@@ -246,30 +247,23 @@ public sealed class SettingsForm : Form
             };
             Row(t, L.T("Stile delle frecce della Trend Bar"), _trendStyle);
             Row(t, L.T("Simboli della Trend Bar (a scelta)"), tb);
+            Row(t, L.T("Colore delle frecce della Trend Bar"), _cTrend);
             Row(t, L.T("Dimensione dei simboli 5NN sul waterfall (pt)"), _fiveSize);
             Row(t, L.T("Dimensione della Trend Bar sul waterfall (pt)"), _trendSize);
             Row(t, L.T("Lo spot 5NN sulla radio e l'avviso 5NN spariscono dopo (secondi) o quando ne arriva uno più recente"), _spot5s);
-            Header(t, L.T("Server Telnet (formato DX cluster)"));
-            Full(t, _telnet);
-            Row(t, L.T("Porta"), _tPort);
-            Row(t, L.T("Nominativo spotter"), _tSpotter);
-            Full(t, _tRemote);
-            Full(t, new Label
-            {
-                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
-                Text = L.T("Log4OM: Cluster → aggiungi un nodo con indirizzo 127.0.0.1 e la porta indicata. ") +
-                       L.T("Il server chiede 'login:' e accetta qualsiasi nominativo.")
-            });
-            Header(t, "RBN (Reverse Beacon Network)");
-            Full(t, _rbnOn);
-            Row(t, L.T("Nominativo del nodo RBN"), _rbnCall);
-            Row(t, L.T("Locatore (obbligatorio, es. JN54AB)"), _rbnGrid);
-            Full(t, _rbnMaster);
-            Full(t, new Label
-            {
-                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
-                Text = L.T("Installare RBN Aggregator e collegarlo a 127.0.0.1 sulla porta telnet indicata sopra. Vengono inviati solo i nominativi decodificati e confermati, con spotter NOMINATIVO-#. Con RBN attivo il DX cluster esterno è disattivato. Servono orologio del PC sincronizzato e radio calibrata.")
-            });
+        }));
+        tabs.TabPages.Add(Page("MASTER.DTA", t =>
+        {
+            Header(t, L.T("Database Super Check Partial"));
+            Full(t, _useMaster);
+            Full(t, _onlyMaster);
+            Row(t, L.T("URL download"), _mUrl);
+            Row(t, L.T("File (vuoto = predefinito)"), _mPath);
+            Row(t, L.T("Aggiorna automaticamente ogni (giorni, 0 = mai)"), _mAuto);
+            var b = new FlowLayoutPanel { AutoSize = true };
+            b.Controls.AddRange(new Control[] { _mDownload, _mBrowse });
+            Full(t, b);
+            Full(t, _mStatus);
         }));
         tabs.TabPages.Add(Page(L.T("Filtro country"), t =>
         {
@@ -307,6 +301,27 @@ public sealed class SettingsForm : Form
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Gli spot del cluster vengono inviati ai client del server telnet (es. Log4OM) insieme a quelli dello skimmer. Il server telnet deve essere attivo.")
             });
+            Header(t, L.T("Server Telnet (formato DX cluster)"));
+            Full(t, _telnet);
+            Row(t, L.T("Porta"), _tPort);
+            Row(t, L.T("Nominativo spotter"), _tSpotter);
+            Full(t, _tRemote);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
+                Text = L.T("Log4OM: Cluster → aggiungi un nodo con indirizzo 127.0.0.1 e la porta indicata. ") +
+                       L.T("Il server chiede 'login:' e accetta qualsiasi nominativo.")
+            });
+            Header(t, "RBN (Reverse Beacon Network)");
+            Full(t, _rbnOn);
+            Row(t, L.T("Nominativo del nodo RBN"), _rbnCall);
+            Row(t, L.T("Locatore (obbligatorio, es. JN54AB)"), _rbnGrid);
+            Full(t, _rbnMaster);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
+                Text = L.T("Installare RBN Aggregator e collegarlo a 127.0.0.1 sulla porta telnet indicata sopra. Vengono inviati solo i nominativi decodificati e confermati, con spotter NOMINATIVO-#. Con RBN attivo il DX cluster esterno è disattivato. Servono orologio del PC sincronizzato e radio calibrata.")
+            });
             Header(t, "Ham Alert");
             Full(t, _haOn);
             Row(t, L.T("Token del bot (da @BotFather)"), _haToken);
@@ -326,19 +341,6 @@ public sealed class SettingsForm : Form
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Guida: in Telegram apri @BotFather, scrivi /newbot e copia il token. Poi scrivi un messaggio al tuo bot, premi 'Trova chat id' e 'Prova'. Il token è una chiave: non condividerlo.")
             });
-        }));
-        tabs.TabPages.Add(Page("MASTER.DTA", t =>
-        {
-            Header(t, L.T("Database Super Check Partial"));
-            Full(t, _useMaster);
-            Full(t, _onlyMaster);
-            Row(t, L.T("URL download"), _mUrl);
-            Row(t, L.T("File (vuoto = predefinito)"), _mPath);
-            Row(t, L.T("Aggiorna automaticamente ogni (giorni, 0 = mai)"), _mAuto);
-            var b = new FlowLayoutPanel { AutoSize = true };
-            b.Controls.AddRange(new Control[] { _mDownload, _mBrowse });
-            Full(t, b);
-            Full(t, _mStatus);
         }));
         tabs.TabPages.Add(Page(L.T("Visualizzazione"), t =>
         {
@@ -485,11 +487,12 @@ public sealed class SettingsForm : Form
         _menuStyle.Items.AddRange(new object[] { L.T("Colonne laterali"), L.T("A scomparsa (in alto)") });
         _menuStyle.SelectedIndex = string.Equals(s.MenuStyle, "BAR", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         _hold5.Value = Clamp(s.FiveNnHoldSec, _hold5); _beep.Checked = s.Beep5nn; _font.Value = Clamp(s.FontSize, _font);
-        SetColorButton(_cCw, s.ColorCw); SetColorButton(_cRy, s.ColorRtty); SetColorButton(_c5, s.Color5nn); SetColorButton(_cMark, s.ColorMarker);
+        SetColorButton(_cCw, s.ColorCw); SetColorButton(_cRy, s.ColorRtty); SetColorButton(_c5, s.Color5nn); SetColorButton(_cMark, s.ColorMarker); SetColorButton(_cTrend, s.TrendColor);
         _cCw.Click += (_, _) => s.ColorCw = PickColor(_cCw, s.ColorCw);
         _cRy.Click += (_, _) => s.ColorRtty = PickColor(_cRy, s.ColorRtty);
         _c5.Click += (_, _) => s.Color5nn = PickColor(_c5, s.Color5nn);
         _cMark.Click += (_, _) => s.ColorMarker = PickColor(_cMark, s.ColorMarker);
+        _cTrend.Click += (_, _) => s.TrendColor = PickColor(_cTrend, s.TrendColor);
         ShowMasterStatus(_currentMaster());
         _cFilter.Checked = s.CountryFilter; _cUnknown.Checked = s.ShowUnknownCountry;
         _cUrl.Text = s.CtyUrl; _cAuto.Value = Clamp(s.CtyAutoUpdateDays, _cAuto);

@@ -198,11 +198,33 @@ public sealed class TciRadio : IRadioSource
         }
     }
 
+    /// <summary>
+    /// ExpertSDR stops showing spots when a spot carries a character outside ASCII, so symbols are sent as plain ASCII:
+    /// arrows become &lt; &gt; &lt;= =&gt; -&gt; and the down arrow a "v". Anything else outside ASCII becomes '?'.
+    /// </summary>
+    public static string ToAscii(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (char c in s)
+            switch (c)
+            {
+                case '\u25BC': sb.Append('v'); break;
+                case '\u25C4': sb.Append('<'); break;
+                case '\u25BA': sb.Append('>'); break;
+                case '\u21D0': sb.Append("<="); break;
+                case '\u21D2': sb.Append("=>"); break;
+                case '\u27BD': sb.Append("->"); break;
+                case '\u200B': break;
+                default: sb.Append(c < 128 ? c : '?'); break;
+            }
+        return sb.ToString();
+    }
+
     public void SendSpot(string label, double freqHz, string mode, int argb, string text) =>
         _c.Send(string.Format(CultureInfo.InvariantCulture, "spot:{0},{1},{2},{3},{4};",
-            label, mode, (long)Math.Round(freqHz), unchecked((uint)argb), text));
+            ToAscii(label), mode, (long)Math.Round(freqHz), unchecked((uint)argb), ToAscii(text)));
 
-    public void DeleteSpot(string label) => _c.Send($"spot_delete:{label};");
+    public void DeleteSpot(string label) => _c.Send($"spot_delete:{ToAscii(label)};");
 
     public void Tune(int vfo, double freqHz)
     {

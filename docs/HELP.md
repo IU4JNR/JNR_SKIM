@@ -115,7 +115,7 @@ level when split goes off.
 
 ## Operating mode: Nor/DXPed or TEST
 
-Settings → *Spot / Telnet* → **Operating mode**. The status line shows `TEST` when TEST mode is on.
+Settings → *Spot* → **Operating mode**. The status line shows `TEST` when TEST mode is on.
 
 | | **Nor/DXPed** | **TEST** |
 |---|---|---|
@@ -151,18 +151,18 @@ Only in **Nor/DXPed** mode.
 
 ## Spots on the radio
 
-Settings → *Spot / Telnet*. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
+Settings → *Spot*. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
 A spot stays while the station keeps transmitting and goes after the silence time of the current mode. When the vote
 corrects a call, the spot of the wrong copy is deleted. Only spots created by JNR_SKM are ever deleted.
 
 ### Last three 5NN and Trend Bar
 
-Settings → *Spot / Telnet*. Both need split on.
+Settings → *Spot*. Both need split on.
 
 - **Last three 5NN**: the three latest 5NN are marked on the radio panadapter and on the waterfall with a symbol of your choice (default ▼): **green** the oldest, **yellow** the middle one, **red** the newest. A new 5NN within 60 Hz of a marker moves it. Markers last 5 minutes (adjustable). SDRplay has no display, so they show on the waterfall only.
-- **Trend Bar**: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side. Pick an arrow style (triangles ◄ ►, single arrows `-->` `<--`, double arrows `==>` `<==`, feathered arrows ➽) or type your own symbols; and the size of the Trend Bar and of the 5NN arrows on the waterfall can be set (the radio uses its own font for spot labels).
+- **Trend Bar**: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side. Pick an arrow style and a colour (triangles ◄ ►, single arrows `<--` `-->`, double arrows ⇐ ⇒, feathered arrows ➽) or type your own symbols; and the size of the Trend Bar and of the 5NN arrows on the waterfall can be set (the radio uses its own font for spot labels).
 - The 5NN spot on the radio and the 5NN alert on the waterfall go away after 30 seconds (adjustable) or when a newer 5NN appears; a station with its callsign keeps its normal spot.
-- Symbols outside plain ASCII depend on the radio's font. If one does not show on your radio, type another symbol (even a letter) in the field.
+- On the SunSDR2 (TCI) symbols go out as plain ASCII (▼ = `v`, ◄ ► = `<` `>`, ⇐ ⇒ = `<=` `=>`, ➽ = `->`), because ExpertSDR stops showing spots with other characters. SmartSDR gets the real symbols; if one does not show there, type another symbol (even a letter) in the field.
 
 ### Ham Alert (Telegram)
 
@@ -203,7 +203,7 @@ and whether the country filter also applies to cluster spots.
 
 The RBN accepts spots only through the official **RBN Aggregator** program, which reads a skimmer's telnet port.
 
-1. Settings → *Spot / Telnet* → tick **RBN Aggregator output** and enter your **node callsign**. The spotter becomes
+1. Settings → *Cluster* → RBN section → tick **RBN Aggregator output** and enter your **node callsign**. The spotter becomes
    `CALL-#` (e.g. `IU4JNR-#`); enter your **locator** (required by the Aggregator). The telnet server then behaves like CW Skimmer Server:
    sign-in banner, answer to `SKIMMER/SETT` (the Aggregator forwards nothing without it) and spot lines with SNR, speed and
    CQ/DE (`DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z`). A station still on the air is
@@ -255,9 +255,9 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 | Tab | What is there |
 |---|---|
 | Decoding | mode, dB threshold, minimum SNR, filter widths, ghost filter, band limits, duplicates, channels, linger |
-| Spot / Telnet | operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, last three 5NN, Trend Bar, telnet server, RBN output |
+| Spot | operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, last three 5NN, Trend Bar |
 | Country | country filter, presets, cty.dat |
-| Cluster | external DX cluster, reconnect; **Ham Alert** (Telegram token and chat id, test, alerts, wanted list, sending rate) |
+| Cluster | external DX cluster, reconnect; telnet server; RBN output; **Ham Alert** (Telegram token and chat id, test, alerts, wanted list, sending rate) |
 | MASTER.DTA | download, file, automatic update, only known calls |
 | Connection | TCI or SmartSDR, host/port, receiver, IQ rate, swap I/Q, DAX IQ channel |
 | Display | colours, font, language, 5NN beep |

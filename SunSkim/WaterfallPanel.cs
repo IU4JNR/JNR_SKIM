@@ -43,6 +43,7 @@ public sealed class WaterfallPanel : Control
         if (cache == null || pt != want) { cache?.Dispose(); cache = new Font("Segoe UI Symbol", want, FontStyle.Bold); pt = want; }
         return cache!;
     }
+    public Color TrendColor { get; set; } = Color.Red;
     public string TrendLeft { get; set; } = "\u25C4";
     public string TrendRight { get; set; } = "\u25BA";
     public IReadOnlyList<ChannelView> Channels { get; set; } = Array.Empty<ChannelView>();
@@ -298,7 +299,7 @@ public sealed class WaterfallPanel : Control
             var asz = TextRenderer.MeasureText(arrow, tf);
             float axb = XOf(VfoB);
             int ax = TrendDir < 0 ? (int)axb - asz.Width - 4 : (int)axb + 4;
-            TextRenderer.DrawText(g, arrow, tf, new Point(Math.Max(0, ax), wfTop + 22), Color.Red);
+            TextRenderer.DrawText(g, arrow, tf, new Point(Math.Max(0, ax), wfTop + 22), TrendColor);
         }
 
         // status (top-left over the waterfall) and alert (top-right)

@@ -116,7 +116,7 @@ a Forte e torna al tuo livello quando lo split si spegne.
 
 ## Modalità operativa: Nor/DXPed o TEST
 
-Impostazioni → *Spot / Telnet* → **Modalità operativa**. Con la modalità TEST compare l'indicatore `TEST`.
+Impostazioni → *Spot* → **Modalità operativa**. Con la modalità TEST compare l'indicatore `TEST`.
 
 | | **Nor/DXPed** | **TEST** |
 |---|---|---|
@@ -152,18 +152,18 @@ Solo in modalità **Nor/DXPed**.
 
 ## Spot sulla radio
 
-Impostazioni → *Spot / Telnet*. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.
+Impostazioni → *Spot*. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.
 Uno spot resta finché la stazione trasmette e viene cancellato dopo il tempo di silenzio della modalità attiva. Quando il voto
 corregge un nominativo, lo spot della copia sbagliata viene cancellato. JNR_SKM cancella solo gli spot creati da lui.
 
 ### Ultimi tre 5NN e Trend Bar
 
-Impostazioni → *Spot / Telnet*. Servono entrambi con lo split attivo.
+Impostazioni → *Spot*. Servono entrambi con lo split attivo.
 
 - **Ultimi tre 5NN**: gli ultimi tre 5NN sono segnati sul panadapter della radio e sul waterfall con un simbolo a scelta (predefinito ▼): **verde** il più vecchio, **giallo** l'intermedio, **rosso** il più recente. Un nuovo 5NN entro 60 Hz da un segno lo sposta. I segni durano 5 minuti (regolabile). SDRplay non ha un display, quindi lì compaiono solo sul waterfall.
-- **Trend Bar**: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro. Scegli uno stile di frecce (triangoli ◄ ►, frecce singole `-->` `<--`, frecce doppie `==>` `<==`, frecce con piuma ➽) o scrivi i tuoi simboli; si può impostare la dimensione della Trend Bar e delle frecce dei 5NN sul waterfall (la radio usa il suo carattere per le etichette degli spot).
+- **Trend Bar**: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro. Scegli uno stile di frecce e un colore (triangoli ◄ ►, frecce singole `<--` `-->`, frecce doppie ⇐ ⇒, frecce con piuma ➽) o scrivi i tuoi simboli; si può impostare la dimensione della Trend Bar e delle frecce dei 5NN sul waterfall (la radio usa il suo carattere per le etichette degli spot).
 - Lo spot 5NN sulla radio e l'avviso 5NN sul waterfall spariscono dopo 30 secondi (regolabile) o quando ne arriva uno più recente; una stazione con il suo nominativo mantiene lo spot normale.
-- I simboli fuori dall'ASCII semplice dipendono dal carattere della radio. Se uno non si vede sulla tua radio, scrivi un altro simbolo (anche una lettera) nel campo.
+- Sul SunSDR2 (TCI) i simboli partono in ASCII semplice (▼ = `v`, ◄ ► = `<` `>`, ⇐ ⇒ = `<=` `=>`, ➽ = `->`), perché ExpertSDR smette di mostrare gli spot con altri caratteri. SmartSDR riceve i simboli veri; se uno non si vede, scrivi un altro simbolo (anche una lettera) nel campo.
 
 ### Ham Alert (Telegram)
 
@@ -204,7 +204,7 @@ Impostazioni → **Cluster**: host, porta, nominativo di login, comandi facoltat
 
 RBN accetta spot solo tramite il programma ufficiale **RBN Aggregator**, che legge la porta telnet di uno skimmer.
 
-1. Impostazioni → *Spot / Telnet* → spunta **Uscita per RBN Aggregator** e scrivi il **nominativo del nodo**. Lo spotter
+1. Impostazioni → *Cluster* → sezione RBN → spunta **Uscita per RBN Aggregator** e scrivi il **nominativo del nodo**. Lo spotter
    diventa `NOMINATIVO-#` (es. `IU4JNR-#`); inserisci il **locatore** (obbligatorio per Aggregator). Il server telnet si comporta allora
    come CW Skimmer Server: banner di accesso, risposta a `SKIMMER/SETT` (senza, Aggregator non inoltra nulla) e righe di
    spot con SNR, velocità e CQ/DE (`DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z`). Una
@@ -258,9 +258,9 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 | Scheda | Contenuto |
 |---|---|
 | Decodifica | modo, soglia dB, SNR minimo, larghezza filtri, anti-fantasma, limiti di banda, doppioni, canali, persistenza |
-| Spot / Telnet | modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, ultimi tre 5NN, Trend Bar, server telnet, uscita RBN |
+| Spot | modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, ultimi tre 5NN, Trend Bar |
 | Country | filtro country, preset, cty.dat |
-| Cluster | DX cluster esterno, riconnessione; **Ham Alert** (token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio) |
+| Cluster | DX cluster esterno, riconnessione; server telnet; uscita RBN; **Ham Alert** (token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio) |
 | MASTER.DTA | download, file, aggiornamento automatico, solo nominativi noti |
 | Connessione | TCI o SmartSDR, host/porta, ricevitore, frequenza IQ, inverti I/Q, canale DAX IQ |
 | Visualizzazione | colori, carattere, lingua, avviso sonoro 5NN |

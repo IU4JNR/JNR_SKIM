@@ -44,7 +44,7 @@ public sealed class SpotManager
     {
         string sym = new string((symbol ?? "").Where(c => c != ',' && c != ';' && c != ':' && !char.IsWhiteSpace(c)).ToArray());
         if (sym.Length == 0) sym = "\u25BC";
-        return sym + new string('\u200B', rank) + Suffix;
+        return sym + new string(' ', rank) + Suffix;      // trailing spaces: the same look, a different label for the radio
     }
 
     public void UpdateFiveNnMarks(IReadOnlyList<(double F, int Rank)> items)
@@ -116,7 +116,7 @@ public sealed class SpotManager
         if (want == _trendSent) return;
         if ((DateTime.UtcNow - _trendLast).TotalMilliseconds < 250 && want != null) return;
         if (_trendSent is { } old) { Del(old.Label); _trendSent = null; }
-        if (want is { } w) { r!.SendSpot(w.Label, w.Hz, "cw", unchecked((int)0xFFFF0000), "Trend JNR_SKM"); _trendSent = w; }
+        if (want is { } w) { r!.SendSpot(w.Label, w.Hz, "cw", s.TrendColor, "Trend JNR_SKM"); _trendSent = w; }
         _trendLast = DateTime.UtcNow;
     }
 

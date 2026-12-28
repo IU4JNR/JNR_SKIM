@@ -141,7 +141,7 @@ level when split goes off.</p>
 <li><strong>Max channels</strong> (60 by default): how many stations are decoded at once. If the status line shows "all decoders busy", raise it (the PC must keep up).</li>
 </ul>
 <h2 id="operating-mode-nordxped-or-test">Operating mode: Nor/DXPed or TEST</h2>
-<p>Settings → <em>Spot / Telnet</em> → <strong>Operating mode</strong>. The status line shows <code>TEST</code> when TEST mode is on.</p>
+<p>Settings → <em>Spot</em> → <strong>Operating mode</strong>. The status line shows <code>TEST</code> when TEST mode is on.</p>
 <table>
 <thead>
 <tr>
@@ -193,16 +193,16 @@ level when split goes off.</p>
 <li>Slice B and the following slices <strong>blink yellow</strong> when they read 5NN. Show or hide all windows: right-click on the main window → Slice decoding windows.</li>
 </ul>
 <h2 id="spots-on-the-radio">Spots on the radio</h2>
-<p>Settings → <em>Spot / Telnet</em>. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
+<p>Settings → <em>Spot</em>. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
 A spot stays while the station keeps transmitting and goes after the silence time of the current mode. When the vote
 corrects a call, the spot of the wrong copy is deleted. Only spots created by JNR_SKM are ever deleted.</p>
 <h3 id="last-three-5nn-and-trend-bar">Last three 5NN and Trend Bar</h3>
-<p>Settings → <em>Spot / Telnet</em>. Both need split on.</p>
+<p>Settings → <em>Spot</em>. Both need split on.</p>
 <ul>
 <li><strong>Last three 5NN</strong>: the three latest 5NN are marked on the radio panadapter and on the waterfall with a symbol of your choice (default ▼): <strong>green</strong> the oldest, <strong>yellow</strong> the middle one, <strong>red</strong> the newest. A new 5NN within 60 Hz of a marker moves it. Markers last 5 minutes (adjustable). SDRplay has no display, so they show on the waterfall only.</li>
-<li><strong>Trend Bar</strong>: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side. Pick an arrow style (triangles ◄ ►, single arrows <code>--&gt;</code> <code>&lt;--</code>, double arrows <code>==&gt;</code> <code>&lt;==</code>, feathered arrows ➽) or type your own symbols; and the size of the Trend Bar and of the 5NN arrows on the waterfall can be set (the radio uses its own font for spot labels).</li>
+<li><strong>Trend Bar</strong>: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side. Pick an arrow style and a colour (triangles ◄ ►, single arrows <code>&lt;--</code> <code>--&gt;</code>, double arrows ⇐ ⇒, feathered arrows ➽) or type your own symbols; and the size of the Trend Bar and of the 5NN arrows on the waterfall can be set (the radio uses its own font for spot labels).</li>
 <li>The 5NN spot on the radio and the 5NN alert on the waterfall go away after 30 seconds (adjustable) or when a newer 5NN appears; a station with its callsign keeps its normal spot.</li>
-<li>Symbols outside plain ASCII depend on the radio's font. If one does not show on your radio, type another symbol (even a letter) in the field.</li>
+<li>On the SunSDR2 (TCI) symbols go out as plain ASCII (▼ = <code>v</code>, ◄ ► = <code>&lt;</code> <code>&gt;</code>, ⇐ ⇒ = <code>&lt;=</code> <code>=&gt;</code>, ➽ = <code>-&gt;</code>), because ExpertSDR stops showing spots with other characters. SmartSDR gets the real symbols; if one does not show there, type another symbol (even a letter) in the field.</li>
 </ul>
 <h3 id="ham-alert-telegram">Ham Alert (Telegram)</h3>
 <p>Ham Alert sends messages to your phone through a Telegram bot. How to set it up, once:</p>
@@ -234,7 +234,7 @@ and whether the country filter also applies to cluster spots.</p>
 <h2 id="rbn-output-reverse-beacon-network">RBN output (Reverse Beacon Network)</h2>
 <p>The RBN accepts spots only through the official <strong>RBN Aggregator</strong> program, which reads a skimmer's telnet port.</p>
 <ol>
-<li>Settings → <em>Spot / Telnet</em> → tick <strong>RBN Aggregator output</strong> and enter your <strong>node callsign</strong>. The spotter becomes
+<li>Settings → <em>Cluster</em> → RBN section → tick <strong>RBN Aggregator output</strong> and enter your <strong>node callsign</strong>. The spotter becomes
    <code>CALL-#</code> (e.g. <code>IU4JNR-#</code>); enter your <strong>locator</strong> (required by the Aggregator). The telnet server then behaves like CW Skimmer Server:
    sign-in banner, answer to <code>SKIMMER/SETT</code> (the Aggregator forwards nothing without it) and spot lines with SNR, speed and
    CQ/DE (<code>DX de IU4JNR-#:  14026.4  IK2ABC         29 dB  34 WPM  CQ            1012Z</code>). A station still on the air is
@@ -287,8 +287,8 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 <td>mode, dB threshold, minimum SNR, filter widths, ghost filter, band limits, duplicates, channels, linger</td>
 </tr>
 <tr>
-<td>Spot / Telnet</td>
-<td>operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, last three 5NN, Trend Bar, telnet server, RBN output</td>
+<td>Spot</td>
+<td>operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, last three 5NN, Trend Bar</td>
 </tr>
 <tr>
 <td>Country</td>
@@ -296,7 +296,7 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 </tr>
 <tr>
 <td>Cluster</td>
-<td>external DX cluster, reconnect; <strong>Ham Alert</strong> (Telegram token and chat id, test, alerts, wanted list, sending rate)</td>
+<td>external DX cluster, reconnect; telnet server; RBN output; <strong>Ham Alert</strong> (Telegram token and chat id, test, alerts, wanted list, sending rate)</td>
 </tr>
 <tr>
 <td>MASTER.DTA</td>

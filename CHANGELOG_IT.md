@@ -2,6 +2,12 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.2.2
+
+- **Le frecce della Trend Bar puntano verso dove risponde il DX**: a sinistra ⇐ / `<--`, a destra ⇒ / `-->`; le frecce doppie sono ora vere frecce doppie (⇐ ⇒), senza il segno "=" che SmartSDR non accettava. Le frecce hanno un colore a scelta.
+- **TCI: i simboli non spariscono più**: ExpertSDR smette di mostrare gli spot con caratteri non ASCII, quindi su TCI i simboli partono in ASCII semplice (▼ = v, ◄ ► = < >, ⇐ ⇒ = <= =>, ➽ = ->). SmartSDR riceve i simboli veri. I tre segni 5NN ora si distinguono per spazi finali invisibili.
+- **Schede delle impostazioni**: *Spot* (rinominata da Spot / Telnet), poi MASTER.DTA, Filtro country, Cluster (ora con il server Telnet e l'RBN, poi Ham Alert), Visualizzazione, Connessione e Aggiornamenti.
+
 ## 2.2.1
 
 - **Schede delle impostazioni riordinate**: Decodifica per prima, *Filtro country*, Ham Alert ora dentro la scheda Cluster, Connessione penultima e Aggiornamenti ultima.
