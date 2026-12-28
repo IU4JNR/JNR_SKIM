@@ -988,11 +988,14 @@ public sealed class MainForm : Form
             marks = _trail.Items();
             trend = split ? _trail.Trend(_eng.VfoBHz) : 0;
         }
+        _spots.Expire5nn();
         _spots.UpdateFiveNnMarks(marks);
         _spots.UpdateTrend(trend, _eng.VfoBHz);
         _map.FiveNnMarks = _s.ShowFiveNnMarks ? marks : Array.Empty<(double, int)>();
         _map.FiveNnSymbol = _s.FiveNnSymbol;
         _map.TrendDir = _s.TrendBar ? trend : 0;
+        _map.FiveNnFontSize = _s.FiveNnFontSize; _map.TrendFontSize = _s.TrendFontSize;
+        _map.TrendLeft = SpotManager.Sym(_s.TrendSymbolLeft, "\u25C4"); _map.TrendRight = SpotManager.Sym(_s.TrendSymbolRight, "\u25BA");
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);
         var snap = _eng.Snapshot();
         _lastSnap = snap;
@@ -1015,7 +1018,7 @@ public sealed class MainForm : Form
         {
             _alertText = msg;
             _alertIs5nn = msg.StartsWith("5NN");
-            _alertUntil = DateTime.UtcNow.AddSeconds(_alertIs5nn ? Math.Max(3, _s.FiveNnHoldSec) : 6);
+            _alertUntil = DateTime.UtcNow.AddSeconds(_alertIs5nn ? Math.Clamp(_s.Spot5nnSec, 5, 600) : 6);   // 5NN: until 30 s or a newer one
             if (_s.Beep5nn && msg.StartsWith("5NN")) System.Media.SystemSounds.Exclamation.Play();
         }
         bool alertOn = DateTime.UtcNow < _alertUntil;

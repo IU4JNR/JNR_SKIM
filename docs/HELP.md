@@ -160,7 +160,8 @@ corrects a call, the spot of the wrong copy is deleted. Only spots created by JN
 Settings → *Spot / Telnet*. Both need split on.
 
 - **Last three 5NN**: the three latest 5NN are marked on the radio panadapter and on the waterfall with a symbol of your choice (default ▼): **green** the oldest, **yellow** the middle one, **red** the newest. A new 5NN within 60 Hz of a marker moves it. Markers last 5 minutes (adjustable). SDRplay has no display, so they show on the waterfall only.
-- **Trend Bar**: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side.
+- **Trend Bar**: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side. Pick an arrow style (triangles ◄ ►, single arrows `-->` `<--`, double arrows `==>` `<==`, feathered arrows ➽) or type your own symbols; and the size of the Trend Bar and of the 5NN arrows on the waterfall can be set (the radio uses its own font for spot labels).
+- The 5NN spot on the radio and the 5NN alert on the waterfall go away after 30 seconds (adjustable) or when a newer 5NN appears; a station with its callsign keeps its normal spot.
 - Symbols outside plain ASCII depend on the radio's font. If one does not show on your radio, type another symbol (even a letter) in the field.
 
 ### Ham Alert (Telegram)
@@ -169,7 +170,7 @@ Ham Alert sends messages to your phone through a Telegram bot. How to set it up,
 
 1. In Telegram open **@BotFather**, send `/newbot`, choose a name; it gives you a **token**. Treat it as a key: do not share it.
 2. Open your new bot in Telegram and send it any message (for example "hi").
-3. In JNR_SKM: Settings → *Ham Alert*. Paste the token, press **Find chat id** (it fills in your chat id), then **Test**: a message arrives on your phone.
+3. In JNR_SKM: Settings → *Cluster* → Ham Alert section. Paste the token, press **Find chat id** (it fills in your chat id), then **Test**: a message arrives on your phone.
 4. Tick **Enable Ham Alert**, choose the alerts and press OK.
 
 Alerts: 5NN read in a slice window, 5NN read by the skimmer, a call or prefix of your *wanted list* (for example `ZA, VP8, 3Y0`), radio or cluster disconnected, PC too slow for DeepCW.
@@ -255,9 +256,8 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 |---|---|
 | Decoding | mode, dB threshold, minimum SNR, filter widths, ghost filter, band limits, duplicates, channels, linger |
 | Spot / Telnet | operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, last three 5NN, Trend Bar, telnet server, RBN output |
-| Ham Alert | Telegram token and chat id, test, alerts, wanted list, sending rate |
 | Country | country filter, presets, cty.dat |
-| Cluster | external DX cluster, reconnect |
+| Cluster | external DX cluster, reconnect; **Ham Alert** (Telegram token and chat id, test, alerts, wanted list, sending rate) |
 | MASTER.DTA | download, file, automatic update, only known calls |
 | Connection | TCI or SmartSDR, host/port, receiver, IQ rate, swap I/Q, DAX IQ channel |
 | Display | colours, font, language, 5NN beep |

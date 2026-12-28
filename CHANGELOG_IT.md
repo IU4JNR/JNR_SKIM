@@ -2,6 +2,12 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.2.1
+
+- **Schede delle impostazioni riordinate**: Decodifica per prima, *Filtro country*, Ham Alert ora dentro la scheda Cluster, Connessione penultima e Aggiornamenti ultima.
+- **Il 5NN sparisce**: lo spot 5NN sulla radio e l'avviso 5NN in alto a destra sul waterfall spariscono dopo 30 s (regolabile) o appena ne appare uno più recente. Una stazione con il suo nominativo mantiene lo spot normale: sparisce solo il colore 5NN.
+- **I simboli della Trend Bar**: scegli uno stile (triangoli ◄ ►, frecce singole --> <--, frecce doppie ==> <==, frecce con piuma ➽) oppure scrivi i tuoi per sinistra e destra e si può impostare la **dimensione** della Trend Bar e delle frecce dei 5NN sul waterfall (Impostazioni → Spot / Telnet). La radio disegna le etichette degli spot con il suo carattere, quindi la dimensione vale solo per il waterfall.
+
 ## 2.2
 
 - **DeepCW nelle finestre slice**: lavora solo finché c'è un segnale sopra una soglia (Impostazioni → Decodifica, regolabile), così il rumore non diventa più testo spurio, e il suo "orecchio" è più stretto (±50 Hz). Non si eseguono più elaborazioni per i canali fuori dalla finestra dello split.

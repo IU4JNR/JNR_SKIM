@@ -33,6 +33,16 @@ public sealed class WaterfallPanel : Control
     public string FiveNnSymbol { get; set; } = "\u25BC";
     /// <summary>Trend Bar: -1 / +1 = the DX answers left / right of VFO B, 0 = off.</summary>
     public int TrendDir { get; set; }
+    public int FiveNnFontSize { get; set; } = 14, TrendFontSize { get; set; } = 14;
+    private Font? _fiveFont, _trendFont;
+    private int _fiveFontPt, _trendFontPt;
+    private Font SymFont(ref Font? cache, ref int pt, int want)
+    {
+        want = Math.Clamp(want, 6, 60);
+        if (cache == null || pt != want) { cache?.Dispose(); cache = new Font("Segoe UI Symbol", want, FontStyle.Bold); pt = want; }
+        return cache!;
+    }
+    public string TrendLeft { get; set; } = "\u25C4", TrendRight { get; set; } = "\u25BA";
     public IReadOnlyList<ChannelView> Channels { get; set; } = Array.Empty<ChannelView>();
     public Color CwColor { get; set; } = Color.FromArgb(64, 224, 112);
     public Color RttyColor { get; set; } = Color.FromArgb(64, 200, 255);
@@ -273,18 +283,20 @@ public sealed class WaterfallPanel : Control
             if (mf < Lo || mf > Hi) continue;
             var col = rank == 0 ? Color.FromArgb(255, 40, 40) : rank == 1 ? Color.FromArgb(255, 230, 0) : Color.FromArgb(50, 205, 50);
             string sym = string.IsNullOrWhiteSpace(FiveNnSymbol) ? "\u25BC" : FiveNnSymbol;
-            var ssz = TextRenderer.MeasureText(sym, bold);
+            var sf = SymFont(ref _fiveFont, ref _fiveFontPt, FiveNnFontSize);
+            var ssz = TextRenderer.MeasureText(sym, sf);
             int sx = (int)Math.Min(Math.Max(0, XOf(mf) - ssz.Width / 2f), w - ssz.Width - 2);
-            TextRenderer.DrawText(g, sym, bold, new Point(sx, wfTop + 2), col);
+            TextRenderer.DrawText(g, sym, sf, new Point(sx, wfTop + 2), col);
         }
         // Trend Bar: red arrow beside the TX line (VFO B)
         if (TrendDir != 0 && VfoB >= Lo && VfoB <= Hi && VfoB > 0)
         {
-            string arrow = TrendDir < 0 ? "\u25C4\u25C4" : "\u25BA\u25BA";
-            var asz = TextRenderer.MeasureText(arrow, bold);
+            string arrow = TrendDir < 0 ? TrendLeft : TrendRight;
+            var tf = SymFont(ref _trendFont, ref _trendFontPt, TrendFontSize);
+            var asz = TextRenderer.MeasureText(arrow, tf);
             float axb = XOf(VfoB);
             int ax = TrendDir < 0 ? (int)axb - asz.Width - 4 : (int)axb + 4;
-            TextRenderer.DrawText(g, arrow, bold, new Point(Math.Max(0, ax), wfTop + 20), Color.Red);
+            TextRenderer.DrawText(g, arrow, tf, new Point(Math.Max(0, ax), wfTop + 22), Color.Red);
         }
 
         // status (top-left over the waterfall) and alert (top-right)

@@ -124,6 +124,19 @@ public sealed class SettingsForm : Form
     private readonly CheckBox _fiveMarks = Chk(L.T("Segna sul panadapter gli ultimi 3 5NN (verde = il più vecchio, giallo, rosso = il più recente)"));
     private readonly TextBox _fiveSym = new() { Width = 50 };
     private readonly NumericUpDown _fiveLife = Num(1, 60);
+    private static readonly (string Name, string L, string R)[] TrendStyles =
+    {
+        ("\u25C4 \u25BA  " + "(triangoli)", "\u25C4", "\u25BA"),
+        ("-->  <--  (frecce singole)", "-->", "<--"),
+        ("==>  <==  (frecce doppie)", "==>", "<=="),
+        ("\u27BD  \u27BD  (frecce con piuma)", "\u27BD", "\u27BD"),
+    };
+    private readonly ComboBox _trendStyle = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
+    private readonly TextBox _trendL = new() { Width = 50 };
+    private readonly TextBox _trendR = new() { Width = 50 };
+    private readonly NumericUpDown _spot5s = Num(5, 600);
+    private readonly NumericUpDown _fiveSize = Num(6, 60);
+    private readonly NumericUpDown _trendSize = Num(6, 60);
     private readonly CheckBox _trendBar = Chk(L.T("Trend Bar: freccia rossa accanto al VFO B verso dove risponde il DX (solo con split)"));
     private readonly TextBox _mEnd = new() { Width = 50 };
     private readonly Button _cMark = new() { Text = L.T("Colore"), Width = 70 };
@@ -221,6 +234,21 @@ public sealed class SettingsForm : Form
             Row(t, L.T("Simbolo del 5NN (a scelta)"), _fiveSym);
             Row(t, L.T("I segni dei 5NN durano (minuti)"), _fiveLife);
             Full(t, _trendBar);
+            var tb = new FlowLayoutPanel { AutoSize = true };
+            tb.Controls.AddRange(new Control[] { new Label { Text = L.T("sinistra"), AutoSize = true, Margin = new Padding(3, 6, 3, 3) }, _trendL,
+                new Label { Text = L.T("destra"), AutoSize = true, Margin = new Padding(8, 6, 3, 3) }, _trendR });
+            foreach (var ts in TrendStyles) _trendStyle.Items.Add(L.T(ts.Name));
+            _trendStyle.Items.Add(L.T("Personalizzato (i due campi qui sotto)"));
+            _trendStyle.SelectedIndexChanged += (_, _) =>
+            {
+                int i = _trendStyle.SelectedIndex;
+                if (i >= 0 && i < TrendStyles.Length) { _trendL.Text = TrendStyles[i].L; _trendR.Text = TrendStyles[i].R; }
+            };
+            Row(t, L.T("Stile delle frecce della Trend Bar"), _trendStyle);
+            Row(t, L.T("Simboli della Trend Bar (a scelta)"), tb);
+            Row(t, L.T("Dimensione dei simboli 5NN sul waterfall (pt)"), _fiveSize);
+            Row(t, L.T("Dimensione della Trend Bar sul waterfall (pt)"), _trendSize);
+            Row(t, L.T("Lo spot 5NN sulla radio e l'avviso 5NN spariscono dopo (secondi) o quando ne arriva uno più recente"), _spot5s);
             Header(t, L.T("Server Telnet (formato DX cluster)"));
             Full(t, _telnet);
             Row(t, L.T("Porta"), _tPort);
@@ -243,7 +271,7 @@ public sealed class SettingsForm : Form
                 Text = L.T("Installare RBN Aggregator e collegarlo a 127.0.0.1 sulla porta telnet indicata sopra. Vengono inviati solo i nominativi decodificati e confermati, con spotter NOMINATIVO-#. Con RBN attivo il DX cluster esterno è disattivato. Servono orologio del PC sincronizzato e radio calibrata.")
             });
         }));
-        tabs.TabPages.Add(Page("Country", t =>
+        tabs.TabPages.Add(Page(L.T("Filtro country"), t =>
         {
             Header(t, L.T("Filtro country (DXCC, file cty.dat)"));
             Full(t, _cFilter);
@@ -279,9 +307,7 @@ public sealed class SettingsForm : Form
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Gli spot del cluster vengono inviati ai client del server telnet (es. Log4OM) insieme a quelli dello skimmer. Il server telnet deve essere attivo.")
             });
-        }));
-        tabs.TabPages.Add(Page("Ham Alert", t =>
-        {
+            Header(t, "Ham Alert");
             Full(t, _haOn);
             Row(t, L.T("Token del bot (da @BotFather)"), _haToken);
             var cid = new FlowLayoutPanel { AutoSize = true };
@@ -301,14 +327,6 @@ public sealed class SettingsForm : Form
                 Text = L.T("Guida: in Telegram apri @BotFather, scrivi /newbot e copia il token. Poi scrivi un messaggio al tuo bot, premi 'Trova chat id' e 'Prova'. Il token è una chiave: non condividerlo.")
             });
         }));
-        tabs.TabPages.Add(Page(L.T("Aggiornamenti"), t =>
-        {
-            Header(t, L.T("Aggiornamenti"));
-            Full(t, _upData);
-            Full(t, _upProg);
-            Full(t, _upNow);
-            Full(t, _upStatus);
-        }));
         tabs.TabPages.Add(Page("MASTER.DTA", t =>
         {
             Header(t, L.T("Database Super Check Partial"));
@@ -321,6 +339,18 @@ public sealed class SettingsForm : Form
             b.Controls.AddRange(new Control[] { _mDownload, _mBrowse });
             Full(t, b);
             Full(t, _mStatus);
+        }));
+        tabs.TabPages.Add(Page(L.T("Visualizzazione"), t =>
+        {
+            _lang.Items.AddRange(new object[] { L.T("Automatica (Windows / installazione)"), "Italiano", "English" });
+            Row(t, L.T("Lingua") + " / Language", _lang);
+            Row(t, L.T("Stile del menu"), _menuStyle);
+            Row(t, L.T("Evidenziazione 5NN (s)"), _hold5);
+            Full(t, _beep);
+            Row(t, L.T("Dimensione carattere"), _font);
+            var colors = new FlowLayoutPanel { AutoSize = true };
+            colors.Controls.AddRange(new Control[] { _cCw, _cRy, _c5 });
+            Row(t, L.T("Colori"), colors);
         }));
         tabs.TabPages.Add(Page(L.T("Connessione"), t =>
         {
@@ -359,17 +389,13 @@ public sealed class SettingsForm : Form
             Full(t, _swap);
             Full(t, _auto);
         }));
-        tabs.TabPages.Add(Page(L.T("Visualizzazione"), t =>
+        tabs.TabPages.Add(Page(L.T("Aggiornamenti"), t =>
         {
-            _lang.Items.AddRange(new object[] { L.T("Automatica (Windows / installazione)"), "Italiano", "English" });
-            Row(t, L.T("Lingua") + " / Language", _lang);
-            Row(t, L.T("Stile del menu"), _menuStyle);
-            Row(t, L.T("Evidenziazione 5NN (s)"), _hold5);
-            Full(t, _beep);
-            Row(t, L.T("Dimensione carattere"), _font);
-            var colors = new FlowLayoutPanel { AutoSize = true };
-            colors.Controls.AddRange(new Control[] { _cCw, _cRy, _c5 });
-            Row(t, L.T("Colori"), colors);
+            Header(t, L.T("Aggiornamenti"));
+            Full(t, _upData);
+            Full(t, _upProg);
+            Full(t, _upNow);
+            Full(t, _upStatus);
         }));
 
         var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, Width = 90 };
@@ -445,7 +471,11 @@ public sealed class SettingsForm : Form
         _ha5s.Checked = s.HamAlert5nnSlice; _ha5c.Checked = s.HamAlert5nnChannel; _haW.Checked = s.HamAlertWanted; _haWList.Text = s.HamAlertWantedList;
         _haLink.Checked = s.HamAlertLink; _haSlow.Checked = s.HamAlertSlow;
         _haGap.Value = Clamp(s.HamAlertMinIntervalSec, _haGap); _haQ.Value = Clamp(s.HamAlertQueueMin, _haQ);
-        _fiveMarks.Checked = s.ShowFiveNnMarks; _fiveSym.Text = s.FiveNnSymbol; _fiveLife.Value = Clamp(s.FiveNnLifeMin, _fiveLife); _trendBar.Checked = s.TrendBar;
+        _fiveMarks.Checked = s.ShowFiveNnMarks; _fiveSym.Text = s.FiveNnSymbol; _fiveLife.Value = Clamp(s.FiveNnLifeMin, _fiveLife); _trendBar.Checked = s.TrendBar; _trendL.Text = s.TrendSymbolLeft; _trendR.Text = s.TrendSymbolRight;
+        int tsel = TrendStyles.Length;
+        for (int i = 0; i < TrendStyles.Length; i++) if (TrendStyles[i].L == s.TrendSymbolLeft && TrendStyles[i].R == s.TrendSymbolRight) tsel = i;
+        _trendStyle.SelectedIndex = tsel;
+        _trendL.Text = s.TrendSymbolLeft; _trendR.Text = s.TrendSymbolRight; _spot5s.Value = Clamp(s.Spot5nnSec, _spot5s); _fiveSize.Value = Clamp(s.FiveNnFontSize, _fiveSize); _trendSize.Value = Clamp(s.TrendFontSize, _trendSize);
         _markers.Checked = s.ShowSplitMarkers; _mStart.Text = s.MarkerStart; _mEnd.Text = s.MarkerEnd;
         _telnet.Checked = s.TelnetEnabled; _tPort.Value = Clamp(s.TelnetPort, _tPort); _tSpotter.Text = s.TelnetSpotter;
         _tRemote.Checked = s.TelnetAllowRemote;
@@ -543,7 +573,7 @@ public sealed class SettingsForm : Form
         s.HamAlertLink = _haLink.Checked; s.HamAlertSlow = _haSlow.Checked;
         s.HamAlertMinIntervalSec = (int)_haGap.Value; s.HamAlertQueueMin = (int)_haQ.Value;
         s.ShowFiveNnMarks = _fiveMarks.Checked; s.FiveNnSymbol = _fiveSym.Text.Trim().Length > 0 ? _fiveSym.Text.Trim() : "\u25BC";
-        s.FiveNnLifeMin = (int)_fiveLife.Value; s.TrendBar = _trendBar.Checked;
+        s.FiveNnLifeMin = (int)_fiveLife.Value; s.TrendBar = _trendBar.Checked; s.TrendSymbolLeft = _trendL.Text.Trim().Length > 0 ? _trendL.Text.Trim() : "\u25C4"; s.TrendSymbolRight = _trendR.Text.Trim().Length > 0 ? _trendR.Text.Trim() : "\u25BA"; s.Spot5nnSec = (int)_spot5s.Value; s.FiveNnFontSize = (int)_fiveSize.Value; s.TrendFontSize = (int)_trendSize.Value;
         s.ShowSplitMarkers = _markers.Checked;
         s.MarkerStart = _mStart.Text.Trim().Length > 0 ? _mStart.Text.Trim() : "[";
         s.MarkerEnd = _mEnd.Text.Trim().Length > 0 ? _mEnd.Text.Trim() : "]";

@@ -65,6 +65,46 @@ public sealed class SpotManager
             }
     }
 
+    internal static string Sym(string? v, string def)
+    {
+        string t = new string((v ?? "").Where(c => c != ',' && c != ';' && c != ':' && !char.IsWhiteSpace(c)).ToArray());
+        return t.Length == 0 ? def : t;
+    }
+
+    // ---- the 5NN spot on the radio goes away after 30 s, or as soon as a newer 5NN appears ----
+    private (string Label, bool Anon, double Freq, SigMode Mode, double Snr, double Wpm, DateTime T)? _last5;
+
+    private void Retire5nn((string Label, bool Anon, double Freq, SigMode Mode, double Snr, double Wpm, DateTime T) p)
+    {
+        var s = _settings();
+        var radio = _radio();
+        bool restore = false;
+        lock (_lock)
+        {
+            if (p.Anon) _sent.Remove("5NN");
+            else if (_sent.TryGetValue(p.Label, out var v) && v.five) { _sent[p.Label] = (v.freq, v.sent, false, v.heard); restore = true; }
+        }
+        if (radio == null || !radio.IsConnected) return;
+        if (p.Anon) { Del("5NN"); return; }
+        if (!restore) return;
+        // the station keeps its normal spot: only the 5NN colour and text go
+        string m = p.Mode == SigMode.Cw ? "cw" : "rtty";
+        string text = p.Mode == SigMode.Cw
+            ? string.Format(CultureInfo.InvariantCulture, "JNR_SKM {0:0} dB {1:0} wpm", p.Snr, p.Wpm)
+            : string.Format(CultureInfo.InvariantCulture, "JNR_SKM {0:0} dB", p.Snr);
+        radio.SendSpot(p.Label, p.Freq, m, p.Mode == SigMode.Cw ? s.ColorCw : s.ColorRtty, text);
+    }
+
+    /// <summary>Call often: retires the last 5NN spot when it is older than the set time.</summary>
+    public void Expire5nn()
+    {
+        var p = _last5;
+        if (p == null) return;
+        if ((DateTime.UtcNow - p.Value.T).TotalSeconds < Math.Clamp(_settings().Spot5nnSec, 5, 600)) return;
+        _last5 = null;
+        Retire5nn(p.Value);
+    }
+
     /// <summary>Trend Bar: a red arrow beside VFO B on the radio display, pointing to the side where the DX is answering.</summary>
     public void UpdateTrend(int dir, double vfoBHz)
     {
@@ -72,7 +112,7 @@ public sealed class SpotManager
         var r = _radio();
         bool on = s.TrendBar && Connected && r != null && dir != 0 && vfoBHz > 0;
         (string Label, long Hz)? want = null;
-        if (on) want = (dir < 0 ? "\u25C4" + Suffix : "\u25BA" + Suffix, (long)Math.Round(vfoBHz + dir * 150));
+        if (on) want = (Sym(dir < 0 ? s.TrendSymbolLeft : s.TrendSymbolRight, dir < 0 ? "\u25C4" : "\u25BA") + Suffix, (long)Math.Round(vfoBHz + dir * 150));
         if (want == _trendSent) return;
         if ((DateTime.UtcNow - _trendLast).TotalMilliseconds < 250 && want != null) return;
         if (_trendSent is { } old) { Del(old.Label); _trendSent = null; }
@@ -182,6 +222,12 @@ public sealed class SpotManager
         }
 
         foreach (var b in busted) Del(b);
+        if (fiveNn)
+        {
+            var prev = _last5;
+            _last5 = (label, label == "5NN", freqHz, mode, snrDb, wpm, now);
+            if (prev is { } pv && pv.Label != label) Retire5nn(pv);
+        }
         var radio = _radio();
         bool toRadio = s.SendSpots && radio != null && radio.IsConnected && (radio.Kind != "Flex" || s.FlexSendSpots);
         if (toRadio)

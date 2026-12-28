@@ -1023,6 +1023,24 @@ foreach (bool rbnOn in new[] { false, true })
     sm.UpdateTrend(0, 14_030_000);
     Check(fr.Deleted.Last().StartsWith("\u25BA"), "Trend Bar: arrow removed when there is no trend");
 
+    // the 5NN spot on the radio: replaced by a newer one, goes after the set time
+    var fr5 = new FakeRadio();
+    var st5 = new SunSkim.AppSettings { Spot5nnSec = 5 };
+    var sm5 = new SunSkim.SpotManager(() => fr5, () => st5);
+    sm5.Spot("5NN", 14_026_000, SigMode.Cw, true, 20, 28);
+    sm5.Spot("IK2ABC", 14_026_500, SigMode.Cw, true, 20, 28);
+    Check(fr5.Deleted.Contains("5NN") && fr5.Sent.Count(x => x == "IK2ABC") == 1, "5NN spot: the anonymous 5NN goes when a newer 5NN appears");
+    sm5.Spot("W1AW", 14_027_000, SigMode.Cw, true, 20, 28);
+    Check(fr5.Sent.Count(x => x == "IK2ABC") == 2 && !fr5.Deleted.Contains("IK2ABC"), "5NN spot: a called station keeps its spot (normal colour) when a newer 5NN appears");
+    System.Threading.Thread.Sleep(5200);
+    int before = fr5.Sent.Count(x => x == "W1AW");
+    sm5.Expire5nn();
+    Check(fr5.Sent.Count(x => x == "W1AW") == before + 1, "5NN spot: after the set time the 5NN colour goes, the spot stays");
+    var stT = new SunSkim.AppSettings { TrendBar = true, TrendSymbolRight = "->" };
+    var frT = new FakeRadio();
+    new SunSkim.SpotManager(() => frT, () => stT).UpdateTrend(1, 14_030_000);
+    Check(frT.Sent.Count == 1 && frT.Sent[0].StartsWith("->"), "Trend Bar: the symbol is the one chosen");
+
     // Ham Alert
     var ha = new SunSkim.AppSettings { HamAlertEnabled = true, HamAlertToken = "123456:ABCDEFGH", HamAlertChatId = "42", HamAlertMinIntervalSec = 1 };
     var got = new List<string>();

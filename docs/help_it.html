@@ -201,7 +201,8 @@ corregge un nominativo, lo spot della copia sbagliata viene cancellato. JNR_SKM 
 <p>Impostazioni → <em>Spot / Telnet</em>. Servono entrambi con lo split attivo.</p>
 <ul>
 <li><strong>Ultimi tre 5NN</strong>: gli ultimi tre 5NN sono segnati sul panadapter della radio e sul waterfall con un simbolo a scelta (predefinito ▼): <strong>verde</strong> il più vecchio, <strong>giallo</strong> l'intermedio, <strong>rosso</strong> il più recente. Un nuovo 5NN entro 60 Hz da un segno lo sposta. I segni durano 5 minuti (regolabile). SDRplay non ha un display, quindi lì compaiono solo sul waterfall.</li>
-<li><strong>Trend Bar</strong>: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro.</li>
+<li><strong>Trend Bar</strong>: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro. Scegli uno stile di frecce (triangoli ◄ ►, frecce singole <code>--&gt;</code> <code>&lt;--</code>, frecce doppie <code>==&gt;</code> <code>&lt;==</code>, frecce con piuma ➽) o scrivi i tuoi simboli; si può impostare la dimensione della Trend Bar e delle frecce dei 5NN sul waterfall (la radio usa il suo carattere per le etichette degli spot).</li>
+<li>Lo spot 5NN sulla radio e l'avviso 5NN sul waterfall spariscono dopo 30 secondi (regolabile) o quando ne arriva uno più recente; una stazione con il suo nominativo mantiene lo spot normale.</li>
 <li>I simboli fuori dall'ASCII semplice dipendono dal carattere della radio. Se uno non si vede sulla tua radio, scrivi un altro simbolo (anche una lettera) nel campo.</li>
 </ul>
 <h3 id="ham-alert-telegram">Ham Alert (Telegram)</h3>
@@ -209,7 +210,7 @@ corregge un nominativo, lo spot della copia sbagliata viene cancellato. JNR_SKM 
 <ol>
 <li>In Telegram apri <strong>@BotFather</strong>, scrivi <code>/newbot</code> e scegli un nome: ti dà un <strong>token</strong>. È una chiave: non condividerla.</li>
 <li>Apri il tuo nuovo bot in Telegram e mandagli un messaggio qualsiasi (per esempio "ciao").</li>
-<li>In JNR_SKM: Impostazioni → <em>Ham Alert</em>. Incolla il token, premi <strong>Trova chat id</strong> (compila il tuo chat id), poi <strong>Prova</strong>: sul telefono arriva un messaggio.</li>
+<li>In JNR_SKM: Impostazioni → scheda <em>Cluster</em> → sezione Ham Alert. Incolla il token, premi <strong>Trova chat id</strong> (compila il tuo chat id), poi <strong>Prova</strong>: sul telefono arriva un messaggio.</li>
 <li>Spunta <strong>Attiva Ham Alert</strong>, scegli gli avvisi e premi OK.</li>
 </ol>
 <p>Avvisi: 5NN letto in una finestra slice, 5NN letto dallo skimmer, un nominativo o prefisso della tua <em>lista wanted</em> (per esempio <code>ZA, VP8, 3Y0</code>), radio o cluster scollegato, PC troppo lento per DeepCW.
@@ -293,16 +294,12 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 <td>modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, ultimi tre 5NN, Trend Bar, server telnet, uscita RBN</td>
 </tr>
 <tr>
-<td>Ham Alert</td>
-<td>token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio</td>
-</tr>
-<tr>
 <td>Country</td>
 <td>filtro country, preset, cty.dat</td>
 </tr>
 <tr>
 <td>Cluster</td>
-<td>DX cluster esterno, riconnessione</td>
+<td>DX cluster esterno, riconnessione; <strong>Ham Alert</strong> (token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio)</td>
 </tr>
 <tr>
 <td>MASTER.DTA</td>

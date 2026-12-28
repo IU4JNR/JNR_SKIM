@@ -88,6 +88,11 @@ public sealed class AppSettings
     public string FiveNnSymbol { get; set; } = "\u25BC";      // down arrow
     public int FiveNnLifeMin { get; set; } = 5;
     public bool TrendBar { get; set; } = false;
+    public string TrendSymbolLeft { get; set; } = "\u25C4";
+    public string TrendSymbolRight { get; set; } = "\u25BA";
+    public int FiveNnFontSize { get; set; } = 14;     // size of the 5NN arrows on the waterfall
+    public int TrendFontSize { get; set; } = 14;      // size of the Trend Bar arrows on the waterfall
+    public int Spot5nnSec { get; set; } = 30;       // a 5NN spot on the radio goes after this time, or when a newer one appears
     // Ham Alert: alerts to the phone through a Telegram bot
     public bool HamAlertEnabled { get; set; } = false;
     public string HamAlertToken { get; set; } = "";

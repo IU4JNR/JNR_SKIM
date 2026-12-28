@@ -3,6 +3,12 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.2.1
+
+- **Settings tabs reordered**: Decoding first, *Country filter*, Ham Alert now inside the Cluster tab, Connection second to last and Updates last.
+- **The 5NN goes away**: the 5NN spot on the radio and the 5NN alert at the top right of the waterfall disappear after 30 s (adjustable) or as soon as a newer 5NN appears. A station with its callsign keeps its normal spot, only the 5NN colour goes.
+- **Trend Bar symbols**: pick a style (triangles ◄ ►, single arrows --> <--, double arrows ==> <==, feathered arrows ➽) or type your own for left and right, and the **size** of the Trend Bar and of the 5NN arrows on the waterfall can be set (Settings → Spot / Telnet). The radio draws spot labels in its own font, so the size applies to the waterfall only.
+
 ## 2.2
 
 - **DeepCW in the slice windows**: it only runs while a signal is above a threshold (Settings → Decoding, adjustable), so noise no longer turns into gibberish, and its ear is narrower (±50 Hz). Jobs are no longer run for channels outside the split window.
