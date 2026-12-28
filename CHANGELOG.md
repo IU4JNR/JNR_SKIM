@@ -3,6 +3,16 @@
 All notable changes to JNR_SKM (formerly SunSkim). Release notes are taken from this file:
 add a `## <version>` section before each release.
 
+## 2.2
+
+- **DeepCW in the slice windows**: it only runs while a signal is above a threshold (Settings → Decoding, adjustable), so noise no longer turns into gibberish, and its ear is narrower (±50 Hz). Jobs are no longer run for channels outside the split window.
+- **VFO jump**: the text of the old frequency is cleared; the text of the QSO that is already on the new frequency (from the skimmer, or seen there a few minutes ago) comes back.
+- **Title line colour**: frequency and speed have their own colour, independent from the callsign (right-click on a window).
+- **Last three 5NN** on the panadapter (radio and waterfall): a symbol of your choice (default ▼), green the oldest, yellow the middle one, red the newest.
+- **Trend Bar** (off by default): a red arrow beside VFO B toward the side where the DX is answering.
+- **Ham Alert**: alerts on your phone through a Telegram bot (5NN in a slice window or on the skimmer, wanted calls and prefixes, radio or cluster disconnected, PC too slow). Setup steps are in the Help.
+- Spot labels can now carry non-ASCII symbols (UTF-8 towards the radio).
+
 ## 2.1.4
 
 - **Text cleaning**: runs of E ("E", "EEE", "EEEEE") and of one repeated letter are treated as errors and cut out: in the slice windows they split the text, so the call stands apart from the rest.

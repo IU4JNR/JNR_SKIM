@@ -13,6 +13,8 @@ Premi **F1** nel programma per aprire questa guida.
 5. [Modalità operativa: Nor/DXPed o TEST](#modalità-operativa-nordxped-o-test)
 6. [Split, stazione DX e 5NN](#split-stazione-dx-e-5nn)
 7. [Spot sulla radio](#spot-sulla-radio)
+   - [Ultimi tre 5NN e Trend Bar](#ultimi-tre-5nn-e-trend-bar)
+   - [Ham Alert (Telegram)](#ham-alert-telegram)
 8. [Server telnet (log)](#server-telnet-log)
 9. [DX cluster esterno](#dx-cluster-esterno)
 10. [Uscita RBN (Reverse Beacon Network)](#uscita-rbn-reverse-beacon-network)
@@ -142,7 +144,9 @@ Solo in modalità **Nor/DXPed**.
 
 ## Finestre di decodifica delle slice
 
-- Una finestra per slice: slice A, slice B (con lo SPLIT attivo) e ogni altra slice della radio. Ognuna decodifica la propria slice in modo indipendente (CW, DeepCW se attivo) e **segue il VFO** entro ±75 Hz; se il VFO salta, la finestra va a capo.
+- Una finestra per slice: slice A, slice B (con lo SPLIT attivo) e ogni altra slice della radio. Ognuna decodifica la propria slice in modo indipendente (CW, DeepCW se attivo) e **segue il VFO** entro ±75 Hz. Se il VFO salta, il testo della frequenza precedente viene cancellato e al suo posto torna il testo del QSO che è già sulla nuova frequenza (sentito dallo skimmer o visto lì pochi minuti prima).
+- DeepCW lavora solo finché c'è un segnale sopra la soglia impostata in Impostazioni → Decodifica (*Soglia DeepCW finestre slice*), così il rumore non diventa testo spurio. Nelle finestre slice il suo "orecchio" è più stretto (±50 Hz).
+- La riga del titolo (frequenza, velocità) ha un colore suo. Un nominativo decodificato più volte compare in grassetto nel titolo; anche il suo carattere e la sua dimensione sono separati.
 - Senza cornice: trascina la finestra in qualsiasi punto per spostarla, i bordi per ridimensionarla. Il **tasto destro** apre le impostazioni: colore di sfondo e del testo, carattere, trasparenza, nominativi con un colore a scelta, lampeggio su 5NN e **sempre in primo piano**.
 - La slice B e le successive **lampeggiano in giallo** quando leggono 5NN. Mostrare o nascondere tutte le finestre: tasto destro sulla finestra principale → Finestre di decodifica delle slice.
 
@@ -151,6 +155,27 @@ Solo in modalità **Nor/DXPed**.
 Impostazioni → *Spot / Telnet*. Gli spot vanno al panorama SunSDR2 (TCI) e/o al panadapter SmartSDR, colorati per modo.
 Uno spot resta finché la stazione trasmette e viene cancellato dopo il tempo di silenzio della modalità attiva. Quando il voto
 corregge un nominativo, lo spot della copia sbagliata viene cancellato. JNR_SKM cancella solo gli spot creati da lui.
+
+### Ultimi tre 5NN e Trend Bar
+
+Impostazioni → *Spot / Telnet*. Servono entrambi con lo split attivo.
+
+- **Ultimi tre 5NN**: gli ultimi tre 5NN sono segnati sul panadapter della radio e sul waterfall con un simbolo a scelta (predefinito ▼): **verde** il più vecchio, **giallo** l'intermedio, **rosso** il più recente. Un nuovo 5NN entro 60 Hz da un segno lo sposta. I segni durano 5 minuti (regolabile). SDRplay non ha un display, quindi lì compaiono solo sul waterfall.
+- **Trend Bar**: una freccia rossa ◄ o ► accanto al VFO B indica da che parte della tua frequenza di trasmissione risponde il DX, in base all'ultimo 5NN. Sparisce quando non c'è un lato chiaro.
+- I simboli fuori dall'ASCII semplice dipendono dal carattere della radio. Se uno non si vede sulla tua radio, scrivi un altro simbolo (anche una lettera) nel campo.
+
+### Ham Alert (Telegram)
+
+Ham Alert manda messaggi sul telefono tramite un bot Telegram. Come attivarlo, una volta sola:
+
+1. In Telegram apri **@BotFather**, scrivi `/newbot` e scegli un nome: ti dà un **token**. È una chiave: non condividerla.
+2. Apri il tuo nuovo bot in Telegram e mandagli un messaggio qualsiasi (per esempio "ciao").
+3. In JNR_SKM: Impostazioni → *Ham Alert*. Incolla il token, premi **Trova chat id** (compila il tuo chat id), poi **Prova**: sul telefono arriva un messaggio.
+4. Spunta **Attiva Ham Alert**, scegli gli avvisi e premi OK.
+
+Avvisi: 5NN letto in una finestra slice, 5NN letto dallo skimmer, un nominativo o prefisso della tua *lista wanted* (per esempio `ZA, VP8, 3Y0`), radio o cluster scollegato, PC troppo lento per DeepCW.
+Al massimo un messaggio ogni 10 secondi (regolabile); lo stesso avviso non si ripete per 5 minuti; se manca la rete i messaggi restano in coda e si riprova per 5 minuti, poi si scartano.
+I messaggi passano dai server di Telegram e non sono cifrati end-to-end. Il token è salvato nel file delle impostazioni sul tuo PC.
 
 ## Server telnet (log)
 
@@ -232,7 +257,8 @@ ognuna con impostazioni, porta telnet (7300, 7301…), canale DAX IQ e marcatori
 | Scheda | Contenuto |
 |---|---|
 | Decodifica | modo, soglia dB, SNR minimo, larghezza filtri, anti-fantasma, limiti di banda, doppioni, canali, persistenza |
-| Spot / Telnet | modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, server telnet, uscita RBN |
+| Spot / Telnet | modalità operativa (Nor/DXPed/TEST) e tempi, spot alla radio, durata e silenzio, marcatori, ultimi tre 5NN, Trend Bar, server telnet, uscita RBN |
+| Ham Alert | token e chat id di Telegram, prova, avvisi, lista wanted, frequenza di invio |
 | Country | filtro country, preset, cty.dat |
 | Cluster | DX cluster esterno, riconnessione |
 | MASTER.DTA | download, file, aggiornamento automatico, solo nominativi noti |

@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -995,6 +996,53 @@ foreach (bool rbnOn in new[] { false, true })
     Check(ta.Callsign == "IU4JNR", "analyzer: call found inside DE...GM glued words (" + ta.Callsign + ")");
 }
 
+// ---- Test 19: last three 5NN (colours, trend, radio markers) and Ham Alert ----
+{
+    var tr = new SunSkim.Dsp.FiveNnTrail { LifeSec = 300 };
+    tr.Add(14_026_000, 10); tr.Add(14_026_300, 20); tr.Add(14_025_700, 30); tr.Add(14_027_000, 40);
+    var it = tr.Items();
+    Check(tr.Count == 3 && it[0].F == 14_027_000 && it[0].Rank == 0 && it[2].F == 14_026_300 && it[2].Rank == 2, "5NN trail: three markers, the newest is rank 0, the oldest dropped");
+    tr.Add(14_027_020, 50);
+    Check(tr.Count == 3 && tr.Items()[0].F == 14_027_020, "5NN trail: a 5NN within 60 Hz moves the marker");
+    Check(tr.Trend(14_026_000) == 1 && tr.Trend(14_028_000) == -1 && tr.Trend(14_027_010) == -1, "5NN trail: trend right / left of VFO B");
+    tr.Prune(10_000);
+    Check(tr.Count == 0 && tr.Trend(14_026_000) == 0, "5NN trail: markers expire");
+
+    var fr = new FakeRadio();
+    var st = new SunSkim.AppSettings { ShowFiveNnMarks = true, TrendBar = true };
+    var sm = new SunSkim.SpotManager(() => fr, () => st);
+    sm.UpdateFiveNnMarks(new[] { (14_026_000.0, 0), (14_025_000.0, 1), (14_024_000.0, 2) });
+    Check(fr.Sent.Count == 3 && fr.Sent.Distinct().Count() == 3, "5NN markers: three spots with distinct labels on the radio");
+    sm.UpdateFiveNnMarks(new[] { (14_027_000.0, 0), (14_026_000.0, 1), (14_025_000.0, 2) });
+    Check(fr.Sent.Count == 6 && fr.Deleted.Count == 3, "5NN markers: a new 5NN moves every marker (old ones deleted)");
+    sm.UpdateFiveNnMarks(Array.Empty<(double, int)>());
+    Check(fr.Deleted.Count == 6, "5NN markers: all deleted when none is left");
+    int sent0 = fr.Sent.Count;
+    sm.UpdateTrend(1, 14_030_000);
+    Check(fr.Sent.Count == sent0 + 1 && fr.Sent.Last().StartsWith("\u25BA"), "Trend Bar: right arrow beside VFO B");
+    sm.UpdateTrend(0, 14_030_000);
+    Check(fr.Deleted.Last().StartsWith("\u25BA"), "Trend Bar: arrow removed when there is no trend");
+
+    // Ham Alert
+    var ha = new SunSkim.AppSettings { HamAlertEnabled = true, HamAlertToken = "123456:ABCDEFGH", HamAlertChatId = "42", HamAlertMinIntervalSec = 1 };
+    var got = new List<string>();
+    using var hal = new SunSkim.HamAlert(() => ha) { Transport = (tok, chat, text, ct) => { lock (got) got.Add(chat + ":" + text); return Task.FromResult((true, "")); } };
+    bool a1 = hal.Notify(SunSkim.HamAlertKind.FiveNnSlice, "5NN slice B 14026.00 kHz", "k1");
+    bool a2 = hal.Notify(SunSkim.HamAlertKind.FiveNnSlice, "5NN slice B 14026.00 kHz", "k1");
+    bool a3 = hal.Notify(SunSkim.HamAlertKind.Wanted, "Wanted ZA1A", "k2");
+    ha.HamAlertWanted = false;
+    bool a4 = hal.Notify(SunSkim.HamAlertKind.Wanted, "Wanted VP8", "k3");
+    Check(a1 && !a2 && a3 && !a4, "Ham Alert: same key not repeated, disabled kinds ignored");
+    System.Threading.Thread.Sleep(3500);
+    lock (got) Check(got.Count == 2 && got[0].StartsWith("42:JNR_SKM: 5NN slice B"), "Ham Alert: queued messages are sent in order (" + got.Count + ")");
+    Check(SunSkim.HamAlert.IsWanted("ZA1A", "VP8, ZA; 3Y0*") && SunSkim.HamAlert.IsWanted("3Y0J", "VP8 3Y0*") && !SunSkim.HamAlert.IsWanted("IU4JNR", "VP8 ZA") && !SunSkim.HamAlert.IsWanted("K1ABC", ""), "Ham Alert: wanted calls and prefixes");
+    var (cid, _) = SunSkim.HamAlert.ParseChatId("{\"ok\":true,\"result\":[{\"update_id\":1,\"message\":{\"chat\":{\"id\":-100123,\"type\":\"group\"}}},{\"update_id\":2,\"message\":{\"chat\":{\"id\":987654,\"type\":\"private\"}}}]}");
+    Check(cid == "987654", "Ham Alert: chat id read from getUpdates (" + cid + ")");
+    var off = new SunSkim.AppSettings();
+    using var hoff = new SunSkim.HamAlert(() => off);
+    Check(!hoff.Notify(SunSkim.HamAlertKind.Link, "x", "kk"), "Ham Alert: nothing is sent while it is disabled");
+}
+
 // ---- Test 14: what's new (two languages, this release and the previous one) ----
 {
     var en = SunSkim.WhatsNew.Sections(SunSkim.WhatsNew.Load(true), 2);
@@ -1202,7 +1250,17 @@ foreach (bool rbnOn in new[] { false, true })
     }
     var jv = eng2.SliceViews()[0].Text;
     int nl = jv.IndexOf('\n');
-    Check(jv.Contains("W1AW") && jv.Contains("IU4JNR") && nl > 0 && jv.IndexOf("IU4JNR") > nl, "VFO jump: the old text stays above a new line, the new frequency is decoded");
+    Check(!jv.Contains("W1AW") && jv.Contains("IU4JNR"), "VFO jump: the text of the old frequency is gone, the new frequency is decoded (" + jv.Trim().Replace("\n", "|") + ")");
+    // and back: the QSO that is on the old frequency comes back
+    var eng3 = new SkimmerEngine { DdsHz = Dds, VfoAHz = VfoA, VfoBHz = VfoA + 1000, Mode = DecodeMode.Cw };
+    for (int s0 = 0; s0 + block <= N; s0 += block)
+    {
+        Array.Copy(iq, 2 * s0, buf, 0, 2 * block);
+        eng3.SetSlices(new[] { ("A", s0 < N / 3 ? 14_024_000.0 : s0 < 2 * N / 3 ? 14_026_000.0 : 14_024_000.0) });
+        eng3.ProcessIq(buf, block, Fs);
+    }
+    var bv = eng3.SliceViews()[0].Text;
+    Check(bv.Contains("W1AW"), "VFO back on the first frequency: its text is recovered (" + bv.Trim().Replace("\n", "|") + ")");
 }
 
 // ---- Test 11: update check (versions, GitHub release JSON) ----

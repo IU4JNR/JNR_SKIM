@@ -2,6 +2,16 @@
 
 Tutte le modifiche di JNR_SKM (ex SunSkim). Versione inglese: [CHANGELOG.md](CHANGELOG.md).
 
+## 2.2
+
+- **DeepCW nelle finestre slice**: lavora solo finché c'è un segnale sopra una soglia (Impostazioni → Decodifica, regolabile), così il rumore non diventa più testo spurio, e il suo "orecchio" è più stretto (±50 Hz). Non si eseguono più elaborazioni per i canali fuori dalla finestra dello split.
+- **Salto del VFO**: il testo della frequenza precedente viene cancellato; torna il testo del QSO che è già sulla nuova frequenza (dallo skimmer, o visto lì pochi minuti prima).
+- **Colore della riga del titolo**: frequenza e velocità hanno un colore proprio, indipendente da quello del nominativo (tasto destro sulla finestra).
+- **Ultimi tre 5NN** sul panadapter (radio e waterfall): simbolo a scelta (predefinito ▼), verde il più vecchio, giallo l'intermedio, rosso il più recente.
+- **Trend Bar** (disattivata di default): una freccia rossa accanto al VFO B verso il lato dove risponde il DX.
+- **Ham Alert**: avvisi sul telefono tramite un bot Telegram (5NN in una finestra slice o nello skimmer, nominativi e prefissi wanted, radio o cluster scollegato, PC lento). I passi per attivarlo sono nell'help.
+- Le etichette degli spot possono ora contenere simboli non ASCII (UTF-8 verso la radio).
+
 ## 2.1.4
 
 - **Pulizia del testo**: le serie di E ("E", "EEE", "EEEEE") e le lettere ripetute sono trattate come errori e tolte: nelle finestre slice dividono il testo, così il nominativo resta separato dal resto.

@@ -28,6 +28,11 @@ public sealed class WaterfallPanel : Control
     public double VfoA { get; set; }
     public double VfoB { get; set; }
     public bool Split { get; set; }
+    /// <summary>The last three 5NN (frequency, rank 0 = newest red / 1 yellow / 2 oldest green) and their symbol.</summary>
+    public System.Collections.Generic.IReadOnlyList<(double F, int Rank)> FiveNnMarks { get; set; } = Array.Empty<(double, int)>();
+    public string FiveNnSymbol { get; set; } = "\u25BC";
+    /// <summary>Trend Bar: -1 / +1 = the DX answers left / right of VFO B, 0 = off.</summary>
+    public int TrendDir { get; set; }
     public IReadOnlyList<ChannelView> Channels { get; set; } = Array.Empty<ChannelView>();
     public Color CwColor { get; set; } = Color.FromArgb(64, 224, 112);
     public Color RttyColor { get; set; } = Color.FromArgb(64, 200, 255);
@@ -260,6 +265,26 @@ public sealed class WaterfallPanel : Control
                 g.DrawLine(pb, xb, wfTop, xb, labTop);
                 TextRenderer.DrawText(g, "TX", small, new Point((int)xb + 3, wfTop + 2), Color.Red);
             }
+        }
+
+        // the last three 5NN: newest red, then yellow, oldest green
+        foreach (var (mf, rank) in FiveNnMarks)
+        {
+            if (mf < Lo || mf > Hi) continue;
+            var col = rank == 0 ? Color.FromArgb(255, 40, 40) : rank == 1 ? Color.FromArgb(255, 230, 0) : Color.FromArgb(50, 205, 50);
+            string sym = string.IsNullOrWhiteSpace(FiveNnSymbol) ? "\u25BC" : FiveNnSymbol;
+            var ssz = TextRenderer.MeasureText(sym, bold);
+            int sx = (int)Math.Min(Math.Max(0, XOf(mf) - ssz.Width / 2f), w - ssz.Width - 2);
+            TextRenderer.DrawText(g, sym, bold, new Point(sx, wfTop + 2), col);
+        }
+        // Trend Bar: red arrow beside the TX line (VFO B)
+        if (TrendDir != 0 && VfoB >= Lo && VfoB <= Hi && VfoB > 0)
+        {
+            string arrow = TrendDir < 0 ? "\u25C4\u25C4" : "\u25BA\u25BA";
+            var asz = TextRenderer.MeasureText(arrow, bold);
+            float axb = XOf(VfoB);
+            int ax = TrendDir < 0 ? (int)axb - asz.Width - 4 : (int)axb + 4;
+            TextRenderer.DrawText(g, arrow, bold, new Point(Math.Max(0, ax), wfTop + 20), Color.Red);
         }
 
         // status (top-left over the waterfall) and alert (top-right)

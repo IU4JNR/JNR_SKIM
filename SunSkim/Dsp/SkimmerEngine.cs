@@ -182,7 +182,11 @@ public sealed class SkimmerEngine
         public readonly TextAnalyzer Ta = new();
         public double FiveNnAt = double.NegativeInfinity;
         public bool Outside;
+        public double LastGoodT = double.NegativeInfinity;      // last time a signal above the DeepCW threshold was under the slice
+        public readonly List<(double Hz, double T, string Text)> Memory = new();   // text of frequencies the VFO has left
     }
+    /// <summary>Slice windows: below this signal-to-noise (dB) the network does not run and its text is dropped (no gibberish on noise).</summary>
+    public double DeepCwMinSnrDb { get; set; } = 7;
     private readonly List<SliceDec> _sliceDecs = new();
 
     /// <summary>Slices to decode now (name, frequency in Hz). Slices that are not listed are dropped.</summary>
@@ -224,10 +228,12 @@ public sealed class SkimmerEngine
         {
             d.Deep = new DeepCwStream(d.A.Stage1Rate, DeepCwWindowSec);
             d.Deep.StepSec = 0.5;
+            d.Deep.Half = 4;                 // +/- 50 Hz: a narrower ear than the channels, less of the neighbours
             d.A.Tap = d.Deep.Push;
             _worker ??= new DeepCwWorker(Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
         }
         else d.Cw.CharDecoded += c => SliceChar(d, c);
+        if (d.Deep != null) d.Deep.Half = 4;
     }
 
     private void SliceChar(SliceDec d, char c)
@@ -235,18 +241,45 @@ public sealed class SkimmerEngine
         d.Text.Append(c);
         if (d.Text.Length > 4000) d.Text.Remove(0, 1500);
         d.Ta.Feed(c, out bool five, out _);
-        if (five) d.FiveNnAt = _time;
+        if (five) { bool fresh = _time - d.FiveNnAt > 8.0; d.FiveNnAt = _time; if (fresh) try { SliceFiveNn?.Invoke(d.Name, d.TargetHz); } catch { } }
     }
+    /// <summary>A slice decoder has read 5NN (slice name, VFO frequency). Raised on the DSP thread.</summary>
+    public event Action<string, double>? SliceFiveNn;
 
-    private void ResetSlice(SliceDec d)
+    /// <summary>The VFO jumped: the text of the old frequency goes away (kept in a short memory) and the text of the QSO
+    /// that is on the new frequency, if there is one, takes its place.</summary>
+    private void ResetSlice(SliceDec d, double oldHz)
     {
-        if (d.Text.Length > 0 && d.Text[d.Text.Length - 1] != '\n') d.Text.Append('\n');
+        string old = d.Text.ToString().Trim();
+        if (old.Length > 0) d.Memory.Add((oldHz, _time, old));
+        d.Memory.RemoveAll(m => _time - m.T > 900);
+        while (d.Memory.Count > 8) d.Memory.RemoveAt(0);
+        d.Text.Clear();
+        string seed = "";
+        double bestDf = 60;
+        foreach (var c in _channels)
+        {
+            double df = Math.Abs(c.FreqHz - d.TargetHz);
+            if (c.Mode == SigMode.Cw && df <= bestDf && c.Text.Length > 0) { bestDf = df; seed = c.Text.ToString().Trim(); }
+        }
+        if (seed.Length == 0)
+        {
+            bestDf = 100;
+            foreach (var m in d.Memory)
+            {
+                double df = Math.Abs(m.Hz - d.TargetHz);
+                if (df <= bestDf) { bestDf = df; seed = m.Text; }
+            }
+        }
+        if (seed.Length > 0) d.Text.Append(seed).Append(' ');
         d.FiveNnAt = double.NegativeInfinity;
+        d.LastGoodT = double.NegativeInfinity;
         if (d.Deep != null && d.A != null)
         {
             d.Deep.Cancelled = true;
             d.Deep = new DeepCwStream(d.A.Stage1Rate, DeepCwWindowSec);
             d.Deep.StepSec = 0.5;
+            d.Deep.Half = 4;                 // +/- 50 Hz: a narrower ear than the channels, less of the neighbours
             d.A.Tap = d.Deep.Push;
         }
     }
@@ -268,11 +301,11 @@ public sealed class SkimmerEngine
                 var w = _worker;
                 if (w != null && !d.Deep.Busy && w.Pending < 16)
                 {
-                    var job = d.Deep.TryMakeJob(true);
+                    var job = d.Deep.TryMakeJob(_time - d.LastGoodT <= 3.0);
                     if (job != null) w.Submit(job);
                 }
                 string? text = d.Deep.Drain();
-                if (text != null) foreach (char c in text) SliceChar(d, c);
+                if (text != null && _time - d.LastGoodT <= 4.0) foreach (char c in text) SliceChar(d, c);   // nothing above the threshold: no text
             }
         }
     }
@@ -282,7 +315,7 @@ public sealed class SkimmerEngine
     {
         foreach (var d in _sliceDecs)
         {
-            if (Math.Abs(d.TargetHz - d.PrevTarget) > 150) { d.FreqHz = d.TargetHz; ResetSlice(d); }
+            if (Math.Abs(d.TargetHz - d.PrevTarget) > 150) { double oldHz = d.FreqHz; d.FreqHz = d.TargetHz; ResetSlice(d, oldHz); }
             d.PrevTarget = d.TargetHz;
             int k0 = (int)Math.Round((d.TargetHz - 75 - dds) / _binHz) + n / 2, k1 = (int)Math.Round((d.TargetHz + 75 - dds) / _binHz) + n / 2;
             k0 = Math.Clamp(k0, 1, n - 2); k1 = Math.Clamp(k1, 1, n - 2);
@@ -311,6 +344,7 @@ public sealed class SkimmerEngine
             }
             if (Math.Abs(desired - d.FreqHz) > 8) d.FreqHz = desired;
             d.SnrDb = snr;
+            if (snr >= DeepCwMinSnrDb) d.LastGoodT = _time;
         }
     }
 
@@ -837,7 +871,7 @@ public sealed class SkimmerEngine
     {
         var ds = ch.Deep!;
         var w = _worker;
-        if (w != null && !ds.Busy && w.Pending < 16)
+        if (w != null && !ch.Outside && !ds.Busy && w.Pending < 16)
         {
             var job = ds.TryMakeJob(_time - ch.LastPeak <= 3.0);
             if (job != null) w.Submit(job);

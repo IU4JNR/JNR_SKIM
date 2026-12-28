@@ -13,6 +13,8 @@ Press **F1** in the program to open this guide.
 5. [Operating mode: Nor/DXPed or TEST](#operating-mode-nordxped-or-test)
 6. [Split, DX station and 5NN](#split-dx-station-and-5nn)
 7. [Spots on the radio](#spots-on-the-radio)
+   - [Last three 5NN and Trend Bar](#last-three-5nn-and-trend-bar)
+   - [Ham Alert (Telegram)](#ham-alert-telegram)
 8. [Telnet server (loggers)](#telnet-server-loggers)
 9. [External DX cluster](#external-dx-cluster)
 10. [RBN output (Reverse Beacon Network)](#rbn-output-reverse-beacon-network)
@@ -141,7 +143,9 @@ Only in **Nor/DXPed** mode.
 
 ## Slice decoding windows
 
-- One window per slice: slice A, slice B (when SPLIT is on) and every other slice the radio has. Each decodes its slice on its own (CW, DeepCW when on) and **follows the VFO** within ±75 Hz; if the VFO jumps, the window starts a new line.
+- One window per slice: slice A, slice B (when SPLIT is on) and every other slice the radio has. Each decodes its slice on its own (CW, DeepCW when on) and **follows the VFO** within ±75 Hz. If the VFO jumps, the text of the old frequency is cleared and the text of the QSO that is already on the new frequency (heard by the skimmer, or seen there a few minutes ago) is brought back.
+- DeepCW only runs while a signal is above the threshold set in Settings → Decoding (*DeepCW threshold for slice windows*), so noise does not turn into gibberish. In the slice windows its ear is narrower (±50 Hz).
+- The title line (frequency, speed) has its own colour. A callsign decoded more than once appears in bold in the title; its font and size are separate too.
 - No frame: drag the window anywhere to move it, drag the edges to resize. **Right-click** opens the settings: background and text colour, font, transparency, callsigns in their own colour, blink on 5NN and **always on top**.
 - Slice B and the following slices **blink yellow** when they read 5NN. Show or hide all windows: right-click on the main window → Slice decoding windows.
 
@@ -150,6 +154,27 @@ Only in **Nor/DXPed** mode.
 Settings → *Spot / Telnet*. Spots go to the SunSDR2 panorama (TCI) and/or the SmartSDR panadapter, coloured by mode.
 A spot stays while the station keeps transmitting and goes after the silence time of the current mode. When the vote
 corrects a call, the spot of the wrong copy is deleted. Only spots created by JNR_SKM are ever deleted.
+
+### Last three 5NN and Trend Bar
+
+Settings → *Spot / Telnet*. Both need split on.
+
+- **Last three 5NN**: the three latest 5NN are marked on the radio panadapter and on the waterfall with a symbol of your choice (default ▼): **green** the oldest, **yellow** the middle one, **red** the newest. A new 5NN within 60 Hz of a marker moves it. Markers last 5 minutes (adjustable). SDRplay has no display, so they show on the waterfall only.
+- **Trend Bar**: a red arrow ◄ or ► beside VFO B tells on which side of your transmit frequency the DX is answering, from the latest 5NN. It disappears when there is no clear side.
+- Symbols outside plain ASCII depend on the radio's font. If one does not show on your radio, type another symbol (even a letter) in the field.
+
+### Ham Alert (Telegram)
+
+Ham Alert sends messages to your phone through a Telegram bot. How to set it up, once:
+
+1. In Telegram open **@BotFather**, send `/newbot`, choose a name; it gives you a **token**. Treat it as a key: do not share it.
+2. Open your new bot in Telegram and send it any message (for example "hi").
+3. In JNR_SKM: Settings → *Ham Alert*. Paste the token, press **Find chat id** (it fills in your chat id), then **Test**: a message arrives on your phone.
+4. Tick **Enable Ham Alert**, choose the alerts and press OK.
+
+Alerts: 5NN read in a slice window, 5NN read by the skimmer, a call or prefix of your *wanted list* (for example `ZA, VP8, 3Y0`), radio or cluster disconnected, PC too slow for DeepCW.
+At most one message every 10 seconds (adjustable); the same alert is not repeated for 5 minutes; if the network is down, messages are kept and retried for 5 minutes, then dropped.
+Messages travel through Telegram's servers and are not end-to-end encrypted. The token is saved in the settings file on your PC.
 
 ## Telnet server (loggers)
 
@@ -229,7 +254,8 @@ own settings, telnet port (7300, 7301…), DAX IQ channel and window markers. Co
 | Tab | What is there |
 |---|---|
 | Decoding | mode, dB threshold, minimum SNR, filter widths, ghost filter, band limits, duplicates, channels, linger |
-| Spot / Telnet | operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, telnet server, RBN output |
+| Spot / Telnet | operating mode (Nor/DXPed/TEST) and times, spots to the radio, lifetime and silence, window markers, last three 5NN, Trend Bar, telnet server, RBN output |
+| Ham Alert | Telegram token and chat id, test, alerts, wanted list, sending rate |
 | Country | country filter, presets, cty.dat |
 | Cluster | external DX cluster, reconnect |
 | MASTER.DTA | download, file, automatic update, only known calls |

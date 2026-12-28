@@ -32,6 +32,54 @@ public sealed class SpotManager
         _radio = radio; _settings = settings; _telnet = telnet;
     }
 
+    // ---- last three 5NN (green / yellow / red) and the Trend Bar, drawn as spots on the radio ----
+    private readonly Dictionary<int, (string Label, long Hz, int Argb)> _marksSent = new();
+    private (string Label, long Hz)? _trendSent;
+    private DateTime _trendLast = DateTime.MinValue;
+    private static readonly int[] RankColors = { unchecked((int)0xFFFF2020), unchecked((int)0xFFFFE600), unchecked((int)0xFF32CD32) };   // newest red, then yellow, oldest green
+    private static string Suffix => AppSettings.Session > 1 ? AppSettings.Session.ToString(CultureInfo.InvariantCulture) : "";
+
+    /// <summary>The label of a 5NN marker: the symbol, made unique by invisible characters (the radio keys spots by label).</summary>
+    public static string FiveNnLabel(string? symbol, int rank)
+    {
+        string sym = new string((symbol ?? "").Where(c => c != ',' && c != ';' && c != ':' && !char.IsWhiteSpace(c)).ToArray());
+        if (sym.Length == 0) sym = "\u25BC";
+        return sym + new string('\u200B', rank) + Suffix;
+    }
+
+    public void UpdateFiveNnMarks(IReadOnlyList<(double F, int Rank)> items)
+    {
+        var s = _settings();
+        var r = _radio();
+        var want = new Dictionary<int, (string Label, long Hz, int Argb)>();
+        if (s.ShowFiveNnMarks && Connected && r != null)
+            foreach (var (f, rank) in items)
+                if (rank >= 0 && rank < RankColors.Length) want[rank] = (FiveNnLabel(s.FiveNnSymbol, rank), (long)Math.Round(f), RankColors[rank]);
+        foreach (var kv in _marksSent.ToList())
+            if (!want.TryGetValue(kv.Key, out var w) || w != kv.Value) { Del(kv.Value.Label); _marksSent.Remove(kv.Key); }
+        foreach (var kv in want)
+            if (!_marksSent.ContainsKey(kv.Key))
+            {
+                r!.SendSpot(kv.Value.Label, kv.Value.Hz, "cw", kv.Value.Argb, "5NN JNR_SKM");
+                _marksSent[kv.Key] = kv.Value;
+            }
+    }
+
+    /// <summary>Trend Bar: a red arrow beside VFO B on the radio display, pointing to the side where the DX is answering.</summary>
+    public void UpdateTrend(int dir, double vfoBHz)
+    {
+        var s = _settings();
+        var r = _radio();
+        bool on = s.TrendBar && Connected && r != null && dir != 0 && vfoBHz > 0;
+        (string Label, long Hz)? want = null;
+        if (on) want = (dir < 0 ? "\u25C4" + Suffix : "\u25BA" + Suffix, (long)Math.Round(vfoBHz + dir * 150));
+        if (want == _trendSent) return;
+        if ((DateTime.UtcNow - _trendLast).TotalMilliseconds < 250 && want != null) return;
+        if (_trendSent is { } old) { Del(old.Label); _trendSent = null; }
+        if (want is { } w) { r!.SendSpot(w.Label, w.Hz, "cw", unchecked((int)0xFFFF0000), "Trend JNR_SKM"); _trendSent = w; }
+        _trendLast = DateTime.UtcNow;
+    }
+
     private bool Connected => _radio()?.IsConnected == true;
     private void Del(string label) => _radio()?.DeleteSpot(label);
 
@@ -297,6 +345,8 @@ public sealed class SpotManager
         if (all.Count > 0) Log($"- tutti gli spot ({all.Count}): pulisci / chiusura / cambio radio");
         foreach (var k in all) Del(k);
         UpdateMarkers(false, 0, 0);
+        UpdateFiveNnMarks(Array.Empty<(double, int)>());
+        UpdateTrend(0, 0);
     }
 
     /// <summary>Connection lost: the radio no longer has our spots.</summary>
@@ -304,6 +354,7 @@ public sealed class SpotManager
     {
         lock (_lock) _sent.Clear();
         _markersShown = false;
+        _marksSent.Clear(); _trendSent = null;
     }
 
     /// <summary>

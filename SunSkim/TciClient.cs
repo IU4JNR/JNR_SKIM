@@ -106,7 +106,7 @@ public sealed class TciClient : IDisposable
         while (!ct.IsCancellationRequested && ws.State == WebSocketState.Open)
         {
             string msg = await reader.ReadAsync(ct).ConfigureAwait(false);
-            var bytes = Encoding.ASCII.GetBytes(msg);
+            var bytes = Encoding.UTF8.GetBytes(msg);
             await ws.SendAsync(bytes, WebSocketMessageType.Text, true, ct).ConfigureAwait(false);
         }
     }

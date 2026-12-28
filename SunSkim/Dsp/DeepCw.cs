@@ -342,6 +342,8 @@ public sealed class DeepCwStream
     public const double MinSec = 2.0;
     /// <summary>Seconds between two windows of this stream (smaller = text sooner, more CPU).</summary>
     public double StepSec = 1.0;
+    /// <summary>Half width, in 12.5 Hz bins, of the real spectrum the network sees around the channel.</summary>
+    public int Half = HalfBins;
     /// <summary>Faster than the reference (2 s / 1 s): the text is settled sooner, with a few more late corrections.</summary>
     public static double FreezeGuardSec = 1.0, RightRampSec = 0.5;
     public static double WindowSec = 8.0;
@@ -436,7 +438,7 @@ public sealed class DeepCwStream
             var model = DeepCw.Model;
             if (model == null || Cancelled) return;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            var spec = _front.Compute(win, 0, win.Length, HalfBins, out int frames);
+            var spec = _front.Compute(win, 0, win.Length, Half, out int frames);
             if (frames == 0) return;
             var logits = model.Run(spec, frames);
             double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;

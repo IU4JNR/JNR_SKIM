@@ -20,6 +20,7 @@ public sealed class MainForm : Form
     private DateTime _sliceSaved = DateTime.MinValue;
     private readonly SkimmerEngine _eng = new();
     private readonly SpotManager _spots;
+    private readonly HamAlert _ham;
     private readonly TelnetServer _telnet = new();
     private volatile MasterDb? _master;
     private volatile CtyDb? _cty;
@@ -67,6 +68,7 @@ public sealed class MainForm : Form
     private DateTime _lastExpire = DateTime.UtcNow;
     /// <summary>Last engine snapshot (UI thread), used to see whether another channel still carries a call.</summary>
     private volatile List<ChannelView> _lastSnap = new();
+    private readonly FiveNnTrail _trail = new();
 
 
     private static readonly int[] BwChoices = { 500, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000, 15000, 20000 };
@@ -76,6 +78,7 @@ public sealed class MainForm : Form
         _s = AppSettings.Load();
         try { Directory.CreateDirectory(Path.GetDirectoryName(MasterDb.DefaultPath)!); } catch { }
         _spots = new SpotManager(() => _radio, () => _s, _telnet);
+        _ham = new HamAlert(() => _s);
         _radio = CreateRadio();
         _master = MasterDb.LoadDefault(_s.MasterFile);
         _cty = CtyDb.LoadDefault(CtyDb.DefaultPath);
@@ -99,6 +102,7 @@ public sealed class MainForm : Form
         _timer.Start();
         if (_s.AutoConnect) Connect();
         _cluster.SpotReceived += OnClusterSpot;
+        _cluster.StatusChanged += st => { if (st != "on") _ham.Notify(HamAlertKind.Link, L.F("Cluster {0} scollegato", _cluster.Host), "cluster-down"); };
         _cluster.StatusChanged += st => _alerts.Enqueue(st == "on" ? L.F("Cluster {0} collegato", _cluster.Host) : L.F("Cluster {0} scollegato", _cluster.Host));
         _checkTimer.Tick += (_, _) => { _ = CheckDataFiles(); _ = CheckProgram(false); };
         _checkTimer.Start();
@@ -612,6 +616,7 @@ public sealed class MainForm : Form
         if (_s.UseDeepCw) System.Threading.Tasks.Task.Run(DeepCwOrt.Load);
         _eng.UseDeepCw = _s.UseDeepCw;
         _eng.DeepCwMaxChannels = _s.DeepCwMaxChannels;
+        _eng.DeepCwMinSnrDb = _s.DeepCwMinSnrDb;
         _eng.GhostFilter = EffectiveGhost();
         _eng.UseBandLimits = _s.UseBandLimits;
         _eng.CwSegments = AppSettings.ParseSegments(_s.CwSegments);
@@ -753,15 +758,23 @@ public sealed class MainForm : Form
             if (_s.IsTest && !calling && !correction) return;
             _spots.Spot(ch.Callsign!, ch.FreqHz, ch.Mode, five, ch.SnrDb, ch.Wpm, cq || calling, ch.Id);
         };
+        _eng.SliceFiveNn += (name, hz) => _ham.Notify(HamAlertKind.FiveNnSlice, $"5NN slice {name} {hz / 1000.0:F2} kHz", "s5nn" + name + (int)(hz / 200));
+        _eng.CallsignFound += ch =>
+        {
+            if (ch.Callsign != null && HamAlert.IsWanted(ch.Callsign, _s.HamAlertWantedList))
+                _ham.Notify(HamAlertKind.Wanted, L.F("Wanted {0} su {1} kHz", ch.Callsign, ((long)ch.FreqHz / 10 * 10 / 1000.0).ToString("F2", CultureInfo.InvariantCulture)), "w" + ch.Callsign);
+        };
         _eng.FiveNnFound += ch =>
         {
             if (_s.IsTest) return;                         // no 5NN function in TEST mode
+            lock (_trail) _trail.Add(ch.FreqHz, Environment.TickCount64 / 1000.0);
+            _ham.Notify(HamAlertKind.FiveNnChannel, $"5NN {ch.FreqHz / 1000.0:F2} kHz {ch.Callsign ?? ""}".TrimEnd(), "5nn" + (int)(ch.FreqHz / 200));
             string label = ch.Callsign ?? "5NN";
             _spots.Spot(label, ch.FreqHz, ch.Mode, true, ch.SnrDb, ch.Wpm, false, ch.Id);
             _alerts.Enqueue($"5NN  {ch.FreqHz / 1000.0:F2}  {ch.Callsign ?? ""}".Trim());
         };
 
-        FormClosing += (_, _) => { foreach (var w in _sliceWins.Values) w.ForceClose(); try { _s.Save(); } catch { } Shutdown(); };
+        FormClosing += (_, _) => { _ham.Dispose(); foreach (var w in _sliceWins.Values) w.ForceClose(); try { _s.Save(); } catch { } Shutdown(); };
         KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Escape) { _eng.Clear(); _spots.DeleteAll(); }
@@ -833,7 +846,7 @@ public sealed class MainForm : Form
 
     private void OnRadioConnection(bool up)
     {
-        if (!up) _spots.Forget();
+        if (!up) { _spots.Forget(); _ham.Notify(HamAlertKind.Link, L.T("Radio scollegata"), "radio-down"); }
     }
 
     private void OnRadioIq(float[] iq, int n, int fs)
@@ -966,6 +979,20 @@ public sealed class MainForm : Form
         _map.DxCall = dxCall; _map.DxFromCluster = dxCluster;
 
         _spots.UpdateMarkers(split && _eng.DdsHz > 0, lo, hi);
+        List<(double F, int Rank)> marks; int trend;
+        lock (_trail)
+        {
+            _trail.LifeSec = Math.Clamp(_s.FiveNnLifeMin, 1, 60) * 60.0;
+            if (!split) _trail.Clear();
+            _trail.Prune(Environment.TickCount64 / 1000.0);
+            marks = _trail.Items();
+            trend = split ? _trail.Trend(_eng.VfoBHz) : 0;
+        }
+        _spots.UpdateFiveNnMarks(marks);
+        _spots.UpdateTrend(trend, _eng.VfoBHz);
+        _map.FiveNnMarks = _s.ShowFiveNnMarks ? marks : Array.Empty<(double, int)>();
+        _map.FiveNnSymbol = _s.FiveNnSymbol;
+        _map.TrendDir = _s.TrendBar ? trend : 0;
         while (_specQueue.TryDequeue(out var fr)) _map.AddSpectrum(fr);
         var snap = _eng.Snapshot();
         _lastSnap = snap;
@@ -1033,6 +1060,7 @@ public sealed class MainForm : Form
         string mst = _master != null ? $"MASTER {_master.Count / 1000}k" : "no MASTER";
         string warn = Interlocked.Read(ref _dspDrops) > 0 ? L.T(" · ⚠ PC lento: usare 48 kHz o meno canali") : "";
         if (_s.UseDeepCw && DeepCw.LoadError != null) warn += L.F(" · ⚠ DeepCW non disponibile ({0}): decodificatore classico", DeepCw.LoadError);
+        if (_s.UseDeepCw && DeepCw.Available && DeepCw.AvgJobMs > 700) _ham.Notify(HamAlertKind.Slow, L.F("DeepCW lento: {0:0} ms per finestra", DeepCw.AvgJobMs), "slow");
         if (_s.UseDeepCw && DeepCw.Available && DeepCw.AvgJobMs > 0)
             warn += $" · DeepCW {DeepCw.AvgJobMs:0} ms" + (DeepCw.AvgJobMs > 700 ? L.T(" ⚠ lento: ridurre i canali DeepCW") : "");
         if (_eng.ChannelsFull) warn += L.F(" · ⚠ decoder tutti occupati ({0}): aumentare Canali massimi", _eng.MaxChannels);

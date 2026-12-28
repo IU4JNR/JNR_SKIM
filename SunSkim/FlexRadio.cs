@@ -298,7 +298,7 @@ public sealed class FlexRadio : IRadioSource
             int seq = ++_seq;
             if (reply != null) lock (_pending) _pending[seq] = reply;
             Log(">>", $"C{seq}|{cmd}");
-            var b = Encoding.ASCII.GetBytes($"C{seq}|{cmd}\n");
+            var b = Encoding.UTF8.GetBytes($"C{seq}|{cmd}\n");
             try { tcp.GetStream().Write(b, 0, b.Length); } catch (Exception ex) { LastError = ex.Message; }
         }
     }

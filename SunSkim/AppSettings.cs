@@ -64,6 +64,7 @@ public sealed class AppSettings
     public System.Collections.Generic.List<SliceWinCfg> SliceWindows { get; set; } = new();
     public bool UseDeepCw { get; set; } = true;       // CW text from the DeepCW neural network (falls back to the classic decoder)
     public int DeepCwMaxChannels { get; set; } = 24;
+    public int DeepCwMinSnrDb { get; set; } = 7;      // slice windows: no DeepCW text below this signal level
     public int GhostFilter { get; set; } = 1;          // 0 off, 1 normale, 2 forte
     public bool UseBandLimits { get; set; } = true;
     public string CwSegments { get; set; } =
@@ -82,6 +83,23 @@ public sealed class AppSettings
     public bool ShowSplitMarkers { get; set; } = true;
     public string MarkerStart { get; set; } = "[";
     public string MarkerEnd { get; set; } = "]";
+    // last three 5NN on the panadapter, and the Trend Bar (which side of VFO B the DX is answering)
+    public bool ShowFiveNnMarks { get; set; } = true;
+    public string FiveNnSymbol { get; set; } = "\u25BC";      // down arrow
+    public int FiveNnLifeMin { get; set; } = 5;
+    public bool TrendBar { get; set; } = false;
+    // Ham Alert: alerts to the phone through a Telegram bot
+    public bool HamAlertEnabled { get; set; } = false;
+    public string HamAlertToken { get; set; } = "";
+    public string HamAlertChatId { get; set; } = "";
+    public bool HamAlert5nnSlice { get; set; } = true;
+    public bool HamAlert5nnChannel { get; set; } = true;
+    public bool HamAlertWanted { get; set; } = true;
+    public string HamAlertWantedList { get; set; } = "";
+    public bool HamAlertLink { get; set; } = true;
+    public bool HamAlertSlow { get; set; } = true;
+    public int HamAlertMinIntervalSec { get; set; } = 10;
+    public int HamAlertQueueMin { get; set; } = 5;
     public int ColorMarker { get; set; } = unchecked((int)0xFFFFD700);
 
     // telnet spot server (Log4OM, N1MM, ...)
@@ -256,6 +274,7 @@ public sealed class SliceWinCfg
     public bool BlinkOn5nn { get; set; } = true;
     public string HotFontName { get; set; } = "Segoe UI";   // font of the callsign shown (bold) in the title bar
     public float HotFontSize { get; set; } = 10f;
+    public int TitleColor { get; set; } = unchecked((int)0xFF9AA8BC);   // frequency and speed in the title bar
     public bool ColorCalls { get; set; } = true;       // callsigns in the text get their own colour
     public int CallColor { get; set; } = unchecked((int)0xFFFFB347);
 }

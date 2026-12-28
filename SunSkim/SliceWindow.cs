@@ -110,7 +110,7 @@ public sealed class SliceWindow : Form
         Color callCol = _blinking && _phase ? Color.DarkRed : Opaque(Cfg.CallColor);
         g.Clear(back);
         var fl = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.Left;
-        Color dimCol = Color.FromArgb(Math.Min(255, (fore.R + back.R) / 2), Math.Min(255, (fore.G + back.G) / 2), Math.Min(255, (fore.B + back.B) / 2));
+        Color dimCol = _blinking && _phase ? Color.Black : Opaque(Cfg.TitleColor);
         var big = new Size(int.MaxValue, int.MaxValue);
         int tx = Edge, tw;
         int titleH = _titleFont.Height;
@@ -193,21 +193,22 @@ public sealed class SliceWindow : Form
         using var dlg = new Form
         {
             Text = L.T("Finestra slice") + " " + Cfg.Name, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen,
-            MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, ClientSize = new Size(330, 336), TopMost = true
+            MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false, ClientSize = new Size(330, 372), TopMost = true
         };
         var bBack = new Button { Text = L.T("Colore sfondo…") }; bBack.SetBounds(12, 12, 150, 28);
         var bFore = new Button { Text = L.T("Colore testo…") }; bFore.SetBounds(168, 12, 150, 28);
         var bFont = new Button { Text = L.T("Carattere testo…") }; bFont.SetBounds(12, 48, 150, 28);
         var bHot = new Button { Text = L.T("Carattere nominativo (titolo)…") }; bHot.SetBounds(168, 48, 150, 28);
         var cCall = new CheckBox { Text = L.T("Colora i nominativi"), AutoSize = true, Left = 12, Top = 88, Checked = Cfg.ColorCalls };
+        var bTitle = new Button { Text = L.T("Colore titolo (frequenza, WPM)…") }; bTitle.SetBounds(12, 118, 306, 28);
         var bCall = new Button { Text = L.T("Colore nominativi…") }; bCall.SetBounds(168, 82, 150, 28);
-        var lOp = new Label { Text = L.T("Trasparenza (opacità)"), AutoSize = true, Left = 12, Top = 160 };
-        var tr = new TrackBar { Minimum = 20, Maximum = 100, TickFrequency = 10, Value = Math.Clamp(Cfg.OpacityPct, 20, 100), Left = 8, Top = 178, Width = 314 };
-        var cBlink = new CheckBox { Text = L.T("Lampeggia quando legge 5NN"), AutoSize = true, Left = 12, Top = 224, Checked = Cfg.BlinkOn5nn };
-        var cTop = new CheckBox { Text = L.T("Sempre in primo piano"), AutoSize = true, Left = 12, Top = 248, Checked = Cfg.Topmost };
-        var bHide = new Button { Text = L.T("Nascondi le finestre slice") }; bHide.SetBounds(12, 292, 190, 28);
-        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK }; ok.SetBounds(238, 292, 80, 28);
-        dlg.Controls.AddRange(new Control[] { bBack, bFore, bFont, bHot, cCall, bCall, lOp, tr, cBlink, cTop, bHide, ok });
+        var lOp = new Label { Text = L.T("Trasparenza (opacità)"), AutoSize = true, Left = 12, Top = 196 };
+        var tr = new TrackBar { Minimum = 20, Maximum = 100, TickFrequency = 10, Value = Math.Clamp(Cfg.OpacityPct, 20, 100), Left = 8, Top = 214, Width = 314 };
+        var cBlink = new CheckBox { Text = L.T("Lampeggia quando legge 5NN"), AutoSize = true, Left = 12, Top = 260, Checked = Cfg.BlinkOn5nn };
+        var cTop = new CheckBox { Text = L.T("Sempre in primo piano"), AutoSize = true, Left = 12, Top = 284, Checked = Cfg.Topmost };
+        var bHide = new Button { Text = L.T("Nascondi le finestre slice") }; bHide.SetBounds(12, 328, 190, 28);
+        var ok = new Button { Text = "OK", DialogResult = DialogResult.OK }; ok.SetBounds(238, 328, 80, 28);
+        dlg.Controls.AddRange(new Control[] { bBack, bFore, bFont, bHot, bTitle, cCall, bCall, lOp, tr, cBlink, cTop, bHide, ok });
         dlg.AcceptButton = ok;
         void Pick(Func<int> get, Action<int> set)
         {
@@ -216,6 +217,7 @@ public sealed class SliceWindow : Form
         }
         bBack.Click += (_, _) => Pick(() => Cfg.Back, v => Cfg.Back = v);
         bFore.Click += (_, _) => Pick(() => Cfg.Fore, v => Cfg.Fore = v);
+        bTitle.Click += (_, _) => Pick(() => Cfg.TitleColor, v => Cfg.TitleColor = v);
         bCall.Click += (_, _) => Pick(() => Cfg.CallColor, v => { Cfg.CallColor = v; Cfg.ColorCalls = true; cCall.Checked = true; });
         bFont.Click += (_, _) =>
         {

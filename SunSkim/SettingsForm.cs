@@ -87,6 +87,7 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _minSnr = Num(4, 30);
     private readonly ComboBox _cwEngine = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
     private readonly NumericUpDown _deepMax = Num(1, 60);
+    private readonly NumericUpDown _deepSnr = Num(0, 30);
     private readonly ComboBox _ghost = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 230 };
     private readonly NumericUpDown _offset = Num(0, 5000);
     private readonly NumericUpDown _span = Num(0, 192000);
@@ -106,6 +107,24 @@ public sealed class SettingsForm : Form
     private readonly NumericUpDown _silence = Num(0, 3600);
     private readonly CheckBox _markers = Chk(L.T("Mostra inizio/fine finestra split sul panadapter (solo con split attivo)"));
     private readonly TextBox _mStart = new() { Width = 50 };
+    private readonly CheckBox _haOn = Chk(L.T("Attiva Ham Alert (avvisi sul telefono tramite Telegram)"));
+    private readonly TextBox _haToken = new() { Width = 360, UseSystemPasswordChar = true };
+    private readonly TextBox _haChat = new() { Width = 160 };
+    private readonly Button _haFind = new() { Text = L.T("Trova chat id"), AutoSize = true };
+    private readonly Button _haTest = new() { Text = L.T("Prova"), AutoSize = true };
+    private readonly Label _haStatus = new() { AutoSize = true, MaximumSize = new Size(560, 0), ForeColor = Color.DimGray };
+    private readonly CheckBox _ha5s = Chk(L.T("5NN letto in una finestra slice"));
+    private readonly CheckBox _ha5c = Chk(L.T("5NN letto dallo skimmer"));
+    private readonly CheckBox _haW = Chk(L.T("Nominativo o prefisso della lista wanted"));
+    private readonly TextBox _haWList = new() { Width = 360 };
+    private readonly CheckBox _haLink = Chk(L.T("Radio o cluster scollegato"));
+    private readonly CheckBox _haSlow = Chk(L.T("PC lento per DeepCW"));
+    private readonly NumericUpDown _haGap = Num(1, 600);
+    private readonly NumericUpDown _haQ = Num(1, 60);
+    private readonly CheckBox _fiveMarks = Chk(L.T("Segna sul panadapter gli ultimi 3 5NN (verde = il più vecchio, giallo, rosso = il più recente)"));
+    private readonly TextBox _fiveSym = new() { Width = 50 };
+    private readonly NumericUpDown _fiveLife = Num(1, 60);
+    private readonly CheckBox _trendBar = Chk(L.T("Trend Bar: freccia rossa accanto al VFO B verso dove risponde il DX (solo con split)"));
     private readonly TextBox _mEnd = new() { Width = 50 };
     private readonly Button _cMark = new() { Text = L.T("Colore"), Width = 70 };
     private readonly CheckBox _telnet = Chk(L.T("Server Telnet per log esterni (Log4OM, N1MM, …)"));
@@ -153,6 +172,7 @@ public sealed class SettingsForm : Form
             _cwEngine.Items.AddRange(new object[] { L.T("Classico"), L.T("DeepCW (rete neurale)") });
             Row(t, L.T("Motore di decodifica CW"), _cwEngine);
             Row(t, L.T("Canali DeepCW contemporanei (gli altri usano il classico)"), _deepMax);
+            Row(t, L.T("Soglia DeepCW finestre slice (dB sopra il rumore)"), _deepSnr);
             Header(t, L.T("Filtri e soglie"));
             Row(t, L.T("Larghezza filtro CW (Hz)"), _cwBw);
             Row(t, L.T("Larghezza filtro RTTY per tono (Hz)"), _ryBw);
@@ -197,6 +217,10 @@ public sealed class SettingsForm : Form
             mk.Controls.AddRange(new Control[] { new Label { Text = L.T("inizio"), AutoSize = true, Margin = new Padding(3, 6, 3, 3) }, _mStart,
                 new Label { Text = L.T("fine"), AutoSize = true, Margin = new Padding(8, 6, 3, 3) }, _mEnd, _cMark });
             Row(t, L.T("Caratteri"), mk);
+            Full(t, _fiveMarks);
+            Row(t, L.T("Simbolo del 5NN (a scelta)"), _fiveSym);
+            Row(t, L.T("I segni dei 5NN durano (minuti)"), _fiveLife);
+            Full(t, _trendBar);
             Header(t, L.T("Server Telnet (formato DX cluster)"));
             Full(t, _telnet);
             Row(t, L.T("Porta"), _tPort);
@@ -254,6 +278,27 @@ public sealed class SettingsForm : Form
             {
                 AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
                 Text = L.T("Gli spot del cluster vengono inviati ai client del server telnet (es. Log4OM) insieme a quelli dello skimmer. Il server telnet deve essere attivo.")
+            });
+        }));
+        tabs.TabPages.Add(Page("Ham Alert", t =>
+        {
+            Full(t, _haOn);
+            Row(t, L.T("Token del bot (da @BotFather)"), _haToken);
+            var cid = new FlowLayoutPanel { AutoSize = true };
+            cid.Controls.AddRange(new Control[] { _haChat, _haFind, _haTest });
+            Row(t, L.T("Chat id"), cid);
+            Full(t, _haStatus);
+            Header(t, L.T("Avvisi da inviare"));
+            Full(t, _ha5s); Full(t, _ha5c); Full(t, _haW);
+            Row(t, L.T("Lista wanted (nominativi o prefissi, separati da virgola)"), _haWList);
+            Full(t, _haLink); Full(t, _haSlow);
+            Header(t, L.T("Frequenza di invio"));
+            Row(t, L.T("Pausa minima tra due messaggi (secondi)"), _haGap);
+            Row(t, L.T("Se manca la rete, riprova per (minuti)"), _haQ);
+            Full(t, new Label
+            {
+                AutoSize = true, MaximumSize = new Size(600, 0), ForeColor = Color.DimGray,
+                Text = L.T("Guida: in Telegram apri @BotFather, scrivi /newbot e copia il token. Poi scrivi un messaggio al tuo bot, premi 'Trova chat id' e 'Prova'. Il token è una chiave: non condividerlo.")
             });
         }));
         tabs.TabPages.Add(Page(L.T("Aggiornamenti"), t =>
@@ -337,6 +382,20 @@ public sealed class SettingsForm : Form
 
         LoadValues();
         ok.Click += (_, _) => StoreValues();
+        _haFind.Click += async (_, _) =>
+        {
+            string tok = _haToken.Text.Trim();
+            _haStatus.Text = "…";
+            var (id, err) = await HamAlert.FindChatIdAsync(tok);
+            if (id != null) { _haChat.Text = id; _haStatus.Text = L.T("Chat id trovato."); }
+            else _haStatus.Text = L.T("Chat id non trovato: scrivi prima un messaggio al bot. ") + err;
+        };
+        _haTest.Click += async (_, _) =>
+        {
+            _haStatus.Text = "…";
+            var (ok, err) = await HamAlert.SendTelegramAsync(_haToken.Text.Trim(), _haChat.Text.Trim(), "JNR_SKM: Ham Alert OK \u2714", default);
+            _haStatus.Text = ok ? L.T("Messaggio di prova inviato: controlla Telegram.") : L.T("Invio non riuscito: ") + err;
+        };
         _mDownload.Click += async (_, _) => await Download();
         _mBrowse.Click += (_, _) => Browse();
     }
@@ -374,7 +433,7 @@ public sealed class SettingsForm : Form
         _sr.SelectedItem = s.IqSampleRate.ToString(); if (_sr.SelectedIndex < 0) _sr.SelectedIndex = 0;
         _swap.Checked = s.SwapIq; _auto.Checked = s.AutoConnect;
         _cwBw.Value = Clamp(s.CwBandwidthHz, _cwBw); _ryBw.Value = Clamp(s.RttyBandwidthHz, _ryBw);
-        _cwEngine.SelectedIndex = s.UseDeepCw ? 1 : 0; _deepMax.Value = Clamp(s.DeepCwMaxChannels, _deepMax);
+        _cwEngine.SelectedIndex = s.UseDeepCw ? 1 : 0; _deepMax.Value = Clamp(s.DeepCwMaxChannels, _deepMax); _deepSnr.Value = Clamp(s.DeepCwMinSnrDb, _deepSnr);
         _minSnr.Value = Clamp(s.MinSnrDb, _minSnr); _ghost.SelectedIndex = Math.Clamp(s.GhostFilter, 0, 2);
         _offset.Value = Clamp(s.SplitOffsetHz, _offset); _span.Value = Clamp(s.SpanHz, _span);
         _maxCh.Value = Clamp(s.MaxChannels, _maxCh); _linger.Value = Clamp(s.LingerSec, _linger);
@@ -382,6 +441,11 @@ public sealed class SettingsForm : Form
         _limits.Checked = s.UseBandLimits; _cwSeg.Text = s.CwSegments; _rySeg.Text = s.RttySegments;
         _spots.Checked = s.SendSpots; _spot5.Checked = s.Spot5nn; _life.Value = Clamp(s.SpotLifetimeMin, _life);
         _flexSpots.Checked = s.FlexSendSpots; _silence.Value = Clamp(s.SpotSilenceSec, _silence);
+        _haOn.Checked = s.HamAlertEnabled; _haToken.Text = s.HamAlertToken; _haChat.Text = s.HamAlertChatId;
+        _ha5s.Checked = s.HamAlert5nnSlice; _ha5c.Checked = s.HamAlert5nnChannel; _haW.Checked = s.HamAlertWanted; _haWList.Text = s.HamAlertWantedList;
+        _haLink.Checked = s.HamAlertLink; _haSlow.Checked = s.HamAlertSlow;
+        _haGap.Value = Clamp(s.HamAlertMinIntervalSec, _haGap); _haQ.Value = Clamp(s.HamAlertQueueMin, _haQ);
+        _fiveMarks.Checked = s.ShowFiveNnMarks; _fiveSym.Text = s.FiveNnSymbol; _fiveLife.Value = Clamp(s.FiveNnLifeMin, _fiveLife); _trendBar.Checked = s.TrendBar;
         _markers.Checked = s.ShowSplitMarkers; _mStart.Text = s.MarkerStart; _mEnd.Text = s.MarkerEnd;
         _telnet.Checked = s.TelnetEnabled; _tPort.Value = Clamp(s.TelnetPort, _tPort); _tSpotter.Text = s.TelnetSpotter;
         _tRemote.Checked = s.TelnetAllowRemote;
@@ -466,7 +530,7 @@ public sealed class SettingsForm : Form
         s.IqSampleRate = int.Parse((string)_sr.SelectedItem!);
         s.SwapIq = _swap.Checked; s.AutoConnect = _auto.Checked;
         s.CwBandwidthHz = (int)_cwBw.Value; s.RttyBandwidthHz = (int)_ryBw.Value;
-        s.UseDeepCw = _cwEngine.SelectedIndex == 1; s.DeepCwMaxChannels = (int)_deepMax.Value;
+        s.UseDeepCw = _cwEngine.SelectedIndex == 1; s.DeepCwMaxChannels = (int)_deepMax.Value; s.DeepCwMinSnrDb = (int)_deepSnr.Value;
         s.MinSnrDb = (double)_minSnr.Value; s.GhostFilter = _ghost.SelectedIndex;
         s.SplitOffsetHz = (int)_offset.Value; s.SpanHz = (int)_span.Value;
         s.MaxChannels = (int)_maxCh.Value; s.LingerSec = (int)_linger.Value;
@@ -474,6 +538,12 @@ public sealed class SettingsForm : Form
         s.UseBandLimits = _limits.Checked; s.CwSegments = _cwSeg.Text.Trim(); s.RttySegments = _rySeg.Text.Trim();
         s.SendSpots = _spots.Checked; s.Spot5nn = _spot5.Checked; s.SpotLifetimeMin = (int)_life.Value;
         s.FlexSendSpots = _flexSpots.Checked; s.SpotSilenceSec = (int)_silence.Value;
+        s.HamAlertEnabled = _haOn.Checked; s.HamAlertToken = _haToken.Text.Trim(); s.HamAlertChatId = _haChat.Text.Trim();
+        s.HamAlert5nnSlice = _ha5s.Checked; s.HamAlert5nnChannel = _ha5c.Checked; s.HamAlertWanted = _haW.Checked; s.HamAlertWantedList = _haWList.Text.Trim();
+        s.HamAlertLink = _haLink.Checked; s.HamAlertSlow = _haSlow.Checked;
+        s.HamAlertMinIntervalSec = (int)_haGap.Value; s.HamAlertQueueMin = (int)_haQ.Value;
+        s.ShowFiveNnMarks = _fiveMarks.Checked; s.FiveNnSymbol = _fiveSym.Text.Trim().Length > 0 ? _fiveSym.Text.Trim() : "\u25BC";
+        s.FiveNnLifeMin = (int)_fiveLife.Value; s.TrendBar = _trendBar.Checked;
         s.ShowSplitMarkers = _markers.Checked;
         s.MarkerStart = _mStart.Text.Trim().Length > 0 ? _mStart.Text.Trim() : "[";
         s.MarkerEnd = _mEnd.Text.Trim().Length > 0 ? _mEnd.Text.Trim() : "]";
