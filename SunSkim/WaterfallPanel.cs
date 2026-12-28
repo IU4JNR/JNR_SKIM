@@ -33,7 +33,8 @@ public sealed class WaterfallPanel : Control
     public string FiveNnSymbol { get; set; } = "\u25BC";
     /// <summary>Trend Bar: -1 / +1 = the DX answers left / right of VFO B, 0 = off.</summary>
     public int TrendDir { get; set; }
-    public int FiveNnFontSize { get; set; } = 14, TrendFontSize { get; set; } = 14;
+    public int FiveNnFontSize { get; set; } = 14;
+    public int TrendFontSize { get; set; } = 14;
     private Font? _fiveFont, _trendFont;
     private int _fiveFontPt, _trendFontPt;
     private Font SymFont(ref Font? cache, ref int pt, int want)
@@ -42,7 +43,8 @@ public sealed class WaterfallPanel : Control
         if (cache == null || pt != want) { cache?.Dispose(); cache = new Font("Segoe UI Symbol", want, FontStyle.Bold); pt = want; }
         return cache!;
     }
-    public string TrendLeft { get; set; } = "\u25C4", TrendRight { get; set; } = "\u25BA";
+    public string TrendLeft { get; set; } = "\u25C4";
+    public string TrendRight { get; set; } = "\u25BA";
     public IReadOnlyList<ChannelView> Channels { get; set; } = Array.Empty<ChannelView>();
     public Color CwColor { get; set; } = Color.FromArgb(64, 224, 112);
     public Color RttyColor { get; set; } = Color.FromArgb(64, 200, 255);
