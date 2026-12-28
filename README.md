@@ -196,3 +196,7 @@ Country data: **cty.dat** by Jim Reisert AD1C, [country-files.com](https://www.c
 MASTER.DTA: [supercheckpartial.com](https://www.supercheckpartial.com).
 
 73 de IU4JNR
+
+---
+
+> The source code is maintained in a private repository. This repository only hosts the README, the documentation, the change logs and the installers (see **Releases**).

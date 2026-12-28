@@ -98,3 +98,7 @@ incluso nel programma e aggiornabile da Impostazioni o automaticamente.
 Documentazione completa in inglese: [README.md](README.md).
 
 73 de IU4JNR
+
+---
+
+> Il codice sorgente è mantenuto in un repository privato. Questo repository contiene solo README, documentazione, changelog e installer (vedi **Releases**).
